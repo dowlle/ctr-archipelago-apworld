@@ -1957,6 +1957,9 @@ def draw_plan(world, key_estimate=True):
             lap_location(oxide_station) if laps else None, oxide_station["id"] in elsewhere)
     held = {**pins, **filler_pins}
     filler_exclusions = set(o.exclude_locations.value) - {LOCATION_BY_CODE[code] for code in held}
+    if filler_pins and oxide_filler:
+        # The goal check is already one reserved slot; an explicit exclusion of it is no second.
+        filler_exclusions.discard(LOCATION_BY_CODE[content_bosses.goal_location(boss_record)])
     if filler_exclusions:
         # Sanity groups expand to every frozen budget slot, including disabled
         # families, unpicked crates and tracks absent from this room. Only the
@@ -2875,7 +2878,11 @@ def create_items(world):
     # Checks only N. Oxide's Challenge can pay hold a Wumpa Fruit that is
     # one of the plan's filler slots (content_fixed.plan_filler_pins): as many
     # filler items stay out of the pool, plain filler first.
-    pinned = dict(sorted(content_fixed.plan_filler_pins(world.ctr_content_plan).items())[:plan.filler_count])
+    # A restore (Universal Tracker) places none: a room made before this rule has
+    # no way to say its checks were free, and a tracker needs no locked copy.
+    regenerated = getattr(world.multiworld, "re_gen_passthrough", {}).get(world.game)
+    pinned = {} if regenerated else dict(
+        sorted(content_fixed.plan_filler_pins(world.ctr_content_plan).items())[:plan.filler_count])
     plain = plan.filler_count - plan.trap_count
     names += traps.draw_trap_names(world, plan.trap_count - max(0, len(pinned) - plain))
     names += [wumpa_family.draw_filler_name(world) for _ in range(plain - min(len(pinned), plain))]

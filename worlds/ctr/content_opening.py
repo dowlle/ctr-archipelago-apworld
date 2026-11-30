@@ -305,7 +305,8 @@ class PlanReach:
         self.letters = letter_requirements(plan)
         self.pins = {code: self.code[name] for code, name in content_fixed.plan_placements(plan).items()
                      if name in self.code}
-        pins = content_fixed.plan_placements(plan)
+        # The checks only N. Oxide's Challenge can pay hold filler, so they are no slot for progression.
+        pins = {**content_fixed.plan_placements(plan), **content_fixed.plan_filler_pins(plan)}
         tracks = {t["id"]: t for t in plan["tracks"]}
         packages = {p["id"]: p for p in plan["packages"]}
         capability = plan.get("capability", {})

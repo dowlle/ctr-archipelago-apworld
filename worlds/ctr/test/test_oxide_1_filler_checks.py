@@ -147,11 +147,34 @@ class TestPlanAgrees(unittest.TestCase):
 
 
 class TestTracker(unittest.TestCase):
-    def test_restore_keeps_the_pins_and_validates(self):
+    def test_restore_keeps_the_race_win_and_places_no_extra_copy(self):
+        # A room made before this rule cannot say its Hit and lap checks were free,
+        # so a restore locks only what the record names and leaves the pool whole.
         world = build()
         wire = json.loads(json.dumps(world.fill_slot_data()))
         content_plan.validate(json.loads(json.dumps(world.ctr_content_plan)))
         restored = make_world({}, passthrough=wire)
         self.assertEqual(restored.ctr_content_plan, world.ctr_content_plan)
-        for name in (HIT, LAP, OXIDE_FIRST):
-            self.assertEqual(holder(restored, name), ("Wumpa Fruit", True), name)
+        self.assertEqual(holder(restored, OXIDE_FIRST), ("Wumpa Fruit", True))
+        for name in (HIT, LAP):
+            self.assertIsNone(holder(restored, name)[0], name)
+        mine = [i for i in restored.multiworld.itempool if i.player == restored.player]
+        free = [l for l in restored.multiworld.get_locations(restored.player) if l.item is None]
+        self.assertEqual(len(mine), len(free))
+
+
+class TestOpening(unittest.TestCase):
+    def test_the_lap_is_no_slot_for_the_opening_estimate(self):
+        from .. import content_opening
+        for value, spot in (("filler", False), ("optional", True)):
+            world = build(value)
+            reach = content_opening.plan_reach(world, world.ctr_content_plan)
+            lap = next(c["location"] for c in world.ctr_content_plan["checks"] if c["display_name"] == LAP)
+            self.assertEqual(next(row[1] for row in reach.checks if row[0] == lap), spot, value)
+
+
+class TestReserve(unittest.TestCase):
+    def test_excluding_the_goal_check_costs_no_second_slot(self):
+        plain = build().ctr_content_items
+        again = build(exclude_locations=[LOCATION[content_bosses.OXIDE_FINAL]]).ctr_content_items
+        self.assertEqual((again.filler_count, again.rows), (plain.filler_count, plain.rows))
