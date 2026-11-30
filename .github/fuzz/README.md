@@ -7,7 +7,7 @@
 | Tier | Arms | When |
 |---|---|---|
 | none | no fuzz; pytest and pack still run | a draft pull request, and a pull request that changes only safe paths |
-| pr | the 18 arms in `PR_ARMS` | every other pull request, every push to `main`, and every push to `dev/**` |
+| pr | the 19 arms in `PR_ARMS` | every other pull request, every push to `main`, and every push to `dev/**` |
 | full | every arm in `ctr-world-matrix.yml` | pushes to `release/**` and `ci/**`, the nightly run, manual runs (including the run before a tag), and pull requests with the `full-fuzz` label |
 
 A draft gets its fuzz arms when it is marked ready for review; a `full-fuzz` label on a draft still selects the full tier. A newer push to a pull request or to `main` cancels the older run. The fuzz job runs at most 12 arms at once, because the account's 20 hosted runners are shared with native CI. Full coverage of `main` comes from the nightly run and from the manual full run required before every tag (below).
@@ -26,6 +26,7 @@ The pr tier covers each generation family at least once:
 | pads | `pads-all-ut` (every pad overlay at once, through Universal Tracker), `pads-pool-large` (fourfold counted pool and high token/relic weights) |
 | Universal Tracker | `check-ut` |
 | determinism | `check-determinism`, `check-static-output` |
+| track fill | `track-fill` runs 100 cases in the pr tier and 500 in the full tier. Both use `track-fill-meta.yaml` and `ctr_track_fill_hook.py`. |
 
 The classifier's own tests fail if a family loses its last arm. A change that only matters to an arm outside the pr tier (for example one pads overlay or a gem-cups meta) should get the `full-fuzz` label.
 

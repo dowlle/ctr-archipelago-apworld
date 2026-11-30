@@ -77,9 +77,19 @@ class ClassifyTests(unittest.TestCase):
         matrix_file = SCRIPT.parents[1] / "fuzz" / "ctr-world-matrix.yml"
         full = tiers.matrix_for_tier("full", matrix_file)["include"]
         pr = tiers.matrix_for_tier("pr", matrix_file)["include"]
-        self.assertEqual(len(pr), 18)
+        self.assertEqual(len(pr), 19)
         self.assertEqual({arm["check_name"] for arm in pr}, set(tiers.PR_ARMS))
-        self.assertEqual(pr, [arm for arm in full if arm["check_name"] in tiers.PR_ARMS])
+        full_by_name = {arm["check_name"]: arm for arm in full}
+        track_fill = full_by_name["track-fill"]
+        self.assertEqual(track_fill["check_runs"], 500)
+        self.assertEqual(track_fill["check_hook"], "hooks.ctr_track_fill_hook:Hook")
+        self.assertEqual(track_fill["check_meta"], "track-fill")
+        self.assertNotIn("pr_check_runs", track_fill)
+        expected_pr = [
+            dict(arm, check_runs=100) if arm["check_name"] == "track-fill" else arm
+            for arm in full if arm["check_name"] in tiers.PR_ARMS
+        ]
+        self.assertEqual(pr, expected_pr)
         self.assertEqual(set(tiers.PR_ARMS.values()), tiers.FAMILIES)
         self.assertTrue(any(arm.get("check_tracker") == "yes" for arm in pr))
         self.assertEqual(tiers.matrix_for_tier("none", matrix_file), {"include": []})
