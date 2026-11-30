@@ -172,7 +172,8 @@ class TestConversion(unittest.TestCase):
         """A7-1: dowlle's Box Author Mode spots on the retail tracks, numbered from
         16 after the built-ins. dowlle ruled his placements boost 0 (A7-1b), so
         they ship with needs none, except Papu's Pyramid box 50 (BX5 candidate
-        C) with built-in spot 10's rule. Spots flagged on 2026-11-08, airborne
+        C) with built-in spot 10's rule and the 24 usf boxes of HB1 (Hot Air
+        Skyway 36 to 50, N. Gin Labs 40 to 48; DOWLLE_2026_11_24_USF). Spots flagged on 2026-11-08, airborne
         spots and spots without ground under them stay held, without a number."""
         for lid, e in box_spots.RETAIL_FILES.items():
             new = [s for s in e["doc"]["spots"] if s.get("source") != "builtin"]
