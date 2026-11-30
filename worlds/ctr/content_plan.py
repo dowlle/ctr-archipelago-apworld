@@ -653,6 +653,17 @@ def trap_display_envelope(world):
     return out
 
 
+def shop_trap_items_envelope(world):
+    mode = world.options.shop_trap_items.value
+    if not mode:
+        return {}
+    salt = getattr(world, "_ctr_shop_trap_items_salt", None)
+    if salt is None:
+        rng = random.Random(f"ctr-shop-trap-items:{world.multiworld.seed}:{world.player}")
+        salt = rng.randint(0, TRAP_DISPLAY_SALT_MAX)
+    return {"shop_trap_items": mode, "shop_trap_items_salt": salt}
+
+
 def check_envelope_options(co):
     """Types and bounds of the optional envelope keys, as native reads them."""
     if "trap_display" in co and (type(co["trap_display"]) is not int or co["trap_display"] not in (1, 2)):
@@ -662,6 +673,14 @@ def check_envelope_options(co):
     if "trap_display_salt" in co and (type(co["trap_display_salt"]) is not int
                                       or not 0 <= co["trap_display_salt"] <= TRAP_DISPLAY_SALT_MAX):
         error("ctr_options.trap_display_salt must be 0 to 2147483647.")
+    if "shop_trap_items" in co and (type(co["shop_trap_items"]) is not int
+                                    or co["shop_trap_items"] not in (1, 2, 3)):
+        error("ctr_options.shop_trap_items must be 1, 2 or 3 when present.")
+    if ("shop_trap_items_salt" in co) != ("shop_trap_items" in co):
+        error("ctr_options.shop_trap_items_salt is present exactly when shop_trap_items is present.")
+    if "shop_trap_items_salt" in co and (type(co["shop_trap_items_salt"]) is not int
+                                        or not 0 <= co["shop_trap_items_salt"] <= TRAP_DISPLAY_SALT_MAX):
+        error("ctr_options.shop_trap_items_salt must be 0 to 2147483647.")
     # death_link is always emitted; native admits 0 off to 4 weapon_hit (#483).
     if "death_link" in co and (type(co["death_link"]) is not int or not 0 <= co["death_link"] <= 4):
         error("ctr_options.death_link must be 0 to 4.")
@@ -3023,7 +3042,7 @@ def wire(world):
                                  hit_character=bool(plan.get("global_checks", {}).get("hit_character")),
                                  death_link=o.death_link.value, deathlink_amnesty=o.deathlink_amnesty.value,**extra,
                                  **envelope_options(o), **stat_envelope(world), **box_envelope(world), **relic_option,
-                                 **trap_display_envelope(world)),
+                                 **trap_display_envelope(world), **shop_trap_items_envelope(world)),
                 trap_identities=traps.trap_identities_block(world.item_name_to_id), **hit)
 
 
@@ -3698,6 +3717,8 @@ def _restore(world, slot_data):
         getattr(world.options, key).value = int(co.get(key, False))
     world.options.trap_display.value = co.get("trap_display", 0)
     world._ctr_trap_display_salt = co.get("trap_display_salt")
+    world.options.shop_trap_items.value = co.get("shop_trap_items", 0)
+    world._ctr_shop_trap_items_salt = co.get("shop_trap_items_salt")
     # Itemsanity and Hit Character (#133 PR 4d): the plan's record, and the
     # room's encounter block verbatim (no redraw), its fallback checked against
     # the plan's unlock wins.

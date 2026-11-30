@@ -967,11 +967,32 @@ class TrapDisplay(Choice):
 
     Received traps still say their name in the feed. Other games and the
     Archipelago server still show the item as a trap. It never changes the
-    logic."""
+    logic. Shop Trap Items overrides this setting in the Wumpa Shop."""
     display_name = "Trap Display"
     option_shown = 0
     option_as_progression = 1
     option_mixed = 2
+    default = 0
+
+
+class ShopTrapItems(Choice):
+    """Choose how unsold traps look in the Wumpa Shop, including traps for
+    other players. Each slot keeps its disguise when you reconnect.
+
+    - **off** (default): use Trap Display as usual.
+    - **generic**: show Progression Item or Filler Item, with matching colour.
+    - **misspelled**: show a CTR-style item name with a typo.
+    - **fake_names**: show a correctly spelled CTR-style item name that can
+      mislead you about what you are buying.
+
+    When enabled, this overrides Trap Display in the shop and excludes traps
+    from automatic shop hints. Traps only go to their owners when bought.
+    Sold rows and the item feed show the real item."""
+    display_name = "Shop Trap Items"
+    option_off = 0
+    option_generic = 1
+    option_misspelled = 2
+    option_fake_names = 3
     default = 0
 
 
@@ -1939,6 +1960,7 @@ class ctrAPOptions(PerGameCommonOptions):
     pad_hints_wait_for_spoiler: PadHintsWaitForSpoiler
     pad_hints_progression_only: PadHintsProgressionOnly
     trap_display: TrapDisplay
+    shop_trap_items: ShopTrapItems
     shop_hints_progression_only: ShopHintsProgressionOnly
     race_type_selector: RaceTypeSelector
     tracker_pad_launch: TrackerPadLaunch
@@ -1962,7 +1984,7 @@ ap_ctr_option_groups: Dict[str, List[Any]] = {
     "Checks": [PodiumRungs, CupOnlyPodiumRungs, RelicPerfectChecks, Lettersanity, TrackOriginLetters, PlacedTrackLetters, LettersPerTrack, CupSweepChecks,
                LapCompletionChecks, ItemBoxCount, Itemboxsanity, Wumpasanity, Itemsanity, Crystalsanity, WumpaCheck, HitCharacter],
     "Wumpa Shop": [WumpaShopSlots, WumpaShopPrices, WumpaShopLogicScale, WumpaShopProgression, WumpaShopHints,
-                    ShopHintsProgressionOnly],
+                    ShopHintsProgressionOnly, ShopTrapItems],
     "Items and Traps": [ContentItemPool, TrapFillPercentage, TrapWeights, WumpaBundles, ReserveTopUp,
                         ProgressiveStartingWumpa, TurboGrant, TiziHelper,
                         TrapDisplay],
