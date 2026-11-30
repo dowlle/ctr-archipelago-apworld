@@ -367,7 +367,7 @@ def validate(record, plan):
         require(type(record["exclusion_version"]) is int and record["exclusion_version"] == crate_exclusions.SANITY_VERSION,
                 "exclusion version")
     if "rules_version" in record:
-        require(type(record["rules_version"]) is int and record["rules_version"] in (1, 2, 3, 4, 5, 6), "rules version")
+        require(type(record["rules_version"]) is int and 1 <= record["rules_version"] <= 7, "rules version")
     if "logic_difficulty" in record:
         require(type(record["logic_difficulty"]) is int and record["logic_difficulty"] in (0, 1, 2), "logic difficulty")
         require(type(record["boost_blue_fire"]) is bool, "Blue Fire setting")

@@ -21,7 +21,8 @@ Commands:
                               (--track ID adds an installed custom track,
                               --guarantee ID gives it an Adventure pad)
     import-yaml   F           validate and keep a copy in solo/yamls/
-    import-room   F           accept a one-player CTR room as a solo room
+    import-room   F           install a local room for 1 to 4 CTR players
+    generate/validate --players-file F  read [{name, yaml}, ...] in player order
     serve --room ID           host one room on 127.0.0.1 until told to stop
 
 The wrapper never reads the player's global Archipelago install: it points
@@ -32,6 +33,7 @@ outbound connection and always binds 127.0.0.1.
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
 import hashlib
 import io
 import json
@@ -57,9 +59,8 @@ PORT_LAST = 38320
 HOST = "127.0.0.1"
 ROOM_ID_HEX = 16
 ALLOWED_GAMES = {"Archipelago", GAME}
-#: Every solo seed, whatever its YAML says: a solo room has no
-#: other players. The client also ignores DeathLink in a solo session, for rooms
-#: imported as they are.
+#: Every player belongs to the same local user. Imported rooms keep their
+#: slot data; the client also suppresses DeathLink during solo sessions.
 SOLO_FORCED = {"death_link": "off", "death_link_send": ["follow_death_link"]}
 #: The Custom Tracks page: a row is off, in the pool or guaranteed a pad.
 PICK_POOL, PICK_OWN_PAD = 1, 2
@@ -567,13 +568,19 @@ def _weight(value) -> int:
 
 def read_player_yaml(path: str) -> dict:
     """One document, one CTR player. Returns the document."""
-    docs = _load_yaml_documents(path)
+    return _single_player_document(_load_yaml_documents(path), path)
+
+
+def _single_player_document(docs: list, path: str) -> dict:
     if not docs or all(doc is None for doc in docs):
         raise SoloError("yaml", "The YAML is empty.", file=os.path.basename(path))
     if len(docs) > 1:
-        raise SoloError("players", "Solo seeds have one player. This YAML has more than one document.",
+        raise SoloError("players", "Select a single-player YAML for each player.",
                         file=os.path.basename(path), documents=len(docs))
-    doc = docs[0]
+    return _player_document(docs[0], path)
+
+
+def _player_document(doc, path: str) -> dict:
     if not isinstance(doc, dict):
         raise SoloError("yaml", "The YAML is not a player settings file.", file=os.path.basename(path))
     game = doc.get("game")
@@ -696,7 +703,7 @@ def _option_error(error: Exception) -> SoloError:
 
 
 def _run_generation(player_yaml: str, out_dir: str, seed: int | None, stop_after_options: bool,
-                    spoiler: int, skip_output: bool = False) -> str | None:
+                    spoiler: int, skip_output: bool = False, names: list[str] | None = None) -> str | None:
     """Run Generate and Main in process. Returns the room zip path (None for
     skip_output: everything up to and including fill, no room file)."""
     import Generate
@@ -724,8 +731,14 @@ def _run_generation(player_yaml: str, out_dir: str, seed: int | None, stop_after
         raise _option_error(cause)
     # Triggers and weights can still set DeathLink when the YAML is rolled.
     hints = world_class().options_dataclass.type_hints
-    for name, value in SOLO_FORCED.items():
-        getattr(erargs, name)[1] = hints[name].from_any(value)
+    for player in range(1, erargs.multi + 1):
+        if erargs.game[player] != GAME:
+            raise SoloError("game", "All players in a Play Solo room must play Crash Team Racing.")
+        if names and erargs.name[player] != names[player - 1]:
+            raise SoloError("players", f"The generator changed the entered name for player {player}; "
+                            "enter a literal AP name of at most 16 characters.")
+        for option, value in SOLO_FORCED.items():
+            getattr(erargs, option)[player] = hints[option].from_any(value)
 
     original_call_all = AutoWorld.call_all
     seen = set()
@@ -787,18 +800,12 @@ def clear_tmp(paths: Paths) -> None:
 
 
 def prepare_yaml(paths: Paths, source: str, name: str | None, settings: list[str],
-                 stamp: bool, tracks: dict | None = None) -> tuple[dict, str]:
+                 stamp: bool, tracks: dict | None = None, original: dict | None = None) -> tuple[dict, str]:
     """Read and override a YAML, add picked custom tracks, write the exact
     input to a temp file."""
-    doc = read_player_yaml(source)
-    original = doc
-    doc = apply_overrides(doc, name, settings)
-    if tracks:
-        doc = apply_tracks(paths, doc, tracks["assets"], tracks["picked"], tracks["guaranteed"], tracks["page"])
-    doc[GAME].update(json.loads(json.dumps(SOLO_FORCED)))
-    presets = os.path.realpath(paths.presets)
-    if stamp or os.path.commonpath([presets, os.path.realpath(source)]) == presets:
-        doc = stamp_requires(doc)  # a bundled preset is always this client's own YAML
+    if original is None:
+        original = read_player_yaml(source)
+    doc = _prepare_document(paths, original, source, name, settings, stamp, tracks)
     fd, tmp = tempfile.mkstemp(prefix="player-", suffix=".yaml", dir=paths.tmp)
     os.close(fd)
     if doc == original:
@@ -809,19 +816,73 @@ def prepare_yaml(paths: Paths, source: str, name: str | None, settings: list[str
     return doc, tmp
 
 
+def _prepare_document(paths, original, source, name, settings, stamp, tracks):
+    doc = apply_overrides(original, name, settings)
+    if tracks:
+        doc = apply_tracks(paths, doc, tracks["assets"], tracks["picked"], tracks["guaranteed"], tracks["page"])
+    doc[GAME].update(json.loads(json.dumps(SOLO_FORCED)))
+    presets = os.path.realpath(paths.presets)
+    if stamp or os.path.realpath(source).startswith(presets + os.sep):
+        doc = stamp_requires(doc)  # a bundled preset is always this client's own YAML
+    return doc
+
+
+@contextmanager
+def prepared_players(paths, source, name, settings, stamp, tracks, players_file):
+    """Build one deterministic multi-document input and retain the exact input with the room."""
+    import yaml
+    rows = []
+    if players_file:
+        if name:
+            raise SoloError("players", "Use the individual player names in the players file.")
+        try:
+            picks = read_json(players_file)
+        except (OSError, ValueError) as error:
+            raise SoloError("players", f"Could not read the players file: {error}")
+        if not isinstance(picks, list) or not 1 <= len(picks) <= 4:
+            raise SoloError("players", "Select one to four CTR players.")
+        for pick in picks:
+            if (not isinstance(pick, dict) or not isinstance(pick.get("yaml"), str)
+                    or not isinstance(pick.get("name"), str) or not pick["name"].strip()):
+                raise SoloError("players", "Each player needs a name and a YAML.")
+            rows.append((pick["yaml"], read_player_yaml(pick["yaml"]), pick["name"]))
+    else:
+        docs = _load_yaml_documents(source)
+        if len(docs) <= 1:
+            original = _single_player_document(docs, source)
+            doc, tmp = prepare_yaml(paths, source, name, settings, stamp, tracks, original)
+            try:
+                yield [doc], tmp, None
+            finally:
+                os.remove(tmp)
+            return
+        if not 2 <= len(docs) <= 4 or any(d is None for d in docs) or name:
+            raise SoloError("players", "Provide two to four named player documents for a multiworld YAML.")
+        for document in docs:
+            doc = _player_document(document, source)
+            rows.append((source, doc, doc["name"]))
+    names = [player for _, _, player in rows]
+    if any(not isinstance(n, str) or n.strip() != n or not 1 <= len(n) <= 16 for n in names):
+        raise SoloError("players", "Enter a literal AP name of 1 to 16 characters for each player.")
+    if len({n.casefold() for n in names}) != len(names):
+        raise SoloError("players", "Each player needs a different name.")
+    docs = [_prepare_document(paths, doc, path, player, settings, stamp, tracks) for path, doc, player in rows]
+    with tempfile.TemporaryDirectory(prefix="players-", dir=paths.tmp) as work:
+        path = os.path.join(work, "players.yaml")
+        with open(path, "w", encoding="utf-8") as handle:
+            yaml.safe_dump_all(docs, handle, sort_keys=False, allow_unicode=True)
+        yield docs, path, names
+
+
 def validate(paths: Paths, source: str, name: str | None, settings: list[str], stamp: bool,
-             tracks: dict | None = None) -> dict:
-    _, tmp = prepare_yaml(paths, source, name, settings, stamp, tracks)
-    work = tempfile.mkdtemp(prefix="validate-", dir=paths.tmp)
-    try:
+             tracks: dict | None = None, players_file: str | None = None) -> dict:
+    with prepared_players(paths, source, name, settings, stamp, tracks, players_file) as (_, tmp, names), \
+            tempfile.TemporaryDirectory(prefix="validate-", dir=paths.tmp) as work:
         # The whole generation except writing the room: the world raises some
         # option errors only at fill time (for example the warp pad check in
         # pre_fill), so stopping after generate_early would pass YAMLs that
         # cannot generate.
-        _run_generation(tmp, work, None, stop_after_options=False, spoiler=0, skip_output=True)
-    finally:
-        shutil.rmtree(work, ignore_errors=True)
-        os.remove(tmp)
+        _run_generation(tmp, work, None, stop_after_options=False, spoiler=0, skip_output=True, names=names)
     return {"ok": True}
 
 
@@ -843,24 +904,32 @@ def read_multidata(room_path: str) -> dict:
 
 
 def room_facts(multidata: dict) -> dict:
+    from NetUtils import SlotType
     slots = multidata.get("slot_info", {})
-    players = {sid: info for sid, info in slots.items() if getattr(info, "type", None) is None
-               or int(getattr(info, "type")) == 1}
-    if len(slots) != 1 or len(players) != 1:
-        raise SoloError("players", "Solo rooms have one player. This room has more than one slot.",
-                        slots=len(slots))
-    slot_id, info = next(iter(players.items()))
-    if info.game != GAME:
-        raise SoloError("game", f"This room is for {info.game}, not {GAME}.")
-    slot_data = multidata.get("slot_data", {}).get(slot_id)
-    if not isinstance(slot_data, dict) or not isinstance(slot_data.get("content_plan"), dict):
-        raise SoloError("room", "This room was made with v0.2.x. Play it on the v0.2.4 client.")
-    locations = multidata.get("locations", {}).get(slot_id, {})
+    players = {sid: info for sid, info in slots.items()
+               if getattr(info, "type", SlotType.player) == SlotType.player}
+    if not 1 <= len(players) <= 4:
+        raise SoloError("players", "Choose a room with one to four CTR players.",
+                        slots=len(players))
+    facts = []
+    for slot_id, info in sorted(slots.items()):
+        if info.game != GAME:
+            raise SoloError("game", f"This room has a player for {info.game}. All players must play {GAME}.")
+        if slot_id not in players:
+            if info.type == SlotType.group and set(info.group_members).issubset(players):
+                continue  # AP item-link bookkeeping doesn't occupy an Adventure save.
+            raise SoloError("players", "This room contains an unsupported slot type.")
+        slot_data = multidata.get("slot_data", {}).get(slot_id)
+        if not isinstance(slot_data, dict) or not isinstance(slot_data.get("content_plan"), dict):
+            raise SoloError("room", "This room was made with v0.2.x. Play it on the v0.2.4 client.")
+        facts.append({"name": info.name, "slot_id": int(slot_id),
+                      "locations_total": len(multidata.get("locations", {}).get(slot_id, {}))})
+    first = facts[0]
     version = multidata.get("version")
-    return {"seed_name": multidata.get("seed_name"), "slot": info.name, "slot_id": int(slot_id),
-            "locations_total": len(locations),
+    return {"seed_name": multidata.get("seed_name"), "slot": first["name"], "slot_id": first["slot_id"],
+            "locations_total": first["locations_total"], "slots": facts,
             "ap_version": ".".join(map(str, version)) if version else None,
-            "room_world_version": _room_world_version(multidata, slot_id)}
+            "room_world_version": _room_world_version(multidata, first["slot_id"])}
 
 
 def _room_world_version(multidata: dict, slot_id) -> str | None:
@@ -884,7 +953,7 @@ def _custom_tracks(doc: dict | None) -> list:
 
 
 def install_room(paths: Paths, room_file: str, origin: str, apworld_sha: str, player_yaml: str | None,
-                 doc: dict | None, preset: str | None, spoiler: str | None) -> dict:
+                 tracks: list, preset: str | None, spoiler: str | None) -> dict:
     multidata = read_multidata(room_file)
     facts = room_facts(multidata)
     digest = sha256_file(room_file)
@@ -904,7 +973,7 @@ def install_room(paths: Paths, room_file: str, origin: str, apworld_sha: str, pl
     meta = {"protocol": PROTOCOL, "room_id": room_id, "room_file": room_name, "room_sha256": digest,
             "apworld_sha256": apworld_sha, "ap_core_version": ap_version(),
             "world_version": world_version(), "origin": origin, "preset": preset,
-            "custom_tracks": _custom_tracks(doc), "created": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+            "custom_tracks": tracks, "created": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
             **facts}
     write_json_atomic(os.path.join(staging, "room.json"), meta)
     os.replace(staging, target)
@@ -912,11 +981,11 @@ def install_room(paths: Paths, room_file: str, origin: str, apworld_sha: str, pl
 
 
 def generate(paths: Paths, source: str, name: str | None, settings: list[str], stamp: bool,
-             seed: int | None, preset: str | None, apworld_sha: str, tracks: dict | None = None) -> dict:
-    doc, tmp = prepare_yaml(paths, source, name, settings, stamp, tracks)
-    work = tempfile.mkdtemp(prefix="generate-", dir=paths.tmp)
-    try:
-        room = _run_generation(tmp, work, seed, stop_after_options=False, spoiler=2)
+             seed: int | None, preset: str | None, apworld_sha: str, tracks: dict | None = None,
+             players_file: str | None = None) -> dict:
+    with prepared_players(paths, source, name, settings, stamp, tracks, players_file) as (docs, tmp, names), \
+            tempfile.TemporaryDirectory(prefix="generate-", dir=paths.tmp) as work:
+        room = _run_generation(tmp, work, seed, stop_after_options=False, spoiler=2, names=names)
         spoilers = [os.path.join(work, n) for n in os.listdir(work) if n.endswith("_Spoiler.txt")]
         if not spoilers:
             with zipfile.ZipFile(room) as archive:
@@ -926,18 +995,19 @@ def generate(paths: Paths, source: str, name: str | None, settings: list[str], s
                     with open(path, "wb") as handle:
                         handle.write(archive.read(inner[0]))
                     spoilers = [path]
-        return install_room(paths, room, "generated", apworld_sha, tmp, doc, preset,
+        tracks_used = []
+        for doc in docs:
+            for track in _custom_tracks(doc):
+                if track not in tracks_used:
+                    tracks_used.append(track)
+        return install_room(paths, room, "generated", apworld_sha, tmp, tracks_used, preset,
                             spoilers[0] if spoilers else None)
-    finally:
-        shutil.rmtree(work, ignore_errors=True)
-        if os.path.exists(tmp):
-            os.remove(tmp)
 
 
 def import_room(paths: Paths, source: str, apworld_sha: str) -> dict:
     if not os.path.isfile(source):
         raise SoloError("room", f"No such file: {source}")
-    return install_room(paths, source, "imported", apworld_sha, None, None, None, None)
+    return install_room(paths, source, "imported", apworld_sha, None, [], None, None)
 
 
 def import_yaml(paths: Paths, source: str) -> dict:
@@ -993,22 +1063,34 @@ def _yaml_entries(folder: str, source: str) -> list:
     return result
 
 
-def checks_done(room: str, meta: dict) -> int | None:
+def room_players(meta: dict) -> list:
+    """Older installed rooms stored only the first (and only) player's fields."""
+    if "slots" in meta:
+        return meta["slots"]
+    return [{"name": meta["slot"], "slot_id": meta["slot_id"], "locations_total": meta["locations_total"]}]
+
+
+def add_room_progress(room: str, meta: dict) -> None:
+    from NetUtils import ClientStatus
+
+    players = room_players(meta)
     name = meta.get("room_file", "")
-    if not isinstance(name, str) or os.path.basename(name) != name:
-        return None
-    save = os.path.join(room, os.path.splitext(name)[0] + ".apsave")
-    if not os.path.isfile(save):
-        return 0
+    progress = None
     try:
-        import zlib
-        from Utils import restricted_loads
-        with open(save, "rb") as handle:
-            data = restricted_loads(zlib.decompress(handle.read()))
-        checks = data.get("location_checks", {})
-        return len(checks.get((0, meta.get("slot_id", 1)), ()))
+        if isinstance(name, str) and name and os.path.basename(name) == name:
+            save = os.path.join(room, os.path.splitext(name)[0] + ".apsave")
+            progress = _read_save(save) if os.path.isfile(save) else {}
     except Exception:
-        return None
+        pass  # An unreadable save has unknown progress.
+    for slot in players:
+        key = (0, slot["slot_id"])
+        slot["checks_done"] = (len(progress.get("location_checks", {}).get(key, ()))
+                               if isinstance(progress, dict) else None)
+        slot["goal"] = (progress.get("client_game_state", {}).get(key) == ClientStatus.CLIENT_GOAL
+                        if isinstance(progress, dict) else None)
+    meta["slots"] = players
+    meta["checks_done"] = players[0]["checks_done"]
+    meta["done"] = all(p["goal"] for p in players) if isinstance(progress, dict) else None
 
 
 def list_all(paths: Paths) -> dict:
@@ -1020,9 +1102,9 @@ def list_all(paths: Paths) -> dict:
             continue
         try:
             meta = read_json(meta_path)
-        except (OSError, ValueError):
+            add_room_progress(folder, meta)
+        except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError):
             continue
-        meta["checks_done"] = checks_done(folder, meta)
         meta["running"] = room_running(folder)
         rooms.append(meta)
     rooms.sort(key=lambda m: m.get("created", ""), reverse=True)
@@ -2156,20 +2238,25 @@ def check_ports(ports: tuple[int, int], *, allow_test_ports: bool = False) -> tu
 
 
 def serve(paths: Paths, room_id: str, game_pid: int | None, ports: tuple[int, int],
-          password: str | None, *, allow_test_ports: bool = False) -> int:
+          password: str | None, *, player: str | None = None, allow_test_ports: bool = False) -> int:
     ports = check_ports(ports, allow_test_ports=allow_test_ports)
     room = paths.room_dir(room_id)
     meta_path = os.path.join(room, "room.json")
     if not os.path.isfile(meta_path):
         raise SoloError("bad_room", "That solo room does not exist.", room_id=room_id)
     meta = read_json(meta_path)
+    players = room_players(meta)
+    selected = player if player is not None else players[0]["name"]
+    slot = next((row for row in players if row["name"] == selected), None)
+    if slot is None:
+        raise SoloError("player", "The selected player does not belong to this room.")
     lock = RoomLock(room)
     if not lock.try_acquire():
         info = live_lock(room) or {}
         raise SoloError("running", "This room already has a running server.",
                         port=info.get("port"), pid=info.get("pid"))
     try:
-        return _serve_locked(paths, room, room_id, meta, game_pid, ports, password)
+        return _serve_locked(paths, room, room_id, meta, game_pid, ports, password, slot)
     finally:
         try:
             os.remove(os.path.join(room, "session.lock"))
@@ -2179,7 +2266,7 @@ def serve(paths: Paths, room_id: str, game_pid: int | None, ports: tuple[int, in
 
 
 def _serve_locked(paths: Paths, room: str, room_id: str, meta: dict, game_pid: int | None,
-                  ports: tuple[int, int], password: str | None) -> int:
+                  ports: tuple[int, int], password: str | None, slot: dict) -> int:
     import asyncio
     import functools
     import logging
@@ -2205,6 +2292,21 @@ def _serve_locked(paths: Paths, room: str, room_id: str, meta: dict, game_pid: i
     save_state = prepare_save(save_file, ctx)
     log.info("solo serve: room %s, save %s", room_id, save_state)
     load_save(ctx, save_file)
+    if len(room_players(meta)) > 1:
+        ctx.release_mode = "auto"
+        ctx.collect_mode = "auto"
+        ctx.remaining_mode = "goal"
+        # MultiServer marks the goal after auto-release has written its check
+        # batches. Persist the final status before the next slot can start.
+        from NetUtils import ClientStatus
+        original_status = ctx.on_client_status_change
+
+        def update_status(team, player):
+            original_status(team, player)
+            if ctx.client_game_state[team, player] == ClientStatus.CLIENT_GOAL:
+                _atomic_save(ctx)
+
+        ctx.on_client_status_change = update_status
     # The room's embedded server options and a loaded save both set the
     # passwords. Use only an explicitly requested session password; by
     # default the loopback-only solo server has no password or admin password.
@@ -2246,8 +2348,9 @@ def _serve_locked(paths: Paths, room: str, room_id: str, meta: dict, game_pid: i
         write_json_atomic(os.path.join(room, "session.lock"),
                           {"pid": os.getpid(), "port": port, "seed_name": ctx.seed_name,
                            "started": time.strftime("%Y-%m-%dT%H:%M:%S%z")})
-        emit("ready", port=port, password=password or "", seed_name=ctx.seed_name, slot=meta.get("slot"),
-             room_id=room_id)
+        emit("ready", port=port, password=password or "", seed_name=ctx.seed_name,
+             slot=slot["name"], slot_id=slot["slot_id"], player_count=len(room_players(meta)),
+             slots=room_players(meta), room_id=room_id)
         loop = asyncio.get_running_loop()
         lines: asyncio.Queue = asyncio.Queue()
 
@@ -2319,7 +2422,9 @@ def build_parser() -> argparse.ArgumentParser:
     cmd.add_argument("--yaml", default=None, help="report the overlay options' values in this YAML")
     for name in ("validate", "generate"):
         cmd = sub.add_parser(name)
-        cmd.add_argument("--yaml", required=True)
+        inputs = cmd.add_mutually_exclusive_group(required=True)
+        inputs.add_argument("--yaml")
+        inputs.add_argument("--players-file", help="JSON array of one to four named player YAML selections")
         cmd.add_argument("--name", default=None)
         cmd.add_argument("--set", action="append", default=[], metavar="OPTION=VALUE")
         cmd.add_argument("--set-file", default=None, help="JSON list of OPTION=VALUE overrides")
@@ -2341,6 +2446,7 @@ def build_parser() -> argparse.ArgumentParser:
     cmd.add_argument("file")
     cmd = sub.add_parser("serve")
     cmd.add_argument("--room", required=True)
+    cmd.add_argument("--player", help="AP player name assigned to the loaded Adventure save")
     cmd.add_argument("--game-pid", type=int, default=None)
     cmd.add_argument("--port-first", type=int, default=PORT_FIRST)
     cmd.add_argument("--port-last", type=int, default=PORT_LAST)
@@ -2365,7 +2471,7 @@ def main(argv: list[str] | None = None, *, allow_test_ports: bool = False) -> in
         if args.command == "serve":
             bootstrap_core(paths, load_worlds=True)
             return serve(paths, args.room, args.game_pid, (args.port_first, args.port_last), args.password,
-                         allow_test_ports=allow_test_ports)
+                         player=args.player, allow_test_ports=allow_test_ports)
         emit("progress", phase="Starting runtime")
         if args.command in ("validate", "generate", "import-yaml", "import-room"):
             clear_tmp(paths)
@@ -2386,10 +2492,11 @@ def main(argv: list[str] | None = None, *, allow_test_ports: bool = False) -> in
         elif args.command == "save-room-yaml":
             emit("result", **save_room_yaml(paths, assets, args.track, args.guarantee, args.name))
         elif args.command == "validate":
-            emit("result", **validate(paths, args.yaml, args.name, args.set, args.stamp_requires, tracks))
+            emit("result", **validate(paths, args.yaml, args.name, args.set, args.stamp_requires, tracks,
+                                      args.players_file))
         elif args.command == "generate":
             emit("result", **generate(paths, args.yaml, args.name, args.set, args.stamp_requires,
-                                      args.seed, args.preset, apworld_sha, tracks))
+                                      args.seed, args.preset, apworld_sha, tracks, args.players_file))
         elif args.command == "import-yaml":
             emit("result", **import_yaml(paths, args.file))
         elif args.command == "import-room":

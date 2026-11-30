@@ -21,6 +21,10 @@ MAX_FRUIT_CRATES = 16
 #: ground at Boost 0, otherwise USF. `rank` uses the box spot `needs` scale.
 RANK_SOURCES = ("donor_ruling", "start_ground", "default_usf")
 RANK_NAMES = ("none", "boost", "usf")
+#: A hand-placed layout (JB1) has no donor. It names its review instead and
+#: is held to the weapon-only rules of a ruled donor.
+AUTHORED_KIND = "authored"
+AUTHORED_RANK_SOURCES = ("start_ground", "default_usf")
 HEX_SHA = re.compile(r"[0-9a-f]{64}")
 TRACK_KEY = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 
@@ -51,7 +55,7 @@ def _position(value):
 
 
 def validate(fill, lev_sha, laps, vrm_sha=None):
-    """Validate the frozen record against the package LEV and lap count."""
+    """Validate the frozen record against the package pins and lap count."""
     fields = ("schema", "lev_sha256", "generator", "donors", "families",
               "counts", "relic_targets", "fill_sha256")
     authored = type(fill) is dict and fill.get("donors") == []
@@ -75,12 +79,12 @@ def validate(fill, lev_sha, laps, vrm_sha=None):
     donors = fill["donors"]
     if authored:
         source = fill["source"]
-        if (not _fields(source, ("kind", "provenance")) or source["kind"] != "authored"
+        if (not _fields(source, ("kind", "provenance")) or source["kind"] != AUTHORED_KIND
                 or type(source["provenance"]) is not str or len(source["provenance"]) > 64
                 or not TRACK_KEY.fullmatch(source["provenance"])):
             raise ValueError("invalid authored track fill source")
     elif type(donors) is not list or not 1 <= len(donors) <= 2:
-        raise ValueError("track fill requires one or two donors")
+        raise ValueError("track fill requires one or two donors or an authored source")
     seen = {lev_sha}
     has_ruled_donor = False
     for donor in donors:
@@ -128,8 +132,8 @@ def validate(fill, lev_sha, laps, vrm_sha=None):
         # Native finds a spawned crate by its exact position (seat and sanity).
         seen_positions.add(tuple(crate["pos"]))
     if authored and (crates or letters or families["grid"] is not None
-                     or any(crate["rank_source"] == "donor_ruling" for crate in weapons)):
-        raise ValueError("an authored fill requires weapon or Wumpa crate placements on the target")
+                     or any(crate["rank_source"] not in AUTHORED_RANK_SOURCES for crate in weapons)):
+        raise ValueError("an authored track fill requires weapon crates ranked on the target alone or Wumpa crate placements")
     seen_positions = set()
     for crate in fruit:
         if (not _fields(crate, ("pos", "rot")) or not _position(crate["pos"])
