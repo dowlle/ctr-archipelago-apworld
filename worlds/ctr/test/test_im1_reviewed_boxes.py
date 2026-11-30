@@ -22,6 +22,7 @@ from ..Locations import CTR_LOCATION_IDS
 from .test_box_spots import spot_set
 from .test_content_item_boxes import box_options, boxes, btp, country_speedway_before_im1b, first_world
 from .test_content_plan import make_world
+from .test_green_hill_raceway import state_at
 
 SOURCE_SHA256 = "3770cfdf6b77d9d39a23f203cc932dfc4b5fbd095536be46c83a3f52a382b90e"
 #: track key -> (named block, Sunday LEV, file rows, first number, held numbers, non-zero ranks)
@@ -107,6 +108,30 @@ class TestIm1Files(unittest.TestCase):
 
 
 class TestIm1Generation(unittest.TestCase):
+    def test_yoshi_circuit_finish_needs_first_boost_in_new_rooms(self):
+        package = package_for("yoshi-circuit")
+        package.update(id="package/yoshi-circuit/1.1.0", revision="1.1.0")
+        package["capabilities"]["super_turbo_pads"] = True
+        options = box_options(custom=[package], item_box_count=50, progressive_boost="shared_global",
+                              lap_completion_checks=True, podium_placement_checks=True)
+        with mock.patch.object(track_rulings, "RULING_VERSION", track_rulings.DECK_FINISH_VERSION):
+            old_wire = json.loads(json.dumps(first_world(options).fill_slot_data()))
+        restored = make_world({}, passthrough=old_wire, stop_before="pre_fill")
+        world = first_world(options)
+        plan = world.ctr_content_plan
+        self.assertEqual(plan["track_ruling_sources"]["version"], track_rulings.YOSHI_FINISH_VERSION)
+        track_id = "custom/yoshi-circuit/1.1.0"
+        checks = {c["routes"][0]["award"]: c for c in plan["checks"] if c["owner"] == track_id}
+        for current, needed in ((world, 1), (restored, 2)):
+            for rank in (0, 1, 2):
+                with self.subTest(needed=needed, rank=rank):
+                    state = state_at(current, rank)
+                    for award in ("lap", "win", "finish_any", "finish_podium"):
+                        name = checks[award]["display_name"]
+                        self.assertEqual(current.multiworld.get_location(name, 1).can_reach(state), rank >= needed)
+                    for check in boxes(plan, track_id):
+                        self.assertTrue(current.multiworld.get_location(check["display_name"], 1).can_reach(state))
+
     def test_ranks_reach_the_wire_with_progressive_boost(self):
         packages = [package_for("royal-raceway"), package_for("snowy-valley")]
         plan = first_world(box_options(custom=packages, item_box_count=50, progressive_boost="shared_global",

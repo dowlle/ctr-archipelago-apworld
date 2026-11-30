@@ -948,7 +948,7 @@ class TestDowlleCustomSpots(unittest.TestCase):
         wire = json.loads(json.dumps(world.fill_slot_data()))
         plan = wire["content_plan"]
         track_id = "custom/haven-stadium/1.1.0"
-        self.assertEqual(plan["track_ruling_sources"]["version"], content_plan.track_rulings.RULING_VERSION)
+        self.assertEqual(plan["track_ruling_sources"]["version"], track_rulings.DECK_FINISH_VERSION)
         pickups = boxes(plan, track_id)
         self.assertEqual([c["spot"]["number"] for c in pickups], list(range(1, 22)))
         self.assertTrue(all(c.get("boost", 0) == 0 for c in pickups))
