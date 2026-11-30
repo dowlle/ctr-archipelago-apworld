@@ -127,9 +127,11 @@ class TestStarts(unittest.TestCase):
         self.assertEqual(world.ctr_content_items.locked_checks, 4)
         self.assertEqual(pool(world, "Red Gem"), 0)
 
-    def test_too_many_starts_are_refused(self):
-        with self.assertRaisesRegex(OptionError, "cannot supply"):
-            make_world(options(shuffle_keys=False, start_inventory_from_pool={"Key": 5}))
+    def test_key_overdraw_does_not_leave_any_keys_pinned(self):
+        world = make_world(options(shuffle_keys=False, start_inventory_from_pool={"Key": 5}))
+        key = row(world, "Key")
+        self.assertEqual((key.locked_selected, key.remaining, key.receipt_cap), (0, 0, 5))
+        self.assertEqual([item.name for item in world.multiworld.precollected_items[1]], ["Key"] * 5)
 
     def test_all_copies_counted_after_the_fill(self):
         # Seed 1: this YAML fails to fill on some seeds before and after row 10i

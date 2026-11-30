@@ -2,8 +2,8 @@
 
 Content determines capacity only. It never chooses, trims or precollects the
 selected items. The immutable ledger is shared by generation and wire restore.
-From-pool starts are granted by Main.py; the caller consumes its later depletion
-request after materializing this post-start ledger, so subtraction happens once.
+Main.py grants all starts and replaces pool copies after the filler draw.
+The ledger accounts for selected copies ahead of that pass.
 """
 from collections import Counter
 from dataclasses import dataclass
@@ -127,7 +127,8 @@ class ItemPlan:
 
 def resolve(raw, coded_checks, *, starts=None, additional=None, locked=None,
             locked_checks=0, trap_percentage=0, selected_packs=None, pack_codes=None,
-            surface=(), filler_reserve=0, plain_reserve=0):
+            surface=(), filler_reserve=0, plain_reserve=0, registered=None,
+            automatic_start=None):
     """Resolve B+E-S-Q and capacity, without changing caller options or RNG.
 
     `locked` describes selected copies already placed by their owner, and
@@ -151,18 +152,21 @@ def resolve(raw, coded_checks, *, starts=None, additional=None, locked=None,
     base, extra = normalize(raw)
     codes = dict(ITEMS)
     codes.update(pack_codes or {})
+    starts = starts or {}
+    additional = additional or {}
     for name, count in (selected_packs or {}).items():
         if name not in codes or name in base:
             fail(f"selected pack identity {name!r} is unknown or overlaps a counted family.")
         base[name] = exact_count(count, f"selected pack {name}")
         extra[name] = 0
-    for label, values in (("starts", starts or {}), ("additional", additional or {}),
+    for label, values in (("starts", starts), ("additional", additional),
                           ("locked", locked or {})):
         if not isinstance(values, Mapping):
             fail(f"{label} must be a mapping.")
+        valid = base.keys() | set(surface) if label == "locked" else registered or codes
         for name, count in values.items():
-            if name not in base and name not in surface:
-                fail(f"{label} refers to unselected identity {name!r}.")
+            if name not in valid:
+                fail(f"{label} refers to unknown identity {name!r}.")
             exact_count(count, f"{label}.{name}")
     for label, value in (("coded_checks", coded_checks), ("locked_checks", locked_checks)):
         exact_count(value, label)
@@ -174,26 +178,27 @@ def resolve(raw, coded_checks, *, starts=None, additional=None, locked=None,
     if sum((locked or {}).values()) > locked_checks:
         fail("locked selected copies exceed realized locked checks.")
     if surface:
-        taken = sum(base[name] + extra[name] for name in base) - sum((starts or {}).values()) \
-            - sum((locked or {}).values()) + len(surface)
+        taken = sum(max(0, base[name] + extra[name] - starts.get(name, 0)) for name in base)
+        taken += sum(not starts.get(name, 0) for name in surface) - sum((locked or {}).values())
         if coded_checks - locked_checks - taken >= filler_reserve:
             base.update(dict.fromkeys(surface, 1))
             extra.update(dict.fromkeys(surface, 0))
-        else:
-            # A start cannot take a copy the seed no longer creates.
-            for label, values in (("starts", starts or {}), ("additional", additional or {})):
-                for name in values:
-                    if name in surface:
-                        fail(f"{label} names {name!r}, but the surface items do not fit in this seed's "
-                             "checks and were dropped. Your settings were not changed.")
     rows = []
     for name in sorted(base, key=codes.__getitem__):
         b, e = base[name], extra[name]
-        s, a, q = (starts or {}).get(name, 0), (additional or {}).get(name, 0), (locked or {}).get(name, 0)
+        requested = starts.get(name, 0)
+        s = min(b + e, requested)
+        # A shortfall is still granted by AP. The existing receipt cap and
+        # opening predicates account for those copies as additional supply.
+        a = additional.get(name, 0) + requested - s
+        q = (locked or {}).get(name, 0)
         remaining = b + e - s - q
         if remaining < 0:
             fail(f"{name}: base {b} + extras {e} cannot supply {s} from-pool starts "
                  f"and {q} locked selected copies. Your settings were not changed.")
+        if a > 10000:
+            fail(f"{name}: additional starts including the from-pool shortfall exceed "
+                 "the client limit of 10000.")
         if b + e + a > MAX_COUNT:
             fail(f"{name}: total receipt count exceeds {MAX_COUNT}.")
         rows.append(ItemRow(name, codes[name], b, e, s, a, q, remaining, b + e + a, b))
@@ -208,8 +213,9 @@ def resolve(raw, coded_checks, *, starts=None, additional=None, locked=None,
              f"Short by {demand - free} checks. Reduce selected counts/extras, choose explicit "
              "starts, or add content/checks. Your settings were not changed.")
     filler = free - demand
+    replaced = sum(row.start_from_pool - int(row.name == automatic_start) for row in rows)
     return ItemPlan(tuple(rows), coded_checks, locked_checks, filler,
-                    (max(0, filler - plain_reserve) * trap_percentage) // 100)
+                    (max(0, filler - plain_reserve - replaced) * trap_percentage) // 100)
 
 
 # Framework phases after item creation (#133 PR 4f): plando_items and
@@ -255,6 +261,23 @@ def _block_names(world, block):
     return [name for name in block.items if name in world.item_name_to_id]
 
 
+def prepare_pool_depletion(world):
+    """Track which CTR copies bundled AP will replace before links and plando."""
+    pending = dict(world.options.start_inventory_from_pool.value)
+    if not pending:
+        return
+    kept = []
+    removed = 0
+    for item in world.ctr_created_items:
+        if pending.get(item.name, 0):
+            pending[item.name] -= 1
+            removed += 1
+        else:
+            kept.append(item)
+    world.ctr_created_items = kept
+    world.ctr_pending_start_filler = removed
+
+
 def check_planned_blocks(world):
     """Before plando (generate_basic, after Main.py parsed the blocks).
 
@@ -269,6 +292,7 @@ def check_planned_blocks(world):
     if not blocks:
         return
     created = Counter(item.name for item in world.ctr_created_items)
+    created["Wumpa Fruit"] += getattr(world, "ctr_pending_start_filler", 0)
     linked = set()
     for group in getattr(world.multiworld, "groups", {}).values():
         if world.player in group["players"]:
@@ -314,6 +338,8 @@ def settle_after_plando(world):
     one of this world's own filler items leaves the pool for each. Returns
     the accounting for the spoiler."""
     mw, player = world.multiworld, world.player
+    if getattr(world, "ctr_pending_start_filler", 0):
+        fail(f"{player_label(world)} did not receive the expected filler replacements for from-pool starts.")
     created = world.ctr_created_items
     created_ids = {id(item) for item in created}
     pool_ids = {id(item) for item in mw.itempool}
@@ -365,24 +391,13 @@ def settle_after_plando(world):
 
 
 def audit_before_output(world):
-    """post_fill: every created copy (less the filler pre_fill removed) is on
-    a location, and the precollected items are exactly the plan's starts. A
-    fill that dropped a selected copy or moved one to the start inventory
-    repaired the seed outside the ledger, so the seed is refused."""
-    mw, player = world.multiworld, world.player
+    """post_fill: every created copy (less the filler pre_fill removed) is on a location."""
     removed = {id(item) for item in getattr(world, "ctr_plando_removed", ())}
     unplaced = sorted({item.name for item in world.ctr_created_items
                        if id(item) not in removed and item.location is None})
     if unplaced:
         fail(f"the fill left created items of {player_label(world)} without a location "
              f"({', '.join(unplaced)}). Refusing the seed instead of dropping them.")
-    starts = Counter({row.name: row.start_from_pool + row.start_additional
-                      for row in world.ctr_content_items.rows if row.start_from_pool + row.start_additional})
-    held = Counter(item.name for item in mw.precollected_items[player])
-    if held != starts:
-        fail(f"the start inventory of {player_label(world)} differs from the content plan's starts "
-             f"(extra {dict(held - starts)}, missing {dict(starts - held)}). An automatic start-inventory "
-             "repair is not allowed on a content plan.")
 
 
 def audit_room_before_output(multiworld):

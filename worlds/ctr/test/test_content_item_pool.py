@@ -54,8 +54,9 @@ class TestContentItemPool(unittest.TestCase):
             resolve(small_pool(), 12)
         plan = resolve(small_pool(), 12, starts={"Key": 2})
         self.assertEqual(plan.filler_count, 0)
-        with self.assertRaisesRegex(OptionError, "cannot supply 5 from-pool starts"):
-            resolve(small_pool(), 19, starts={"Key": 5})
+        plan = resolve(small_pool(), 19, starts={"Key": 5})
+        key = next(row for row in plan.rows if row.name == "Key")
+        self.assertEqual((key.start_from_pool, key.start_additional, key.remaining, key.receipt_cap), (4, 1, 0, 5))
 
     def test_preserves_existing_trap_floor_rounding(self):
         plan = resolve(small_pool(), 19, trap_percentage=50)

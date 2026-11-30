@@ -236,12 +236,5 @@ class TestBeforeOutput(unittest.TestCase):
         with self.assertRaisesRegex(OptionError, "left 1 items without a location \\(Wumpa Fruit \\(Slot1\\)\\)"):
             call_all(mw, "post_fill")
 
-    def test_an_extra_start_is_refused(self):
-        mw = room(stop="post_fill")
-        mw.push_precollected(mw.worlds[1].create_item("Key"))
-        with self.assertRaisesRegex(OptionError, "start inventory of Slot1 differs"):
-            call_all(mw, "post_fill")
-
-
 if __name__ == "__main__":
     unittest.main()

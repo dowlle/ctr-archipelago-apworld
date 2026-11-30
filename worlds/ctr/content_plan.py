@@ -27,6 +27,7 @@ import itertools
 import json
 import pkgutil
 import random
+from collections import Counter
 
 from BaseClasses import Region, Location
 from Options import OptionError
@@ -1286,7 +1287,7 @@ def generate(world):
         world.random.setstate(state)
         starts = dict(world.options.start_inventory_from_pool.value)
         starts[opener] = starts.get(opener, 0) + 1
-        world.options.start_inventory_from_pool.value = starts
+        track_origins._set_slot_option(world.options, "start_inventory_from_pool", starts)
         world.ctr_start_opener = opener
         adjusted(world, "start_opener",
                  f"Starting items: no check open at the start can hold progression, so the slot starts "
@@ -1987,14 +1988,15 @@ def draw_plan(world, key_estimate=True):
         if final_wumpa_left_out:
             filler_exclusions.discard(LOCATION_BY_CODE[wumpa_location(venue_record(boss_final))])
 
-    def resolve_items(chosen, starts=o.start_inventory_from_pool.value):
+    def resolve_items(chosen):
         return content_item_pool.resolve(
-            o.item_pool.value, check_count, starts=starts,
+            o.item_pool.value, check_count, starts=o.start_inventory_from_pool.value,
             additional=o.start_inventory.value, trap_percentage=o.trap_fill_percentage.value,
             locked=content_fixed.locked_copies(pins), locked_checks=len(pins),
             surface=content_item_pool.SURFACE_NAMES,
             filler_reserve=int(oxide_filler) + len(filler_exclusions) + len(filler_pins),
             plain_reserve=len(filler_pins),
+            registered=world.item_name_to_id, automatic_start=getattr(world, "ctr_start_opener", None),
             **(dict(selected_packs=chosen, pack_codes={**letter_packs, **SPOILER_PACK_CODES})
                if chosen else {}))
     try:
@@ -2007,8 +2009,7 @@ def draw_plan(world, key_estimate=True):
         # start count, for example) keep their own message.
         if reveal and "free checks" in str(exc):
             try:
-                resolve_items({k: v for k, v in selected.items() if k not in reveal},
-                              {k: v for k, v in o.start_inventory_from_pool.value.items() if k not in reveal})
+                resolve_items({k: v for k, v in selected.items() if k not in reveal})
             except OptionError:
                 raise exc
             error(f"Spoiler Items needs more checks for {' and '.join(reveal)}, which add no "
@@ -2874,7 +2875,6 @@ def create_regions(world):
 
 def create_items(world):
     plan = world.ctr_content_items
-    world._ctr_relic_prog = relic_progression_map(world)
     names = plan.selected_names()
     # Checks only N. Oxide's Challenge can pay hold a Wumpa Fruit that is
     # one of the plan's filler slots (content_fixed.plan_filler_pins): as many
@@ -2884,8 +2884,18 @@ def create_items(world):
     regenerated = getattr(world.multiworld, "re_gen_passthrough", {}).get(world.game)
     plain = plan.filler_count - plan.trap_count
     pinned = {} if regenerated else dict(sorted(content_fixed.plan_filler_pins(world.ctr_content_plan).items())[:plain])
+    # Give AP the selected copies that have slots for replacements, including
+    # copies freed from pins. Starts that make an overfull plan fit already
+    # spent their slots on other selected items.
+    matched = Counter({row.name: row.start_from_pool for row in plan.rows if row.start_from_pool})
+    automatic = getattr(world, "ctr_start_opener", None)
+    if automatic:
+        matched[automatic] -= 1
+    replacements = min(plain - len(pinned), matched.total())
+    available = [] if regenerated else list(itertools.islice(matched.elements(), replacements))
     names += traps.draw_trap_names(world, plan.trap_count)
-    names += [wumpa_family.draw_filler_name(world) for _ in range(plain - len(pinned))]
+    names += [wumpa_family.draw_filler_name(world) for _ in range(plain - len(pinned) - replacements)]
+    names += available if not regenerated else ["Wumpa Fruit"] * replacements
     # The created copies, so the framework phases after creation (plando and
     # item links, #133 PR 4f) can be audited against them.
     world.ctr_created_items = [world.create_item(name) for name in names]
@@ -2893,9 +2903,12 @@ def create_items(world):
     # Fixed items (one generator row 4) go straight on their own checks.
     world.ctr_fixed_items = content_fixed.place(
         world, {**content_fixed.plan_placements(world.ctr_content_plan), **pinned}, LOCATION_BY_CODE)
-    # Main.py has granted these starts. Consume only this world's local removal
-    # request; retain the original configuration for spoiler/Tracker diagnostics.
-    world.options.start_inventory_from_pool.value = {}
+    # AP has granted the full request. Remove only the part already used by
+    # the planner, retaining the rest for AP to replace or warn about.
+    pending = Counter(world.options.start_inventory_from_pool.value)
+    pending.subtract({row.name: row.start_from_pool for row in plan.rows if row.start_from_pool})
+    pending.update(available)
+    track_origins._set_slot_option(world.options, "start_inventory_from_pool", dict(+pending))
 
 
 def relic_progression_map(world):

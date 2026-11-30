@@ -41,6 +41,7 @@ def fixture(**overrides):
 def generate(options, seed, until="post_fill"):
     """One slot through Main.py's steps: the start inventory is granted after
     generate_early and exclusions apply before generate_basic."""
+    from .test_content_plan import deplete_test_pool
     mw = MultiWorld(1)
     mw.game[1] = ctrAPWorld.game
     mw.player_name = {1: "Start"}
@@ -68,6 +69,7 @@ def generate(options, seed, until="post_fill"):
     exclusion_rules(mw, 1, world.options.exclude_locations.value)
     for step in ("connect_entrances", "generate_basic"):
         call_all(mw, step)
+    deplete_test_pool(world)
     if until == "generate_basic":
         return world
     call_all(mw, "pre_fill")
