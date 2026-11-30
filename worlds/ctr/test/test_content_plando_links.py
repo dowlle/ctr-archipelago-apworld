@@ -234,6 +234,7 @@ def mixed_room(tmp_path, monkeypatch):
     destination = tmp_path / "output"
     monkeypatch.setattr(output_path, "cached_path", str(destination), raising=False)
     monkeypatch.setattr(get_settings().generator, "panic_method", "swap")
+    monkeypatch.setattr(get_settings().generator, "race", False)
 
     def generate(foreign_options=None, *, accessibility="full"):
         ctr_options = plan_options(profile_options())
@@ -245,7 +246,7 @@ def mixed_room(tmp_path, monkeypatch):
         args, seed = roll_room(mystery_argparse([
             "--player_files_path", str(players), "--outputpath", str(destination),
             "--weights_file_path", "weights.yaml", "--meta_file_path", "meta.yaml", "--plando", "items",
-            "--seed", "7", "--spoiler", "2",
+            "--multi", "2", "--seed", "7", "--spoiler", "2",
         ]))
         mw = generate_room(args, seed)
         with zipfile.ZipFile(destination / f"AP_{mw.seed_name}.zip") as archive:
