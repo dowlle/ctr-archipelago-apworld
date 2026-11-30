@@ -859,6 +859,7 @@ def room_facts(multidata: dict) -> dict:
     version = multidata.get("version")
     return {"seed_name": multidata.get("seed_name"), "slot": info.name, "slot_id": int(slot_id),
             "locations_total": len(locations),
+            "slots": [{"name": info.name, "slot_id": int(slot_id), "locations_total": len(locations)}],
             "ap_version": ".".join(map(str, version)) if version else None,
             "room_world_version": _room_world_version(multidata, slot_id)}
 
@@ -993,22 +994,34 @@ def _yaml_entries(folder: str, source: str) -> list:
     return result
 
 
-def checks_done(room: str, meta: dict) -> int | None:
+def room_players(meta: dict) -> list:
+    """Older installed rooms stored only the first (and only) player's fields."""
+    if "slots" in meta:
+        return meta["slots"]
+    return [{"name": meta["slot"], "slot_id": meta["slot_id"], "locations_total": meta["locations_total"]}]
+
+
+def add_room_progress(room: str, meta: dict) -> None:
+    from NetUtils import ClientStatus
+
+    players = room_players(meta)
     name = meta.get("room_file", "")
-    if not isinstance(name, str) or os.path.basename(name) != name:
-        return None
-    save = os.path.join(room, os.path.splitext(name)[0] + ".apsave")
-    if not os.path.isfile(save):
-        return 0
+    progress = None
     try:
-        import zlib
-        from Utils import restricted_loads
-        with open(save, "rb") as handle:
-            data = restricted_loads(zlib.decompress(handle.read()))
-        checks = data.get("location_checks", {})
-        return len(checks.get((0, meta.get("slot_id", 1)), ()))
+        if isinstance(name, str) and name and os.path.basename(name) == name:
+            save = os.path.join(room, os.path.splitext(name)[0] + ".apsave")
+            progress = _read_save(save) if os.path.isfile(save) else {}
     except Exception:
-        return None
+        pass  # An unreadable save has unknown progress.
+    for slot in players:
+        key = (0, slot["slot_id"])
+        slot["checks_done"] = (len(progress.get("location_checks", {}).get(key, ()))
+                               if isinstance(progress, dict) else None)
+        slot["goal"] = (progress.get("client_game_state", {}).get(key) == ClientStatus.CLIENT_GOAL
+                        if isinstance(progress, dict) else None)
+    meta["slots"] = players
+    meta["checks_done"] = players[0]["checks_done"]
+    meta["done"] = all(p["goal"] for p in players) if isinstance(progress, dict) else None
 
 
 def list_all(paths: Paths) -> dict:
@@ -1020,9 +1033,9 @@ def list_all(paths: Paths) -> dict:
             continue
         try:
             meta = read_json(meta_path)
-        except (OSError, ValueError):
+            add_room_progress(folder, meta)
+        except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError):
             continue
-        meta["checks_done"] = checks_done(folder, meta)
         meta["running"] = room_running(folder)
         rooms.append(meta)
     rooms.sort(key=lambda m: m.get("created", ""), reverse=True)
@@ -2156,20 +2169,25 @@ def check_ports(ports: tuple[int, int], *, allow_test_ports: bool = False) -> tu
 
 
 def serve(paths: Paths, room_id: str, game_pid: int | None, ports: tuple[int, int],
-          password: str | None, *, allow_test_ports: bool = False) -> int:
+          password: str | None, *, player: str | None = None, allow_test_ports: bool = False) -> int:
     ports = check_ports(ports, allow_test_ports=allow_test_ports)
     room = paths.room_dir(room_id)
     meta_path = os.path.join(room, "room.json")
     if not os.path.isfile(meta_path):
         raise SoloError("bad_room", "That solo room does not exist.", room_id=room_id)
     meta = read_json(meta_path)
+    players = room_players(meta)
+    selected = player if player is not None else players[0]["name"]
+    slot = next((row for row in players if row["name"] == selected), None)
+    if slot is None:
+        raise SoloError("player", "The selected player does not belong to this room.")
     lock = RoomLock(room)
     if not lock.try_acquire():
         info = live_lock(room) or {}
         raise SoloError("running", "This room already has a running server.",
                         port=info.get("port"), pid=info.get("pid"))
     try:
-        return _serve_locked(paths, room, room_id, meta, game_pid, ports, password)
+        return _serve_locked(paths, room, room_id, meta, game_pid, ports, password, slot)
     finally:
         try:
             os.remove(os.path.join(room, "session.lock"))
@@ -2179,7 +2197,7 @@ def serve(paths: Paths, room_id: str, game_pid: int | None, ports: tuple[int, in
 
 
 def _serve_locked(paths: Paths, room: str, room_id: str, meta: dict, game_pid: int | None,
-                  ports: tuple[int, int], password: str | None) -> int:
+                  ports: tuple[int, int], password: str | None, slot: dict) -> int:
     import asyncio
     import functools
     import logging
@@ -2246,8 +2264,8 @@ def _serve_locked(paths: Paths, room: str, room_id: str, meta: dict, game_pid: i
         write_json_atomic(os.path.join(room, "session.lock"),
                           {"pid": os.getpid(), "port": port, "seed_name": ctx.seed_name,
                            "started": time.strftime("%Y-%m-%dT%H:%M:%S%z")})
-        emit("ready", port=port, password=password or "", seed_name=ctx.seed_name, slot=meta.get("slot"),
-             room_id=room_id)
+        emit("ready", port=port, password=password or "", seed_name=ctx.seed_name,
+             slot=slot["name"], slot_id=slot["slot_id"], player_count=len(room_players(meta)), room_id=room_id)
         loop = asyncio.get_running_loop()
         lines: asyncio.Queue = asyncio.Queue()
 
@@ -2341,6 +2359,7 @@ def build_parser() -> argparse.ArgumentParser:
     cmd.add_argument("file")
     cmd = sub.add_parser("serve")
     cmd.add_argument("--room", required=True)
+    cmd.add_argument("--player", help="AP player name assigned to the loaded Adventure save")
     cmd.add_argument("--game-pid", type=int, default=None)
     cmd.add_argument("--port-first", type=int, default=PORT_FIRST)
     cmd.add_argument("--port-last", type=int, default=PORT_LAST)
@@ -2365,7 +2384,7 @@ def main(argv: list[str] | None = None, *, allow_test_ports: bool = False) -> in
         if args.command == "serve":
             bootstrap_core(paths, load_worlds=True)
             return serve(paths, args.room, args.game_pid, (args.port_first, args.port_last), args.password,
-                         allow_test_ports=allow_test_ports)
+                         player=args.player, allow_test_ports=allow_test_ports)
         emit("progress", phase="Starting runtime")
         if args.command in ("validate", "generate", "import-yaml", "import-room"):
             clear_tmp(paths)

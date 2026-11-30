@@ -2216,6 +2216,18 @@ class TestIsolation(SoloTestCase):
 
 
 class TestServe(SoloTestCase):
+    def test_older_room_has_one_selectable_player(self):
+        room = self.generate_room()
+        path = os.path.join(self.solo, "rooms", room["room_id"], "room.json")
+        meta = ctr_solo.read_json(path)
+        del meta["slots"]
+        ctr_solo.write_json_atomic(path, meta)
+        listed = last(self.call("list")[0])["rooms"][0]
+        self.assertEqual(listed["slots"], [{"name": "Solo", "slot_id": 1,
+                         "locations_total": room["locations_total"], "goal": False, "checks_done": 0}])
+        events, code = self.call("serve", "--room", room["room_id"], "--player", "Missing")
+        self.assertEqual((code, last(events)["kind"]), (2, "player"))
+
     def generate_room(self) -> dict:
         events, code = self.call("generate", "--yaml", self.preset("standard.yaml"), "--name", "Solo")
         self.assertEqual(code, 0, events)
