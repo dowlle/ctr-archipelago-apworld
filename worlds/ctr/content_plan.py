@@ -2313,10 +2313,12 @@ def draw_plan(world, key_estimate=True):
         relic_tracks = {entry["track_id"] for entry in entries
                         if entry["kind"] == "track" and "relic" in entry["modes"]}
         for package in packages:
-            # A time crate fill alone matters only to a scheduled Relic Race.
-            # Weapon crates are raced in every other mode, so they stay.
-            if ("fill" in package and package_track_id(package) not in relic_tracks
-                    and not track_fill.package_weapons(package)):
+            fill = package.get("fill")
+            if not fill or package_track_id(package) in relic_tracks:
+                continue
+            # Only discard time-only fill. Other families can serve Trophy
+            # and CTR Challenge even when the pad has no scheduled Relic Race.
+            if not any(fill["families"][name] for name in ("weapon_crates", "letters", "fruit_crates")):
                 del package["fill"], package["relic_targets"]
                 package["capabilities"]["relic"] = False
     pad_record = dict(mode=content_requirements.MODES[unlock_mode])

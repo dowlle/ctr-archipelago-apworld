@@ -120,6 +120,27 @@ def test_day_gets_ctr_relic_and_wumpa_from_the_frozen_fill():
         track_fill.validate(filled["fill"], DAY_LEV, 3, "f" * 64)
 
 
+@pytest.mark.parametrize("modes", [["trophy"], ["trophy", "ctr"]])
+def test_day_keeps_other_fill_when_no_weapon_count_or_relic_race(modes):
+    options = day_options(track_fill=True, wumpa_check="per_track")
+    tracks = options["content_pool"]["tracks"]
+    tracks["modes"] = modes
+    package, = tracks["custom"]
+    package["capabilities"].update(ctr_tokens=False, relic=False, wumpa=False)
+    package["capabilities"].pop("weapon_crates")
+    package.pop("relic_targets", None)
+    _, plan = plan_of(options)
+    day, = (p for p in plan["packages"] if p["id"] == package["id"])
+    assert day["fill"]["counts"]["weapon_crates"] == 0
+    assert day["fill"]["counts"]["fruit_crates"] == 4
+    assert day["fill"]["counts"]["letters"] == 3
+    track, = (t for t in plan["tracks"] if t.get("package_id") == day["id"])
+    assert track["modes"] == modes
+    checks = {c["kind"] for c in plan["checks"] if c.get("owner") == track["id"]}
+    assert "wumpa" in checks
+    assert ("ctr" in checks) == ("ctr" in modes)
+
+
 def test_mario_accepts_a_ruled_weak_donor_for_weapon_crates_only():
     pin = "a9c8989b857d547eec29b0728899c8f34a878401c2c6dfb2a4b49b9301ab4e83"
     fill = track_fill.bundled("mario-circuit-1", pin, 3)
