@@ -40,8 +40,9 @@ PR_ARMS = {
     "gem-cups-2-random-gauntlet": "cups",
     "pads-all-ut": "pads",
     "pads-pool-large": "pads",
+    "track-fill": "track fill",
 }
-FAMILIES = {"default", "content plan", "cups", "bosses", "pads", "ut", "determinism"}
+FAMILIES = {"default", "content plan", "cups", "bosses", "pads", "ut", "determinism", "track fill"}
 
 VERSION_FILES = {
     "worlds/ctr/version.py",
@@ -95,6 +96,10 @@ def matrix_for_tier(tier: str, matrix_file: Path) -> dict:
         arms = [arm for arm in arms if arm["check_name"] in PR_ARMS]
     elif tier != "full":
         raise ValueError(f"unsupported tier: {tier}")
+    for arm in arms:
+        pr_runs = arm.pop("pr_check_runs", arm["check_runs"])
+        if tier == "pr":
+            arm["check_runs"] = pr_runs
     return {"include": arms}
 
 
