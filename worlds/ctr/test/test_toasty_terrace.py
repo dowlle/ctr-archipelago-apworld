@@ -43,7 +43,7 @@ class TestToastyTerrace(unittest.TestCase):
                     wire = json.loads(json.dumps(w.fill_slot_data()))
                     p = wire["content_plan"]
                     self.assertTrue(content_plan.validate(p))
-                    self.assertEqual(p["sanity"]["rules_version"], 4)
+                    self.assertEqual(p["sanity"]["rules_version"], 7)
                     row = next(r for r in p["sanity"]["tracks"] if r["track_id"] == TRACK)
                     self.assertEqual(row["counts"], [20, 4, 0])
                     seats = [i * 20 // min(count, 15) + 1 for i in range(min(count, 15))]
@@ -142,7 +142,7 @@ class TestToastyTerrace(unittest.TestCase):
         options["content_pool"]["tracks"]["custom"].append(copy.deepcopy(country_package))
         options["content_pool"]["required_entries"].append("custom/country-speedway/1.3.0")
         p = make_world(options, seed=3, stop_before="pre_fill").ctr_content_plan
-        self.assertEqual(p["sanity"]["rules_version"], 4)
+        self.assertEqual(p["sanity"]["rules_version"], 7)
         checks = [c for c in p["checks"] if c["owner"] == "custom/country-speedway/1.3.0"]
         self.assertEqual(next(c for c in checks if c["display_name"].endswith("Item Box 1"))["boost"], 2)
         self.assertEqual(next(c for c in checks if c["display_name"].endswith("Wumpa Crate 2"))["boost"], 2)

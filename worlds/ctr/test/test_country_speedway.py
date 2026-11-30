@@ -42,7 +42,7 @@ class TestCountrySpeedway(unittest.TestCase):
         row = next(r for r in plan["sanity"]["tracks"] if r["track_id"] == "custom/country-speedway/9.0.0")
         self.assertEqual(row["counts"], [25, 5, 0])
         self.assertEqual((len(row["weapon_crate"]), len(row["wumpa_crate"])), (25, 5))
-        self.assertEqual(plan["sanity"]["rules_version"], 3)
+        self.assertEqual(plan["sanity"]["rules_version"], 7)
 
     def test_a_new_revision_keeps_the_finish_ruling_and_its_own_pad_measurement(self):
         for pin in ("ab" * 32, country.LEV_SHA256):
@@ -64,7 +64,7 @@ class TestCountrySpeedway(unittest.TestCase):
             w = make_world(country_options(), seed=3, stop_before="pre_fill")
             wire = json.loads(json.dumps(w.fill_slot_data()))
             p = wire["content_plan"]
-            self.assertEqual(p["sanity"]["rules_version"], 3)
+            self.assertEqual(p["sanity"]["rules_version"], 7)
             p["sanity"]["rules_version"] = version
             p["item_boxes"].pop("pickup_rules")
             p["checks"] = [c for c in p["checks"] if c["kind"] not in sanity.KINDS]

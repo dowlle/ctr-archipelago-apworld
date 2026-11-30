@@ -54,7 +54,7 @@ class TestVortexSanity(unittest.TestCase):
                 self.assertTrue(content_plan.validate(plan))
                 row = next(r for r in plan["sanity"]["tracks"] if r["track_id"] == "cortex_vortex")
                 self.assertEqual(row["lev_sha256"], sanity.CORTEX_LEV_SHA256)
-                self.assertEqual(plan["sanity"]["rules_version"], 2)
+                self.assertEqual(plan["sanity"]["rules_version"], 7)
                 self.assertFalse(any(c["owner"] == "cortex_vortex" and c["kind"] == "box" for c in plan["checks"]))
                 tracker = make_world({}, passthrough=wire, stop_before="pre_fill")
                 self.assertEqual(plan, tracker.ctr_content_plan)
