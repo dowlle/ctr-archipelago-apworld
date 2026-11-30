@@ -127,7 +127,7 @@ def test_switch_off_keeps_todays_room():
     assert off["schema_version"] == 18
 
 
-def test_generator_keeps_authored_files():
+def test_generator_keeps_authored_files(tmp_path):
     spec = importlib.util.spec_from_file_location("generate_ctr_track_fill",
                                                   ROOT / "tools/generate-ctr-track-fill.py")
     tool = importlib.util.module_from_spec(spec)
@@ -136,3 +136,10 @@ def test_generator_keeps_authored_files():
     (path, (fill, laps)), = kept.items()
     assert path == Path(JB) / (JB_LEV[:16] + ".json")
     assert laps == 3 and fill == track_fill.bundled(JB, JB_LEV, 3)
+
+    (tmp_path / JB).mkdir()
+    index = {JB: {JB_LEV: {"laps": laps, "fill_sha256": fill["fill_sha256"]}}}
+    (tmp_path / "index.json").write_text(json.dumps(index))
+    (tmp_path / JB / "misnamed.json").write_text(json.dumps(fill))
+    with pytest.raises(ValueError, match="must be named ac968f6ce814ecbe.json"):
+        tool.authored_fills(tmp_path, track_fill)

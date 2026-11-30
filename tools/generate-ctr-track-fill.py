@@ -316,6 +316,9 @@ def authored_fills(directory, fill_module):
         if not pin or pin["fill_sha256"] != fill["fill_sha256"]:
             raise ValueError(f"authored fill {path} has no matching catalogue pin")
         fill_module.validate(fill, fill["lev_sha256"], pin["laps"])
+        filename = f"{fill['lev_sha256'][:16]}.json"
+        if path.name != filename:
+            raise ValueError(f"authored fill {path} must be named {filename}")
         out[path.relative_to(directory)] = (fill, pin["laps"])
     return out
 
