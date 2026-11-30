@@ -68,14 +68,12 @@ def test_day_fill_is_nights_layout_with_the_published_spot_ranks():
     fill = track_fill.bundled(DAY, DAY_LEV, 3)
     weapons = fill["families"]["weapon_crates"]
     spots = _published_day_file()["doc"]["spots"]
-    assert fill["families"]["time_crates"] == [] and fill["relic_targets"] is None
     assert [d["lev_sha256"] for d in fill["donors"]] == [NIGHT_LEV]
     assert len(weapons) == 27 == fill["counts"]["weapon_crates"]
     for number, (spot, crate) in enumerate(zip(spots, weapons), 1):
         assert spot["number"] == number and spot["provenance"] == ["a6-16-night-weapon-crates", number]
         assert (crate["pos"], crate["rot"][1]) == (spot["pos"], spot["rot_y"])
         assert track_fill.RANK_NAMES[crate["rank"]] == spot.get("needs", "usf")
-    # The fill holds no time crates, so Day gains no Relic Race.
     assert track_fill.bundled(DAY, DAY_LEV, 5) is None
     # Today's file: reviewed AP spots 28 to 50, 1 to 27 retired, none on a crate.
     current = box_spots.CUSTOM_FILES[DAY]["doc"]
@@ -83,6 +81,26 @@ def test_day_fill_is_nights_layout_with_the_published_spot_ranks():
     assert current["retired"] == list(range(1, 28))
     assert {s["source_family"] for s in current["spots"]} == {"ap_box"}
     assert track_fill.seated_ordinals(dict(fill=fill), current["spots"]) == []
+
+
+def test_day_gets_ctr_relic_and_wumpa_from_the_frozen_fill():
+    package = day_package()
+    package["files"][1]["sha256"] = "0f8113d3e98d472b938bac0ed8d83327714e5a0260d143c5115c383dc5392366"
+    package["capabilities"].update(ctr_tokens=False, relic=False, wumpa=False, fruit_crates=0, loose_fruit=0)
+    package.pop("relic_targets", None)
+    off, = content_plan.resolve_packages([package])
+    filled, = content_plan.resolve_packages([package], use_fill=True)
+    assert content_plan.supported_modes("custom", off) == ["trophy"]
+    assert not off["capabilities"]["wumpa"]
+    assert set(content_plan.supported_modes("custom", filled, placed_letters=True)) == {"trophy", "ctr", "relic"}
+    assert filled["capabilities"]["wumpa"] and filled["capabilities"]["fruit_crates"] == 0
+    assert filled["relic_targets"] == dict(sapphire=115200, gold=100800, platinum=86400)
+    families = filled["fill"]["families"]
+    assert list(sorted(families["letters"])) == ["C", "R", "T"]
+    assert len(families["fruit_crates"]) == 4
+    assert len(families["time_crates"]) == 46
+    assert {crate["type"] for crate in families["time_crates"]} == {1, 2, 3}
+    assert all("rot" in crate for crate in families["time_crates"])
 
 
 def test_mario_accepts_a_ruled_weak_donor_for_weapon_crates_only():
@@ -111,7 +129,7 @@ def test_mario_accepts_a_ruled_weak_donor_for_weapon_crates_only():
 
 @pytest.mark.parametrize("change", ["time_targets", "duplicate", "rank_source", "family"])
 def test_weapon_rows_are_closed(change):
-    fill = copy.deepcopy(track_fill.bundled(DAY, DAY_LEV, 3))
+    fill = track_fill.select_families(track_fill.bundled(DAY, DAY_LEV, 3), time=False, weapons=True)
     weapons = fill["families"]["weapon_crates"]
     if change == "time_targets":
         fill["relic_targets"] = dict(sapphire=3, gold=2, platinum=1, source="saphi", laps=3)
@@ -209,7 +227,7 @@ def test_weapon_fill_requires_a_crateless_lev():
     package = day_package()
     package["capabilities"]["weapon_crates"] = 4
     _, plan = plan_of(box_options(custom=[package], track_fill=True))
-    assert "fill" not in plan["packages"][0]
+    assert not track_fill.package_weapons(plan["packages"][0])
     package["capabilities"]["weapon_crates"] = 0
     package["files"][0]["sha256"] = "01" * 32
     _, plan = plan_of(box_options(custom=[package], track_fill=True))

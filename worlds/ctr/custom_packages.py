@@ -278,6 +278,10 @@ def admit(descriptor, where="package", *, frozen_fill=False):
         # package keeps the measured count; the fill adds its own ordinals.
         if track_fill.weapon_crates(fill) and (caps.get("weapon_crates") != 0 or "relic_files" in d):
             _fail(where + ".fill", "weapon crates fill only a LEV measured without weapon crates")
+        if fill["families"]["letters"] and (caps["ctr_tokens"] or not caps["arcade"] or "relic_files" in d):
+            _fail(where + ".fill", "letters fill only an arcade LEV without CTR letters")
+        if fill["families"]["fruit_crates"] and (caps.get("fruit_crates") != 0 or "relic_files" in d):
+            _fail(where + ".fill", "Wumpa crates fill only a LEV measured without Wumpa crates")
         out["fill"] = fill
     evidence = d["evidence"]
     if type(evidence) is not list or len(evidence) > MAX_EVIDENCE:

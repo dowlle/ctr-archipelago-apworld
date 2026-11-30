@@ -16,7 +16,7 @@ MAX_CRATES = 127  # The retail perfect bonus reads the driver's count as signed.
 # Weapon crates (WF1) share the sanity budget of a LEV family: at most 80.
 MAX_WEAPON_CRATES = 80
 FAMILIES = ("time_crates", "letters", "fruit_crates", "loose_fruit", "weapon_crates", "grid")
-EMPTY_FAMILIES = {"letters": {}, "fruit_crates": [], "loose_fruit": []}
+MAX_FRUIT_CRATES = 16
 #: Rank of a copied weapon crate, OV1 rule 5: the donor object's ruling, start
 #: ground at Boost 0, otherwise USF. `rank` uses the box spot `needs` scale.
 RANK_SOURCES = ("donor_ruling", "start_ground", "default_usf")
@@ -84,14 +84,23 @@ def validate(fill, lev_sha, laps):
                   or (kind == "similar>=0.95" and _int(overlap, 95000, 100000))):
             raise ValueError("invalid track fill donor kind or overlap")
     families = fill["families"]
-    if not _fields(families, FAMILIES) or any(families[key] != empty for key, empty in EMPTY_FAMILIES.items()):
+    if not _fields(families, FAMILIES) or families["loose_fruit"] != []:
         raise ValueError("unsupported track fill families")
     crates = families["time_crates"]
     weapons = families["weapon_crates"]
+    fruit = families["fruit_crates"]
+    letters = families["letters"]
+    if type(letters) is not dict or letters and (
+            not _fields(letters, ("C", "T", "R"))
+            or any(not _fields(row, ("pos", "rot_y")) or not _position(row["pos"])
+                   or not _int(row["rot_y"], -32768, 32767) for row in letters.values())
+            or len({tuple(row["pos"]) for row in letters.values()}) != 3):
+        raise ValueError("invalid track fill C/T/R set")
     if (type(crates) is not list or len(crates) > MAX_CRATES or type(weapons) is not list
-            or len(weapons) > MAX_WEAPON_CRATES or not crates and not weapons):
-        raise ValueError("invalid time crate set size")
-    if has_ruled_donor and (len(donors) != 1 or crates or families["grid"] is not None):
+            or len(weapons) > MAX_WEAPON_CRATES or type(fruit) is not list or len(fruit) > MAX_FRUIT_CRATES
+            or not (crates or weapons or fruit or letters)):
+        raise ValueError("invalid track fill set size")
+    if has_ruled_donor and (len(donors) != 1 or crates or fruit or letters or families["grid"] is not None):
         raise ValueError("a ruled weak donor requires a weapon-only fill")
     seen_positions = set()
     for crate in weapons:
@@ -104,8 +113,15 @@ def validate(fill, lev_sha, laps):
             raise ValueError("invalid track fill weapon crate")
         # Native finds a spawned crate by its exact position (seat and sanity).
         seen_positions.add(tuple(crate["pos"]))
+    seen_positions = set()
+    for crate in fruit:
+        if (not _fields(crate, ("pos", "rot")) or not _position(crate["pos"])
+                or not _position(crate["rot"]) or tuple(crate["pos"]) in seen_positions):
+            raise ValueError("invalid track fill Wumpa crate")
+        seen_positions.add(tuple(crate["pos"]))
     for crate in crates:
-        if (not _fields(crate, ("pos", "type")) or not _position(crate["pos"])
+        if (not (_fields(crate, ("pos", "type")) or _fields(crate, ("pos", "type", "rot")))
+                or ("rot" in crate and not _position(crate["rot"])) or not _position(crate["pos"])
                 or not _int(crate["type"], 1, 3)):
             raise ValueError("invalid track fill time crate")
     grid = families["grid"]
@@ -157,21 +173,21 @@ def seated_ordinals(package, spots, lev_count=0):
             if (tuple(crate["pos"]), crate["rot"][1]) in where]
 
 
-def select_families(fill, *, time, weapons):
+def select_families(fill, *, time, weapons, letters=False, fruit=False):
     """The fill with only the families a package may use, re-hashed; None when
     none is left. Unchanged when both families are allowed or absent."""
-    keep_time = bool(time and time_crates(fill))
-    keep_weapons = bool(weapons and weapon_crates(fill))
-    if not keep_time and not keep_weapons:
+    families = fill["families"]
+    enabled = {"time_crates": time, "weapon_crates": weapons, "letters": letters, "fruit_crates": fruit}
+    if not any(enabled[name] and families[name] for name in enabled):
         return None
-    if keep_time == bool(time_crates(fill)) and keep_weapons == bool(weapon_crates(fill)):
+    if all(enabled[name] or not families[name] for name in enabled):
         return fill
     out = copy.deepcopy(fill)
-    if not keep_time:
-        out["families"]["time_crates"] = []
+    for name, keep in enabled.items():
+        if not keep:
+            out["families"][name] = {} if name == "letters" else []
+    if not time:
         out["relic_targets"] = None
-    if not keep_weapons:
-        out["families"]["weapon_crates"] = []
     out["counts"] = {name: len(value or ()) for name, value in out["families"].items()}
     out["fill_sha256"] = payload_sha256(out)
     return out

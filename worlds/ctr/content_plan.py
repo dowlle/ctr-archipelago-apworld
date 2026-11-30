@@ -319,12 +319,16 @@ def resolve_packages(raw, where="custom_tracks", *, historical=False, dropped=No
                 # measured weapon count still keeps its time crates.
                 fill = track_fill.select_families(
                     fill, time=caps["time_trial"] and not caps["relic"],
-                    weapons=caps.get("weapon_crates") == 0)
+                    weapons=caps.get("weapon_crates") == 0,
+                    letters=caps["arcade"] and not caps["ctr_tokens"],
+                    fruit=caps.get("fruit_crates") == 0)
                 if not fill:
                     continue
                 if track_fill.time_crates(fill):
                     caps["relic"] = True
                     package["relic_targets"] = {tier: fill["relic_targets"][tier] for tier in track_fill.TIERS}
+                if len(fill["families"]["fruit_crates"]) >= 2:
+                    caps["wumpa"] = True
                 package["fill"] = fill
         return packages
     except custom_packages.PackageError as exc:
@@ -1296,10 +1300,17 @@ def generate(world):
     filled = [package["display_name"] for package in plan["packages"]
               if track_fill.time_crates(package.get("fill"))]
     armed = [package["display_name"] for package in plan["packages"] if track_fill.package_weapons(package)]
-    if filled or armed:
+    letter_packages = {p["id"] for p in plan["packages"] if track_origins.has_filled_letters(p)}
+    lettered = [t["display_name"] for t in plan["tracks"] if t.get("placed_letters")
+                and t.get("package_id") in letter_packages]
+    fruit = [p["display_name"] for p in plan["packages"]
+             if (p.get("fill") or {}).get("families", {}).get("fruit_crates")]
+    if filled or armed or lettered or fruit:
         adjusted(world, "track_fill", " ".join(
             (["Track fill enables Relic Race on " + ", ".join(filled) + "."] if filled else [])
-            + (["Track fill adds weapon crates on " + ", ".join(armed) + "."] if armed else [])))
+            + (["Track fill adds weapon crates on " + ", ".join(armed) + "."] if armed else [])
+            + (["Track fill enables CTR Challenge on " + ", ".join(lettered) + "."] if lettered else [])
+            + (["Track fill adds Wumpa crates on " + ", ".join(fruit) + "."] if fruit else [])))
     ranges = [f"{package} {kind} {first}" + (f"-{last}" if last != first else "")
               for package, kind, first, last in track_rulings.omitted_pickups(plan, enabled_only=False)]
     if ranges:
@@ -1535,7 +1546,9 @@ def draw_plan(world, key_estimate=True):
         error(f"track_modes names {', '.join(unknown)}, which is not a track of this seed.")
     candidates = []
     for track, package, addressing in pool:
-        placed = o.placed_track_letters.value and "named_block" in addressing and track_origins.has_letter_placements(package)
+        placed = "named_block" in addressing and (
+            track_origins.has_filled_letters(package)
+            or o.placed_track_letters.value and track_origins.has_letter_placements(package))
         supported = supported_modes(track["origin"], package, placed)
         wanted = next((overrides[name] for name in track_names(track, package, reserved) if name in overrides), None)
         if wanted is None:
@@ -1746,7 +1759,8 @@ def draw_plan(world, key_estimate=True):
     for track in chosen:
         if "named_block" in track and "ctr" in track["modes"]:
             package = package_by_id[track["package_id"]]
-            placed = o.placed_track_letters.value and track_origins.has_letter_placements(package)
+            placed = (track_origins.has_filled_letters(package)
+                      or o.placed_track_letters.value and track_origins.has_letter_placements(package))
             if placed:
                 track["placed_letters"] = True
             if o.track_origin_letters.value:
@@ -3078,7 +3092,8 @@ def _validate(plan, *, restoring=False):
             require(track["placed_letters"] is True and track.get("origin") == "custom"
                     and "named_block" in track and "ctr" in track.get("modes", ())
                     and track.get("letters", "CNK") == "CNK"
-                    and track_origins.has_letter_placements(packages.get(track.get("package_id"))),
+                    and (track_origins.has_filled_letters(packages.get(track.get("package_id")))
+                         or track_origins.has_letter_placements(packages.get(track.get("package_id")))),
                     "invalid placed letter revision")
         if "letters" in track:
             code = track["letters"]
