@@ -194,12 +194,13 @@ def term_met(node, held):
 
 
 def gate_names(plan, by_code, boost_item):
-    """Names of the items a pad, garage or boss asks for, with the boost and the
-    racer locks. Other items open little more than their own check, so an opening
+    """Names of the items an opening can spend on requirements and capabilities.
+    Other items open little more than their own check, so an opening
     can do without them, and Lettersanity alone would add over a hundred names to
     the search. That only ever finds less room than the seed has."""
     from .characters import CHARACTER_ID_TO_NAME
     from .progressive_capability import boost_item_name
+    from .tizi_madness import MASK_ITEM
     codes = set()
 
     def walk(node):
@@ -216,6 +217,9 @@ def gate_names(plan, by_code, boost_item):
     names |= racers | ({boost_item} if boost_item else set())
     if plan.get("capability", {}).get("boost_mode") == 2:
         names.update(boost_item_name(racer) for racer in racers)
+    if (box_spots.MASK_BOOST_FEATURE in plan.get("required_features", ())
+            and plan.get("global_checks", {}).get("itemsanity")):
+        names.add(MASK_ITEM)
     return names
 
 

@@ -1201,6 +1201,19 @@ class TestToastyDeckSpots(unittest.TestCase):
         view = SimpleNamespace(stands={}, pins=set(), measuring=True)
         self.assertTrue(_Location(view, "ledge", check).logic_text)
 
+    def test_opening_search_can_spend_a_mask_to_open_ledge_boxes(self):
+        from .. import content_opening
+
+        options = self.options(item_box_count=7, itemsanity=True, progressive_boost_blue_fire=False,
+                               itemboxsanity=0, wumpasanity="off", wumpa_check="off", lap_completion_checks=False)
+        options["content_pool"]["tracks"]["retail"] = []
+        with mock.patch.object(content_plan, "draw_plan", wraps=content_plan.draw_plan) as draws:
+            world = make_world(options, seed=0)
+        self.assertEqual(sum(bool(c.get("boost_with_mask")) for c in world.ctr_content_plan["checks"]), 4)
+        score, target = content_opening.fit(world, world.ctr_content_plan)
+        self.assertEqual(score, target)
+        self.assertEqual(draws.call_count, 1)
+
     def test_mask_route_uses_the_pad_racers_boost(self):
         from ..characters import CHARACTER_ID_TO_NAME
         from ..progressive_capability import boost_item_name
