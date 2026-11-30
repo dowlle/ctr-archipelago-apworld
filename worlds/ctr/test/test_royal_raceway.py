@@ -61,7 +61,7 @@ class TestRoyalRaceway(unittest.TestCase):
                     wire = json.loads(json.dumps(w.fill_slot_data()))
                     p = wire["content_plan"]
                     self.assertTrue(content_plan.validate(p))
-                    self.assertEqual(p["sanity"]["rules_version"], 5)
+                    self.assertEqual(p["sanity"]["rules_version"], 7)
                     if count:
                         self.assertEqual(p["item_boxes"]["pickup_rules"], [TRACK])
                     else:
@@ -160,7 +160,7 @@ class TestRoyalRaceway(unittest.TestCase):
         pkg = options["content_pool"]["tracks"]["custom"][0]
         pkg["files"][0]["sha256"] = "ab" * 32
         p = make_world(options, seed=3, stop_before="pre_fill").ctr_content_plan
-        self.assertEqual(p["sanity"]["rules_version"], 5)
+        self.assertEqual(p["sanity"]["rules_version"], 7)
         self.assertIn(TRACK, p["item_boxes"]["pickup_rules"])
         self.assertEqual(p["capability"]["finish_floors"], [TRACK])
         self.assertTrue(all(c.get("boost", 0) == 0 for c in own(p, (*sanity.KINDS, "box"))))
@@ -191,7 +191,7 @@ class TestRoyalRaceway(unittest.TestCase):
         options["content_pool"]["tracks"]["custom"] += [copy.deepcopy(country_package), copy.deepcopy(toasty_package)]
         options["content_pool"]["required_entries"] += ["custom/country-speedway/1.3.0", "custom/toasty-terrace/1.3.0"]
         p = make_world(options, seed=3, stop_before="pre_fill").ctr_content_plan
-        self.assertEqual(p["sanity"]["rules_version"], 5)
+        self.assertEqual(p["sanity"]["rules_version"], 7)
         self.assertTrue(content_plan.validate(p))
         country = [c for c in p["checks"] if c["owner"] == "custom/country-speedway/1.3.0"]
         self.assertEqual(next(c for c in country if c["display_name"].endswith("Item Box 1"))["boost"], 2)

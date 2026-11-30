@@ -194,7 +194,7 @@ class TestSanity(unittest.TestCase):
                                         progressive_stats="off", character_unlocks=False),
                                    seed=3, stop_before="pre_fill")
                 wire = json.loads(json.dumps(world.fill_slot_data()))
-                self.assertEqual(wire["content_plan"]["sanity"]["rules_version"], 1)
+                self.assertEqual(wire["content_plan"]["sanity"]["rules_version"], 7)
                 tracker = make_world({}, passthrough=wire, stop_before="pre_fill")
                 locations = {loc.name: loc for loc in world.multiworld.get_locations(1)}
                 all_items = world.multiworld.get_all_state()
@@ -245,7 +245,7 @@ class TestSanity(unittest.TestCase):
         for c in plan["checks"]:
             if c["owner"] == "retail:8" and c["kind"] == "weapon_crate":
                 self.assertNotIn("boost", c)
-        for bad in (0, 5, True, "1"):
+        for bad in (0, 8, True, "1"):
             forged = copy.deepcopy(plan)
             forged["sanity"]["rules_version"] = bad
             with self.subTest(version=bad), self.assertRaises(OptionError):

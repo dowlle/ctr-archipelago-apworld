@@ -60,7 +60,7 @@ class TestGreenHillRaceway(unittest.TestCase):
                     wire = json.loads(json.dumps(w.fill_slot_data()))
                     p = wire["content_plan"]
                     self.assertTrue(content_plan.validate(p))
-                    self.assertEqual(p["sanity"]["rules_version"], 6)
+                    self.assertEqual(p["sanity"]["rules_version"], 7)
                     self.assertEqual(p["capability"]["finish_free"], [TRACK])
                     if count:
                         self.assertEqual(p["item_boxes"]["pickup_rules"], [TRACK])
@@ -162,7 +162,7 @@ class TestGreenHillRaceway(unittest.TestCase):
         options["content_pool"]["tracks"]["custom"][0]["files"][0]["sha256"] = "ab" * 32
         w = make_world(options, seed=3, stop_before="pre_fill")
         p = w.ctr_content_plan
-        self.assertEqual(p["sanity"]["rules_version"], 6)
+        self.assertEqual(p["sanity"]["rules_version"], 7)
         self.assertIn(TRACK, p["item_boxes"]["pickup_rules"])
         self.assertEqual(p["capability"]["finish_free"], [TRACK])
         self.assertTrue(all(c.get("boost", 0) == 0 for c in own(p, PICKUPS)))
@@ -207,7 +207,7 @@ class TestGreenHillRaceway(unittest.TestCase):
         options["content_pool"]["required_entries"] += ["custom/country-speedway/1.3.0", "custom/toasty-terrace/1.3.0",
                                                          "custom/royal-raceway/1.0.0"]
         p = make_world(options, seed=3, stop_before="pre_fill").ctr_content_plan
-        self.assertEqual(p["sanity"]["rules_version"], 6)
+        self.assertEqual(p["sanity"]["rules_version"], 7)
         self.assertTrue(content_plan.validate(p))
         self.assertEqual(p["capability"]["finish_free"], [TRACK])
         self.assertEqual(p["capability"]["finish_floors"], ["custom/royal-raceway/1.0.0"])
