@@ -585,3 +585,59 @@ def test_boss_races_ignore_pad_seats_and_boss_cups_keep_them():
         routes = [dict(entry_id="boss", mode="boss_race", leg_id=None), dict(entry_id="cup", mode="boss_cup", leg_id=None),
                   dict(entry_id="e", mode="trophy", leg_id=None)]
         assert content_global_checks.route_crate_ranks(plan, routes) == [0, 2, 2]
+
+
+def _load_track_fill_hook():
+    """Load the nightly arm's hook file without the fuzzer, which only CI installs."""
+    import importlib.util
+    import sys
+    import types
+    from pathlib import Path
+    from unittest.mock import patch
+    stubs = {"fuzz": types.SimpleNamespace(GenOutcome=None),
+             "hooks": types.ModuleType("hooks"),
+             "hooks.determinism": types.SimpleNamespace(Hook=object)}
+    path = Path(__file__).resolve().parents[3] / ".github" / "fuzz" / "ctr_track_fill_hook.py"
+    if not path.is_file():
+        pytest.skip("the fuzz hook is not shipped with the packed world")
+    spec = importlib.util.spec_from_file_location("ctr_track_fill_hook_under_test", path)
+    module = importlib.util.module_from_spec(spec)
+    with patch.dict(sys.modules, stubs):
+        spec.loader.exec_module(module)
+    return module
+
+
+@pytest.mark.parametrize("count", [0, 15, 50])
+def test_nightly_track_fill_hook_accepts_the_reviewed_day_spots(count):
+    # FZ1: the hook capped Day at 15 boxes, the old published file's rule, so
+    # every fuzz case at Item Box Count 50 (23 reviewed spots) failed nightly.
+    hook = _load_track_fill_hook()
+    _, plan = plan_of(day_options(track_fill=True, item_box_count=count, itemboxsanity=50, accessibility="full"))
+    package, = plan["packages"]
+    assert hook.day_seat_error(plan, package) is None
+
+
+def test_nightly_track_fill_hook_still_rejects_a_seated_crate():
+    hook = _load_track_fill_hook()
+    _, plan = plan_of(day_options(track_fill=True, item_box_count=15, itemboxsanity=50, accessibility="full"))
+    package, = plan["packages"]
+    plan = copy.deepcopy(plan)
+    row = next(r for r in plan["sanity"]["tracks"] if r["track_id"] == TRACK)
+    row["counts"][0] = 26  # a crate was taken over
+    assert hook.day_seat_error(plan, package)
+    row["counts"][0] = 27
+    record = next(s for s in plan["item_boxes"]["spot_sets"] if s["track_id"] == TRACK)
+    record["picked"].pop()  # fewer boxes than the Item Box Count asks
+    assert hook.day_seat_error(plan, package)
+    record["picked"].append(row["weapon_crate"][0])  # outside the reviewed spots
+    assert hook.day_seat_error(plan, package)
+
+
+def test_nightly_track_fill_hook_rejects_the_published_file_in_a_new_room():
+    # The published 1 to 27 file seats up to 15 boxes on real crates; a new room
+    # must not use it.
+    hook = _load_track_fill_hook()
+    with published_day_spots():
+        _, plan = plan_of(day_options(track_fill=True, item_box_count=15, itemboxsanity=50, accessibility="full"))
+    package, = plan["packages"]
+    assert hook.day_seat_error(plan, package)
