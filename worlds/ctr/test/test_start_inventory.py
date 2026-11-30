@@ -15,6 +15,7 @@ from worlds.v6 import V6World
 
 from .. import ctrAPWorld, content_plan
 from ..content_fixed import GEM_CHECK
+from ..win_logic import WinLogicExportError
 
 
 @pytest.fixture
@@ -130,3 +131,17 @@ def test_start_cases(generate, caplog, extra, from_pool, shortage):
 def test_unknown_start_is_rejected_by_ap(generate):
     with pytest.raises(Exception, match="is not a valid item name"):
         generate(start_inventory={"Unknown CTR item": 1})
+
+
+@pytest.mark.parametrize("count", [512, 513])
+def test_distinct_progression_starts_respect_native_limit(generate, count):
+    letters = [name for name in ctrAPWorld.item_name_to_id if name.startswith("Letter ")]
+    starts = dict.fromkeys(letters[:count - 1], 1) | {"Red Gem": 1}
+    if count == 513:
+        with pytest.raises(WinLogicExportError, match="AppieCTR: starting inventory has 513.*supports 512"):
+            generate(start_inventory=starts)
+        return
+
+    mw, data, _, _ = generate(start_inventory=starts)
+    wire = assert_starts(mw, data, starts)
+    assert len(wire["win_logic"]["start"]) == count

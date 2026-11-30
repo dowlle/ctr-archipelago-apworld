@@ -39,6 +39,9 @@ WIN_LOGIC_VERSION = 1
 #: Nesting limit promised to native, `ref` expansion included.
 MAX_DEPTH = 16
 
+#: The native parser's AP_WL_MAX_START limit on distinct progression items.
+MAX_START_IDS = 512
+
 #: (location-name suffix, kind), first match wins. Ticket 01 ruling: the win
 #: of each race mode. `Relic Race Perfect`, podium rungs and letters are not
 #: wins and are deliberately absent.
@@ -381,6 +384,12 @@ def wire_block(world, include_hints: bool = True) -> Dict[str, object]:
     With hint rows the block is version 2 (Contract 7m, schema changes of
     2026-11-03 and 2026-11-07). The win-only graph keeps version 1, as before
     A3-37b."""
+    starts = start_counts(world)
+    if len(starts) > MAX_START_IDS:
+        raise WinLogicExportError(
+            f"{world.player_name}: starting inventory has {len(starts)} distinct progression items. "
+            f"The CTR client supports {MAX_START_IDS}. Reduce the number of distinct starting items.")
+
     enc = _Encoder(world)
     memo: Dict = {}
     regions: List = []
@@ -427,7 +436,7 @@ def wire_block(world, include_hints: bool = True) -> Dict[str, object]:
                      for fam in weapon_families()],
         "regions": regions,
         "checks": checks,
-        "start": start_counts(world),
+        "start": starts,
     }
 
 
