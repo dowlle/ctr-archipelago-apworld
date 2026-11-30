@@ -318,18 +318,25 @@ def resolve_packages(raw, where="custom_tracks", *, historical=False, dropped=No
                 # LEV; a copy never stands beside the track's own objects. Each
                 # family is chosen on its own, so a descriptor without a
                 # measured weapon count still keeps its time crates.
+                # Older YAML exports omit the fruit count. A catalogued fruit
+                # fill for the exact LEV and VRM pair already verifies zero.
+                fruit_count = caps.get("fruit_crates")
+                verified_no_crates = ("vrm_sha256" in fill and bool(fill["families"]["fruit_crates"]))
                 fill = track_fill.select_families(
                     fill, time=caps["time_trial"] and not caps["relic"],
                     weapons=caps.get("weapon_crates") == 0,
                     letters=caps["arcade"] and not caps["ctr_tokens"],
-                    fruit=caps.get("fruit_crates") == 0)
+                    fruit=fruit_count == 0 or (fruit_count is None and verified_no_crates))
                 if not fill:
                     continue
                 if track_fill.time_crates(fill):
                     caps["relic"] = True
                     package["relic_targets"] = {tier: fill["relic_targets"][tier] for tier in track_fill.TIERS}
-                if len(fill["families"]["fruit_crates"]) >= 2:
-                    caps["wumpa"] = True
+                fruit_crates = len(fill["families"]["fruit_crates"])
+                if fruit_crates:
+                    caps["fruit_crates"] = 0
+                    if fruit_crates >= 2:
+                        caps["wumpa"] = True
                 package["fill"] = fill
         return packages
     except custom_packages.PackageError as exc:

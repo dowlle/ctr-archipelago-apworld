@@ -102,6 +102,17 @@ def test_day_gets_ctr_relic_and_wumpa_from_the_frozen_fill():
     assert len(families["time_crates"]) == 46
     assert {crate["type"] for crate in families["time_crates"]} == {1, 2, 3}
     assert all("rot" in crate for crate in families["time_crates"])
+    del package["capabilities"]["fruit_crates"]
+    del package["capabilities"]["loose_fruit"]
+    exported_off, = content_plan.resolve_packages([package])
+    assert "fruit_crates" not in exported_off["capabilities"]
+    exported_on, = content_plan.resolve_packages([package], use_fill=True)
+    assert exported_on["capabilities"]["fruit_crates"] == 0 and exported_on["capabilities"]["wumpa"]
+    assert exported_on["fill"] == filled["fill"]
+    package["capabilities"]["fruit_crates"] = 1
+    has_baked_crates, = content_plan.resolve_packages([package], use_fill=True)
+    assert not has_baked_crates["fill"]["families"]["fruit_crates"]
+    del package["capabilities"]["fruit_crates"]
     package["files"][1]["sha256"] = "f" * 64
     wrong_pair, = content_plan.resolve_packages([package], use_fill=True)
     assert "fill" not in wrong_pair
