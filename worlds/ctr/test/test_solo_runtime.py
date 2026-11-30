@@ -2145,8 +2145,8 @@ class TestRefusals(SoloTestCase):
     def test_other_game(self):
         self.check("name: A\ngame: A Link to the Past\nA Link to the Past: {}\n", "game")
 
-    def test_two_players(self):
-        self.check("name: A\ngame: Crash Team Racing\n---\nname: B\ngame: Crash Team Racing\n", "players")
+    def test_duplicate_player_names(self):
+        self.check("name: A\ngame: Crash Team Racing\n---\nname: a\ngame: Crash Team Racing\n", "players")
 
     def test_an_empty_extra_document(self):
         self.check("name: A\ngame: Crash Team Racing\n---\n", "players")
@@ -2216,15 +2216,105 @@ class TestIsolation(SoloTestCase):
 
 
 class TestServe(SoloTestCase):
+    def test_goal_releases_to_unloaded_player_after_restart(self):
+        import asyncio
+        import websockets
+        with open(self.preset("quick.yaml"), encoding="utf-8") as handle:
+            import yaml
+            template = yaml.safe_load(handle)
+        source = os.path.join(self.work, "two.yaml")
+        with open(source, "w", encoding="utf-8") as handle:
+            yaml.safe_dump_all([dict(template, name=n) for n in ("Dingodile", "Nash")], handle)
+        events, code = self.call("generate", "--yaml", source, "--seed", "1234")
+        self.assertEqual(code, 0, events)
+        room = last(events)
+        base = free_ports(2)
+
+        async def finish(ready, expect_delivery):
+            async with websockets.connect(f"ws://127.0.0.1:{ready['port']}") as ws:
+                await ws.recv()
+                await ws.send(json.dumps([{"cmd": "Connect", "game": GAME, "name": ready["slot"],
+                                           "password": "", "uuid": "test", "items_handling": 7, "tags": [],
+                                           "version": {"major": 0, "minor": 6, "build": 7, "class": "Version"},
+                                           "slot_data": False}]))
+                connected = delivered = False
+                while not (connected and (delivered or not expect_delivery)):
+                    for msg in json.loads(await asyncio.wait_for(ws.recv(), 10)):
+                        connected |= msg["cmd"] == "Connected"
+                        if msg["cmd"] == "ReceivedItems":
+                            delivered |= any(item["player"] == 1 for item in msg["items"])
+                await ws.send(json.dumps([{"cmd": "StatusUpdate", "status": 30}]))
+                while True:
+                    if any(m.get("type") == "Goal" for m in json.loads(await asyncio.wait_for(ws.recv(), 10))):
+                        return
+
+        for index, name in enumerate(("Dingodile", "Nash")):
+            proc, ready = self.start(room["room_id"], base, base + 1, player=name)
+            try:
+                self.assertEqual(ready["event"], "ready", ready)
+                asyncio.run(finish(ready, expect_delivery=bool(index)))
+                proc.kill()
+                proc.wait(10)
+            finally:
+                if proc.poll() is None:
+                    proc.kill()
+            listed = last(self.call("list")[0])["rooms"][0]
+            self.assertEqual([s["goal"] for s in listed["slots"]], [True, bool(index)])
+            self.assertEqual(listed["done"], bool(index))
+            self.assertEqual(listed["slots"][index]["checks_done"], listed["slots"][index]["locations_total"])
+
+    def test_named_self_multiworld(self):
+        names = ["Coco", "Polar", "Pura", "Crash"]
+        path = os.path.join(self.work, "players.json")
+        ctr_solo.write_json_atomic(path, [{"name": n, "yaml": self.preset("quick.yaml")} for n in names])
+        events, code = self.call("generate", "--players-file", path, "--seed", "1234")
+        self.assertEqual(code, 0, events)
+        room = last(events)
+        self.assertEqual([s["name"] for s in room["slots"]], names)
+        self.assertEqual([s["slot_id"] for s in room["slots"]], [1, 2, 3, 4])
+        source = os.path.join(self.solo, "rooms", room["room_id"], room["room_file"])
+        events, code = run(self.client, "import-room", source, solo=os.path.join(self.work, "other"), home=self.home)
+        self.assertEqual(code, 0, events)
+        self.assertEqual(last(events)["slots"], room["slots"])
+        base = free_ports(2)
+        proc, ready = self.start(room["room_id"], base, base + 1, player="Polar")
+        try:
+            self.assertEqual((ready["slot"], ready["slot_id"], ready["player_count"]), ("Polar", 2, 4))
+            self.assertEqual(ready["slots"], room["slots"])
+            self.check_location(ready)
+            proc.stdin.write("/exit\n")
+            proc.stdin.flush()
+            self.assertEqual(proc.wait(15), 0)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+        listed = last(self.call("list")[0])["rooms"][0]
+        self.assertEqual([p["checks_done"] for p in listed["slots"]], [0, 1, 0, 0])
+        self.assertFalse(listed["done"])
+
+    def test_older_room_has_one_selectable_player(self):
+        room = self.generate_room()
+        path = os.path.join(self.solo, "rooms", room["room_id"], "room.json")
+        meta = ctr_solo.read_json(path)
+        del meta["slots"]
+        ctr_solo.write_json_atomic(path, meta)
+        listed = last(self.call("list")[0])["rooms"][0]
+        self.assertEqual(listed["slots"], [{"name": "Solo", "slot_id": 1,
+                         "locations_total": room["locations_total"], "goal": False, "checks_done": 0}])
+        events, code = self.call("serve", "--room", room["room_id"], "--player", "Missing")
+        self.assertEqual((code, last(events)["kind"]), (2, "player"))
+
     def generate_room(self) -> dict:
         events, code = self.call("generate", "--yaml", self.preset("standard.yaml"), "--name", "Solo")
         self.assertEqual(code, 0, events)
         return last(events)
 
     def start(self, room_id: str, first: int, last_port: int,
-              password: str | None = None) -> tuple[subprocess.Popen, dict]:
+              password: str | None = None, player: str | None = None) -> tuple[subprocess.Popen, dict]:
         script = os.path.join(self.client, "solo-runtime", "test_entry.py")
         extra = ["--password", password] if password else []
+        if player:
+            extra += ["--player", player]
         proc = subprocess.Popen([sys.executable, "-I", script, "--solo", self.solo, "serve", "--room", room_id,
                                  "--game-pid", str(os.getpid()), "--port-first", str(first),
                                  "--port-last", str(last_port)] + extra,
@@ -2509,6 +2599,22 @@ class TestServe(SoloTestCase):
 
 
 class TestImportRoom(SoloTestCase):
+    def test_player_limit_and_item_link_groups(self):
+        from NetUtils import NetworkSlot, SlotType
+        slots = {i: NetworkSlot(f"CTR{i}", GAME, SlotType.player) for i in range(1, 5)}
+        data = {"slot_info": slots, "slot_data": {i: {"content_plan": {}} for i in slots}}
+        slots[5] = NetworkSlot("Linked racers", GAME, SlotType.group, (1, 2))
+        self.assertEqual(len(ctr_solo.room_facts(data)["slots"]), 4)
+        slots[5] = NetworkSlot("Too many", GAME, SlotType.player)
+        with self.assertRaises(ctr_solo.SoloError) as raised:
+            ctr_solo.room_facts(data)
+        self.assertEqual(raised.exception.kind, "players")
+        del slots[5]
+        slots[2] = NetworkSlot("Other game", "Other", SlotType.player)
+        with self.assertRaises(ctr_solo.SoloError) as raised:
+            ctr_solo.room_facts(data)
+        self.assertEqual(raised.exception.kind, "game")
+
     def test_a_room_without_a_content_plan_is_refused(self):
         import pickle
         import zipfile
