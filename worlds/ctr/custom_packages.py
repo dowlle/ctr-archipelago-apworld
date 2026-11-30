@@ -266,7 +266,7 @@ def admit(descriptor, where="package", *, frozen_fill=False):
         from . import track_fill
 
         try:
-            fill = track_fill.validate(d["fill"], pins[0]["sha256"], laps)
+            fill = track_fill.validate(d["fill"], pins[0]["sha256"], laps, pins[1]["sha256"])
         except ValueError as exc:
             _fail(where + ".fill", str(exc))
         if track_fill.time_crates(fill):

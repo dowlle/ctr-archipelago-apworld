@@ -50,17 +50,24 @@ def _position(value):
     return type(value) is list and len(value) == 3 and all(_int(axis, -32768, 32767) for axis in value)
 
 
-def validate(fill, lev_sha, laps):
+def validate(fill, lev_sha, laps, vrm_sha=None):
     """Validate the frozen record against the package LEV and lap count."""
     fields = ("schema", "lev_sha256", "generator", "donors", "families",
               "counts", "relic_targets", "fill_sha256")
     authored = type(fill) is dict and fill.get("donors") == []
-    if not _fields(fill, (*fields, "source") if authored else fields):
+    if authored:
+        fields += ("source",)
+    if type(fill) is dict and "vrm_sha256" in fill:
+        fields += ("vrm_sha256",)
+    if not _fields(fill, fields):
         raise ValueError("fill has unsupported or incomplete record fields")
     if not _int(fill["schema"], 1, 1):
         raise ValueError("unsupported track fill schema")
     if not _sha(lev_sha) or fill["lev_sha256"] != lev_sha:
         raise ValueError("track fill LEV hash differs from the package pin")
+    if "vrm_sha256" in fill and (not _sha(fill["vrm_sha256"])
+                                or vrm_sha is not None and fill["vrm_sha256"] != vrm_sha):
+        raise ValueError("track fill VRM hash differs from the package pin")
     generator = fill["generator"]
     if (not _fields(generator, ("name", "version")) or generator["name"] != "ctr-track-fill"
             or not _int(generator["version"], 1, 1)):
@@ -98,7 +105,7 @@ def validate(fill, lev_sha, laps):
     fruit = families["fruit_crates"]
     letters = families["letters"]
     if type(letters) is not dict or letters and (
-            not _fields(letters, ("C", "T", "R"))
+            "vrm_sha256" not in fill or not _fields(letters, ("C", "T", "R"))
             or any(not _fields(row, ("pos", "rot_y")) or not _position(row["pos"])
                    or not _int(row["rot_y"], -32768, 32767) for row in letters.values())
             or len({tuple(row["pos"]) for row in letters.values()}) != 3):
@@ -184,8 +191,7 @@ def seated_ordinals(package, spots, lev_count=0):
 
 
 def select_families(fill, *, time, weapons, letters=False, fruit=False):
-    """The fill with only the families a package may use, re-hashed; None when
-    none is left. Unchanged when both families are allowed or absent."""
+    """Freeze the selected families and rehash if the payload changes."""
     families = fill["families"]
     enabled = {"time_crates": time, "weapon_crates": weapons, "letters": letters, "fruit_crates": fruit}
     if not any(enabled[name] and families[name] for name in enabled):
@@ -210,15 +216,16 @@ def _catalogue():
     return json.loads(pkgutil.get_data(__package__, "data/track_fill/index.json"))
 
 
-def bundled(key, lev_sha, laps):
+def bundled(key, lev_sha, laps, vrm_sha=None):
     """Read the apworld entry for the exact LEV and verified lap count."""
     if not TRACK_KEY.fullmatch(key) or not _sha(lev_sha):
         raise ValueError("invalid bundled track fill identity")
     pin = _catalogue().get(key, {}).get(lev_sha)
-    if not pin or laps != pin["laps"]:
+    if not pin or laps != pin["laps"] or (
+            vrm_sha is not None and pin.get("vrm_sha256", vrm_sha) != vrm_sha):
         return None
     data = pkgutil.get_data(__package__, f"data/track_fill/{key}/{lev_sha[:16]}.json")
     fill = validate(json.loads(data), lev_sha, laps)
-    if fill["fill_sha256"] != pin["fill_sha256"]:
+    if fill["fill_sha256"] != pin["fill_sha256"] or fill.get("vrm_sha256") != pin.get("vrm_sha256"):
         raise ValueError("bundled track fill differs from its generated catalogue pin")
     return fill

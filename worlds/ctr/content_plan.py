@@ -310,7 +310,8 @@ def resolve_packages(raw, where="custom_tracks", *, historical=False, dropped=No
                 if "relic_files" in package:
                     continue
                 key = destinations.canonical_track_key(package["content_id"])
-                fill = track_fill.bundled(key, package["files"][0]["sha256"], package["laps"])
+                fill = track_fill.bundled(key, package["files"][0]["sha256"], package["laps"],
+                                          package["files"][1]["sha256"])
                 if not fill:
                     continue
                 # Every family the room uses must be absent on the measured
@@ -3089,11 +3090,15 @@ def _validate(plan, *, restoring=False):
     tracks, entries, pads = table("tracks"), table("entries"), table("pads")
     for track in tracks.values():
         if "placed_letters" in track:
+            package = packages.get(track.get("package_id"))
+            if track_origins.has_filled_letters(package):
+                placed_identity = "letters" not in track
+            else:
+                placed_identity = (track.get("letters", "CNK") == "CNK"
+                                   and track_origins.has_letter_placements(package))
             require(track["placed_letters"] is True and track.get("origin") == "custom"
                     and "named_block" in track and "ctr" in track.get("modes", ())
-                    and track.get("letters", "CNK") == "CNK"
-                    and (track_origins.has_filled_letters(packages.get(track.get("package_id")))
-                         or track_origins.has_letter_placements(packages.get(track.get("package_id")))),
+                    and placed_identity,
                     "invalid placed letter revision")
         if "letters" in track:
             code = track["letters"]

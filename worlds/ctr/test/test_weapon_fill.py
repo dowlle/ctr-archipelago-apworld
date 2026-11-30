@@ -27,6 +27,7 @@ from .test_content_plan import make_world
 DAY = "arabian-heights-day"
 DAY_LEV = "a84dcf7132574b3b2cdd3d51ac4511cd68bbdd38e77ea31208be2029bbb72900"
 NIGHT_LEV = "8093b663855d3fd0096fd2980a85bc6efe334c0aff250e8a33eea11909e5c21c"
+DAY_VRM = "0f8113d3e98d472b938bac0ed8d83327714e5a0260d143c5115c383dc5392366"
 TRACK = f"custom/{DAY}/1.0.0"
 
 
@@ -47,6 +48,7 @@ def day_package():
     package.update(content_id=DAY, display_name="Arabian Heights Day", id=f"package/{DAY}/1.0.0",
                    revision="1.0.0", evidence=[], laps=3)
     package["files"][0]["sha256"] = DAY_LEV
+    package["files"][1]["sha256"] = DAY_VRM
     return package
 
 
@@ -85,7 +87,6 @@ def test_day_fill_is_nights_layout_with_the_published_spot_ranks():
 
 def test_day_gets_ctr_relic_and_wumpa_from_the_frozen_fill():
     package = day_package()
-    package["files"][1]["sha256"] = "0f8113d3e98d472b938bac0ed8d83327714e5a0260d143c5115c383dc5392366"
     package["capabilities"].update(ctr_tokens=False, relic=False, wumpa=False, fruit_crates=0, loose_fruit=0)
     package.pop("relic_targets", None)
     off, = content_plan.resolve_packages([package])
@@ -101,6 +102,11 @@ def test_day_gets_ctr_relic_and_wumpa_from_the_frozen_fill():
     assert len(families["time_crates"]) == 46
     assert {crate["type"] for crate in families["time_crates"]} == {1, 2, 3}
     assert all("rot" in crate for crate in families["time_crates"])
+    package["files"][1]["sha256"] = "f" * 64
+    wrong_pair, = content_plan.resolve_packages([package], use_fill=True)
+    assert "fill" not in wrong_pair
+    with pytest.raises(ValueError, match="VRM hash"):
+        track_fill.validate(filled["fill"], DAY_LEV, 3, "f" * 64)
 
 
 def test_mario_accepts_a_ruled_weak_donor_for_weapon_crates_only():
