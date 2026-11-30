@@ -1151,6 +1151,56 @@ class TestToastyDeckSpots(unittest.TestCase):
             with self.subTest(number=number, key=key, value=value), self.assertRaises(OptionError):
                 content_plan.validate(bad, restoring=True)
 
+        for digest in ("7ec8ccf602c6d6dce8f6fd7fec6d051f3b4ff4867f31276dc66f8ca9b3081785", "a" * 64):
+            bad = copy.deepcopy(plan)
+            spot_set(bad, TRACK)["file_sha256"] = digest
+            bad["required_features"].remove(box_spots.MASK_BOOST_FEATURE)
+            for check in boxes(bad, TRACK):
+                check.pop("boost_with_mask", None)
+            with self.subTest(digest=digest), self.assertRaises(OptionError):
+                content_plan.validate(bad, restoring=True)
+
+    def test_legacy_aliases_use_the_same_catalog_and_rule(self):
+        for alias in ("release-st-patrick-adventure-slot-9", "release-st-patrick-adventure-track-2"):
+            options = self.options(item_box_count=50, progressive_boost_blue_fire=False)
+            package = options["content_pool"]["tracks"]["custom"][0]
+            package.update(content_id=alias, id=f"package/{alias}/1.3.0")
+            track = f"custom/{alias}/1.3.0"
+            options["content_pool"]["required_entries"] = [track]
+            world = make_world(options, seed=3, stop_before="pre_fill")
+            plan = world.ctr_content_plan
+            self.assertEqual(spot_set(plan, track)["pool"], 48)
+            self.assertEqual({c["spot"]["number"] for c in boxes(plan, track) if c.get("boost_with_mask")},
+                             TOASTY_BLUE_FIRE)
+            restored = make_world({}, passthrough=world.fill_slot_data(), stop_before="pre_fill")
+            self.assertEqual(restored.ctr_content_plan, plan)
+
+    def test_mask_feature_composes_with_fill_and_final_only_venue(self):
+        from .. import content_pickups, track_fill
+        from .test_final_only_venue import options as final_options
+        from .test_toasty_terrace import TRACK
+        from .test_track_fill import fill_options
+
+        fill = self.options(item_box_count=50, progressive_boost_blue_fire=False, track_fill=True)
+        tracks = fill["content_pool"]["tracks"]
+        tracks["custom"] += fill_options()["content_pool"]["tracks"]["custom"]
+        tracks["modes"] = ["trophy", "relic"]
+        fill["content_pool"]["required_entries"] = [TRACK, "custom/tv-world/1.0.0"]
+        final = final_options(progressive_boost="shared_global", item_box_count=50)
+        final["custom_tracks"] = self.options()["content_pool"]["tracks"]["custom"]
+        for options, later in ((fill, track_fill.FEATURE), (final, content_pickups.FINAL_FEATURE)):
+            plan = make_world(options, seed=3, stop_before="pre_fill").ctr_content_plan
+            features = plan["required_features"]
+            self.assertLess(features.index(box_spots.MASK_BOOST_FEATURE), features.index(later))
+
+    def test_mask_only_spots_do_not_count_at_sphere_zero(self):
+        from types import SimpleNamespace
+        from ..content_requirements import _Location
+
+        check = {"location": CTR_LOCATION_IDS["Toasty Terrace: Item Box 32"], "boost_with_mask": True}
+        view = SimpleNamespace(stands={}, pins=set(), measuring=True)
+        self.assertTrue(_Location(view, "ledge", check).logic_text)
+
     def test_mask_route_uses_the_pad_racers_boost(self):
         from ..characters import CHARACTER_ID_TO_NAME
         from ..progressive_capability import boost_item_name

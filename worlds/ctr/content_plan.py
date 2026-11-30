@@ -495,12 +495,12 @@ def required_features(requirements, entries=(), checks=(), settings=None, packs=
             + ([track_origins.FEATURE] if any("letters" in t for t in tracks) else [])
             + ([track_origins.PLACEMENT_FEATURE] if any("placed_letters" in t for t in tracks) else [])
             + ([content_pickups.FEATURE] if repeatable_pickups else [])
+            + ([box_spots.MASK_BOOST_FEATURE] if any(box_spots.MASK_BOOST_KEY in c for c in checks) else [])
             + ([tizi_madness.FEATURE] if tizi_mask else [])
             # A6-48: a Final Challenge-only venue's checks left out.
             + ([content_pickups.FINAL_FEATURE] if final_only_venue else [])
             + ([track_rulings.FEATURE] if carried_rulings else [])
-            + ([track_fill.FEATURE] if filled_tracks else [])
-            + ([box_spots.MASK_BOOST_FEATURE] if any(box_spots.MASK_BOOST_KEY in c for c in checks) else []))
+            + ([track_fill.FEATURE] if filled_tracks else []))
 
 
 def family_settings(options):
@@ -1100,14 +1100,15 @@ def track_checks(track, entry_id, pad_id, modes, settings=None, letters=(), pack
                 item["boost"] = need
     for slot, code, suffix in content_item_boxes.track_boxes(track, item_boxes, package):
         box = check(code, content_item_boxes.KIND, suffix, [(mode, content_item_boxes.AWARD) for mode in modes])
-        mask_spot = content_item_boxes.toasty_mask_spot(track, item_boxes, package, slot)
-        if mask_spot and (capability or {}).get("boost_mode") and not box_spots.MASK_MODES.isdisjoint(modes):
+        ledge = content_item_boxes.toasty_ledge_spot(track, item_boxes, package, slot)
+        if (ledge and ledge.get(box_spots.MASK_BOOST_KEY) and (capability or {}).get("boost_mode")
+                and not box_spots.MASK_MODES.isdisjoint(modes)):
             box[box_spots.MASK_BOOST_KEY] = True
         if carried_boxes is not None:
             saved = carried_boxes.get(code, {})
-            if mask_spot and (saved.get("boost", 0) !=
-                              (box_spots.BLUE_FIRE_RANK if (capability or {}).get("boost_blue_fire") else 0)
-                              or "stats" in saved):
+            if ledge and (saved.get("boost", 0) !=
+                          (box_spots.BLUE_FIRE_RANK if (capability or {}).get("boost_blue_fire") else 0)
+                          or "stats" in saved):
                 error("Toasty Terrace box boost rank disagrees with the room's capability")
             spot = saved.get("spot")
             expects_spot = (track["id"] in content_item_boxes.spot_sets(item_boxes)

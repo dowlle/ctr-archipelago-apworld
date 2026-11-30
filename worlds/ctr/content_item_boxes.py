@@ -62,7 +62,7 @@ import json
 
 from Options import OptionError
 
-from . import box_spots, named_tracks, crate_exclusions, country_speedway, green_hill_raceway, royal_raceway, toasty_terrace, track_fill, track_rulings
+from . import box_spots, named_tracks, crate_exclusions, country_speedway, destinations, green_hill_raceway, royal_raceway, toasty_terrace, track_fill, track_rulings
 from .custom_fallback_families import CUSTOM_ITEM_BOX_CLASS
 from .item_boxes import BOX_RULES, ITEM_BOX_CLASS, PLACED_COUNTS, SK_REQUIRED_TIER, SLOTS_PER_TRACK
 
@@ -419,9 +419,16 @@ def check_spot_sets(record, tracks, packages, *, restoring=False, carried=False,
         return
     if not set(sets) <= set(by_id):
         error("item_boxes.spot_sets names a track that holds no pad.")
+    toasty_entry = box_spots.CUSTOM_FILES.get("toasty-terrace", {})
     for track_id, track in by_id.items():
         package = packages.get(track.get("package_id"))
-        if carried and not uses_toasty_mask_catalog(sets.get(track_id), package):
+        toasty = is_toasty_spot_track(track, package)
+        if track_id in sets and not toasty:
+            digest = sets[track_id]["file_sha256"]
+            legacy = box_spots.LEGACY_FILES.get(digest)
+            if digest == toasty_entry.get("sha256") or (legacy and legacy["doc"]["track"]["track_key"] == "toasty-terrace"):
+                error("Toasty Terrace box spot catalog belongs to a different track.")
+        if carried and not toasty:
             spot_set = sets.get(track_id)
             if spot_set is None:
                 if track["origin"] == "retail":
@@ -444,28 +451,30 @@ def check_spot_sets(record, tracks, packages, *, restoring=False, carried=False,
         if track_id in sets:
             check_fill_seats(track, package, record)
             try:
-                box_spots.check_spot_set(track, package, record["shortcut_knowledge"],
-                                         {k: v for k, v in sets[track_id].items() if k != "track_id"},
-                                         spot_cap(track, package, record), compare_digest=not restoring,
-                                         blue_fire=blue_fire, logic_difficulty=logic_difficulty, boost_on=boost_on)
+                entry = box_spots.check_spot_set(track, package, record["shortcut_knowledge"],
+                                                {k: v for k, v in sets[track_id].items() if k != "track_id"},
+                                                spot_cap(track, package, record), compare_digest=not restoring,
+                                                blue_fire=blue_fire, logic_difficulty=logic_difficulty, boost_on=boost_on)
             except box_spots.SpotFileError as exc:
                 error(str(exc))
+            if toasty and entry["sha256"] != sets[track_id]["file_sha256"]:
+                error("Toasty Terrace box spot set names an unrecognized catalog.")
 
 
-def uses_toasty_mask_catalog(spot_set, package):
-    if not spot_set or not package or package.get("content_id") != "toasty-terrace":
-        return False
-    entry = box_spots.CUSTOM_FILES.get("toasty-terrace")
-    return bool(entry and spot_set.get("file_sha256") == entry["sha256"]
-                and any(s.get(box_spots.MASK_BOOST_KEY) for s in entry["doc"]["spots"]))
+def is_toasty_spot_track(track, package):
+    return (track["origin"] == "custom" and "named_block" in track and package is not None
+            and destinations.canonical_track_key(package["content_id"]) == "toasty-terrace")
 
 
-def toasty_mask_spot(track, record, package, number):
-    """Whether a carried set uses the reviewed alternate rule at this spot."""
-    if not uses_toasty_mask_catalog(spot_sets(record).get(track["id"]), package):
-        return False
-    spot = box_spots.spots_by_number(spot_entry(track, record, package)[1]).get(number, {})
-    return spot.get(box_spots.MASK_BOOST_KEY, False)
+def toasty_ledge_spot(track, record, package, number):
+    """The spot with the reviewed ledge rule from either Toasty catalog."""
+    if is_toasty_spot_track(track, package):
+        found = spot_entry(track, record, package)
+        if found is not None:
+            spot = box_spots.spots_by_number(found[1])[number]
+            if box_spots.needs_rank(spot) == box_spots.BLUE_FIRE_RANK:
+                return spot
+    return None
 
 
 def spot_entry(track, record, package=None):
