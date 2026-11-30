@@ -626,6 +626,18 @@ def test_nightly_track_fill_hook_still_rejects_a_seated_crate():
     row["counts"][0] = 26  # a crate was taken over
     assert hook.day_seat_error(plan, package)
     row["counts"][0] = 27
-    picked = next(s for s in plan["item_boxes"]["spot_sets"] if s["track_id"] == TRACK)["picked"]
-    picked.append(row["weapon_crate"][0])  # an AP box on a still-live crate
+    record = next(s for s in plan["item_boxes"]["spot_sets"] if s["track_id"] == TRACK)
+    record["picked"].pop()  # fewer boxes than the Item Box Count asks
+    assert hook.day_seat_error(plan, package)
+    record["picked"].append(row["weapon_crate"][0])  # outside the reviewed spots
+    assert hook.day_seat_error(plan, package)
+
+
+def test_nightly_track_fill_hook_rejects_the_published_file_in_a_new_room():
+    # The published 1 to 27 file seats up to 15 boxes on real crates; a new room
+    # must not use it.
+    hook = _load_track_fill_hook()
+    with published_day_spots():
+        _, plan = plan_of(day_options(track_fill=True, item_box_count=15, itemboxsanity=50, accessibility="full"))
+    package, = plan["packages"]
     assert hook.day_seat_error(plan, package)
