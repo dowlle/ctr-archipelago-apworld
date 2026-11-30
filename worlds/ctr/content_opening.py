@@ -17,7 +17,7 @@ import heapq
 import itertools
 from collections import Counter
 
-from . import content_bosses, content_capability, content_cups, content_fixed, content_laps, content_pickups, content_wumpa
+from . import box_spots, content_bosses, content_capability, content_cups, content_fixed, content_laps, content_pickups, content_wumpa
 
 #: Spots an opening has to leave, or a quarter of the plan's checks on a small one.
 FIT_ROOM = 5
@@ -369,15 +369,14 @@ class PlanReach:
                 return self.boost
             return self.code.get(boost_item_name(CHARACTER_ID_TO_NAME[lock]))
 
-        from . import box_spots
-
         def boost_arms(check, route):
             need = rank(check, route)
             if not check.get(box_spots.MASK_BOOST_KEY):
-                return ((need, False),)
-            arms = [(need, False)] if need else []
+                return ((route, need),)
+            arms = [(route, need)] if need else []
             if route["mode"] in box_spots.MASK_MODES:
-                arms.append((box_spots.MASK_BOOST_RANK, self.mask is not None))
+                mask_route = dict(route, boost_with_mask=True) if self.mask is not None else route
+                arms.append((mask_route, box_spots.MASK_BOOST_RANK))
             return arms
 
         self.checks = []
@@ -394,9 +393,9 @@ class PlanReach:
                 spot = spot and spare_shop
                 self.checks.append((code, spot, floors[code], None))
             else:
-                self.checks.append((code, spot, None, [(region(route), later(route), route, need, boost_of(route), mask)
-                                                       for route in content_pickups.logic_routes(check, repeatable)
-                                                       for need, mask in boost_arms(check, route)]))
+                self.checks.append((code, spot, None, [(region(route), later(route), route, need, boost_of(route))
+                                                       for raw in content_pickups.logic_routes(check, repeatable)
+                                                       for route, need in boost_arms(check, raw)]))
         # A track can have many pickup codes with identical access. Evaluate
         # each immutable route/letter predicate once per sweep, then retain all
         # of its individual codes for fixed rewards and first-race proofs.
@@ -407,8 +406,8 @@ class PlanReach:
                 self.shop_checks.append((code, floor))
                 continue
             letters = tuple(self.code.get(name) for name in self.letters.get(code, ()))
-            key = (letters, tuple((own, late, tuple(sorted(route.items())), need, boost, mask)
-                                  for own, late, route, need, boost, mask in routes))
+            key = (letters, tuple((own, late, tuple(sorted(route.items())), need, boost)
+                                  for own, late, route, need, boost in routes))
             groups.setdefault(key, ([], letters, routes))[0].append(code)
         self.route_groups = tuple((tuple(codes), letters, tuple(routes)) for codes, letters, routes in groups.values())
         self.income = [dict(own_pad_id=pad_id, mode=mode, later=later(dict(own_pad_id=pad_id, mode=mode)),
@@ -429,8 +428,9 @@ class PlanReach:
         return not self.mask_gates.region(entry_id) or (self.mask is not None and held.get(self.mask, 0) > 0)
 
     def _route_mask(self, route, held):
-        """A cup route from the Tizi Madness leg on needs the Mask (A4-96)."""
-        return not self.mask_gates.route(route) or (self.mask is not None and held.get(self.mask, 0) > 0)
+        """Tizi Madness routes and the Itemsanity Boost 2 arm need a Mask receipt."""
+        required = route.get(box_spots.MASK_BOOST_KEY) or self.mask_gates.route(route)
+        return not required or (self.mask is not None and held.get(self.mask, 0) > 0)
 
     def _pad_open(self, pad, held):
         if not self._met(pad["entrance_req"], held):
@@ -477,9 +477,8 @@ class PlanReach:
         for codes, letters, routes in self.route_groups:
             if letters and not all(held.get(item, 0) for item in letters):
                 continue
-            usable = [(later, route) for own, later, route, need, boost, mask in routes
-                      if need <= held.get(boost, 0) and region_open[own]
-                      and (not mask or held.get(self.mask, 0) > 0) and self._route_mask(route, held)]
+            usable = [(later, route) for own, later, route, need, boost in routes
+                      if need <= held.get(boost, 0) and region_open[own] and self._route_mask(route, held)]
             if any(not later for later, _route in usable):
                 opened.update(codes)
             elif usable:

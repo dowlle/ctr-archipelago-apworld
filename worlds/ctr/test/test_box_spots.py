@@ -461,7 +461,7 @@ class TestRetailSeeds(unittest.TestCase):
         options = box_options(tier="hard", progressive_boost="shared_global")
         placements = []
         for legacy in (False, True):
-            patch = (mock.patch.object(content_item_boxes, "add_spot_sets", lambda record, *a: record)
+            patch = (mock.patch.object(content_item_boxes, "add_spot_sets", lambda record, *args, **kwargs: record)
                      if legacy else contextlib.nullcontext())
             with patch, builtin_only():
                 world = first_world(options, seed=11)
