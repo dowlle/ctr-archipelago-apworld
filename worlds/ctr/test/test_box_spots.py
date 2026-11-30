@@ -47,6 +47,10 @@ ARABIAN_DAY = "arabian-heights-day"
 #: A7-1: the source of dowlle's retail spots and how many ship per LevelID.
 DOWLLE_2026_11_24 = "dowlle, Box Author Mode, 2026-11-24"
 DOWLLE_2026_11_24_COUNTS = {0: 34, 1: 35, 2: 34, 3: 30, 4: 22, 5: 35, 6: 18, 7: 35, 8: 0, 9: 34, 10: 35, 11: 33, 12: 34, 13: 35, 14: 27, 15: 35, 16: 35, 17: 35}
+#: HB1 (apworld #302): the new retail boxes that need Ultimate Sacred Fire,
+#: LevelID -> numbers. Hot Air Skyway 36 to 50 lie between the first big jump
+#: and the last one, N. Gin Labs 40 to 48 on the plateau of the older usf boxes.
+DOWLLE_2026_11_24_USF = {7: set(range(36, 51)), 11: set(range(40, 49))}
 ARABIAN_DAY_LEV = "a84dcf7132574b3b2cdd3d51ac4511cd68bbdd38e77ea31208be2029bbb72900"
 TOASTY = "toasty-terrace"
 COUNTRY_130 = "9fa73436daaf91434ede1d6fb036a8e6dff225c55533cc0be5723d229b5e53bd"
@@ -177,9 +181,30 @@ class TestConversion(unittest.TestCase):
                     self.assertEqual((spot["rot_y"], spot["needs"], spot["shortcut"]), (2488, "boost", "hard"))
                     self.assertEqual(box_spots.RETAIL_RULES[("Papu's Pyramid", spot["number"])], (1, True))
                 else:
-                    self.assertEqual(spot["needs"], "none", (e["path"], spot["number"]))
+                    usf = spot["number"] in DOWLLE_2026_11_24_USF.get(lid, ())
+                    self.assertEqual(spot["needs"], "usf" if usf else "none", (e["path"], spot["number"]))
                     self.assertNotIn("shortcut", spot)
         self.assertEqual(sum(DOWLLE_2026_11_24_COUNTS.values()), 546)
+
+    def test_hot_air_skyway_boxes_after_the_first_big_jump_need_usf(self):
+        """HB1 (apworld #302): every box between the first big jump and the last
+        one needs Ultimate Sacred Fire, as the older boxes 2, 8, 13, 14 and 15
+        already did. 16 to 35 are before the first jump or after the last one;
+        10, 11 and 12 stay at none (reached backwards from the finish line)."""
+        spots = box_spots.spots_by_number(box_spots.RETAIL_FILES[7])
+        for n in range(36, 51):
+            self.assertEqual(spots[n]["needs"], "usf", n)
+            self.assertEqual(box_spots.needs_rank(spots[n]), 2, n)
+        for n in (*range(16, 36), 10, 11, 12):
+            self.assertEqual(box_spots.needs_rank(spots[n]), 0, n)
+        for n in (1, 2, 3, 4, 5, 6, 7, 9, 13, 14, 15):
+            self.assertEqual(box_spots.needs_rank(spots[n]), 2, n)
+
+    def test_n_gin_labs_plateau_boxes_need_usf(self):
+        """HB1: boxes 40 to 48 share the plateau of the older usf boxes 5 to 9."""
+        spots = box_spots.spots_by_number(box_spots.RETAIL_FILES[11])
+        for n in (*range(5, 10), *range(40, 49)):
+            self.assertEqual(box_spots.needs_rank(spots[n]), 2, n)
 
     def test_sunset_vista_file_is_the_approved_no_boost_file(self):
         """The in-game review of 2026-11-20: all 24 spots stay where they
