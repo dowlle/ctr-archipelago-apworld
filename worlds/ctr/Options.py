@@ -77,7 +77,12 @@ class Oxide1Optional(Choice):
     - **optional**: the Final Challenge opens on its own requirements. The
       first race stays a check, and winning the Final Challenge also collects
       it.
-    - **filler**: like optional, and the first race always holds Wumpa Fruit."""
+    - **filler**: like optional, and the first race always holds Wumpa Fruit.
+      So does every check that only the first race can pay: the Hit check of
+      the racer who races there (Nitros Oxide, unless Boss Opponent Shuffle
+      gave his races to another racer) when no garage seats that racer, and
+      the checks of Oxide Station when no other race uses it. The Final
+      Challenge does not count as another race."""
     display_name = "Oxide 1 Optional"
     option_mandatory = 0
     option_optional = 1

@@ -141,7 +141,9 @@ class TestOxidePickups(unittest.TestCase):
     def test_no_repeatable_route_omits_pickups_but_keeps_lap_and_victory(self):
         for optional in ("mandatory", "optional", "filler"):
             with self.subTest(optional=optional):
-                world = make_world(options(oxide_1_optional=optional, lap_completion_checks=True), seed=3)
+                # Under filler the lap of Oxide Station holds filler too (OX1): one more filler slot.
+                pool = FEWER_TROPHIES if optional == "filler" else {}
+                world = make_world(options(oxide_1_optional=optional, lap_completion_checks=True, item_pool=pool), seed=3)
                 plan = world.ctr_content_plan
                 self.assertTrue(pickups.enabled(plan))
                 self.assertFalse(oxide_checks(plan))

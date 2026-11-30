@@ -127,7 +127,7 @@ class ItemPlan:
 
 def resolve(raw, coded_checks, *, starts=None, additional=None, locked=None,
             locked_checks=0, trap_percentage=0, selected_packs=None, pack_codes=None,
-            surface=(), filler_reserve=0):
+            surface=(), filler_reserve=0, plain_reserve=0):
     """Resolve B+E-S-Q and capacity, without changing caller options or RNG.
 
     `locked` describes selected copies already placed by their owner, and
@@ -136,6 +136,8 @@ def resolve(raw, coded_checks, *, starts=None, additional=None, locked=None,
     `selected_packs` supplies exact registered identities from the existing
     capability/racer/weapon/letter controls; it never changes counted families.
     Filler includes traps; trap_count is the portion replaced with traps.
+    `plain_reserve` filler slots are never traps: the pinned Wumpa Fruit copies of
+    content_fixed.filler_pins, so the traps are drawn from the other slots.
     `pack_codes` names the codes of pack identities outside data/items.json
     (the named-block and generic custom letter items, #133 PR 3b).
 
@@ -207,7 +209,7 @@ def resolve(raw, coded_checks, *, starts=None, additional=None, locked=None,
              "starts, or add content/checks. Your settings were not changed.")
     filler = free - demand
     return ItemPlan(tuple(rows), coded_checks, locked_checks, filler,
-                    (filler * trap_percentage) // 100)
+                    (max(0, filler - plain_reserve) * trap_percentage) // 100)
 
 
 # Framework phases after item creation (#133 PR 4f): plando_items and

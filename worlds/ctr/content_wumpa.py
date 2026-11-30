@@ -200,9 +200,10 @@ def check_supply(record, items, reserved=0):
     need = check_count(record) + reserved
     have = non_progression_supply(items)
     if have < need:
-        error(f"wumpa_shop_progression: excluded keeps progression out of all {need} shop slots, but the item "
+        error(f"wumpa_shop_progression: excluded keeps progression out of all {check_count(record)} shop slots, but the item "
               f"pool holds only {have} filler, trap and other non-progression copies"
-              + (f" and one of them is kept for the Oxide goal check." if reserved else ".") + f" Lower wumpa_shop_slots, "
+              + (f" and {reserved} of them {'is' if reserved == 1 else 'are'} kept for other checks that hold only filler."
+                 if reserved else ".") + f" Lower wumpa_shop_slots, "
               "add filler (lower an item_pool count or add content) or set wumpa_shop_progression: allowed. "
               "Your settings were not changed.")
 
