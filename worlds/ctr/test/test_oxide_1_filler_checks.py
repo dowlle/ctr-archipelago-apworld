@@ -3,14 +3,16 @@ import copy
 import json
 import unittest
 
+from BaseClasses import ItemClassification
 from Options import OptionError
 
-from .. import content_bosses, content_fixed, content_item_pool, content_plan
+from .. import content_bosses, content_fixed, content_item_pool, content_plan, hit_character
 from .test_content_plan import make_world
 from .test_content_plan_row3 import filled, options
 
 LOCATION = content_plan.LOCATION_BY_CODE
-HIT = LOCATION[content_fixed.OXIDE_HIT]
+HIT_BASE = hit_character.HIT_CHARACTER_CODE_BASE
+HIT = LOCATION[HIT_BASE + content_bosses.OXIDE_ID]
 LAP = "Oxide Station: Complete One Lap"
 OXIDE_FIRST = LOCATION[content_bosses.OXIDE_FIRST]
 #: Oxide Station sits on a pad of the retail pool, so every race that is not his first reaches it.
@@ -60,6 +62,15 @@ class TestOnlyOxide1(unittest.TestCase):
         self.assertEqual(len(mine), len(free))
         self.assertEqual(len(mine), plain.coded_checks - 1 - 2)
 
+    def test_traps_never_take_a_pinned_slot(self):
+        world = build(trap_fill_percentage=100)
+        items = world.ctr_content_items
+        created = [i for i in world.multiworld.itempool if i.player == world.player]
+        traps = [i for i in created if i.classification & ItemClassification.trap]
+        self.assertEqual(len(traps), items.trap_count)
+        self.assertEqual(items.trap_count, items.filler_count - 2)
+        self.assertEqual(holder(world, HIT), ("Wumpa Fruit", True))
+
     def test_the_seed_fills_and_the_pins_are_filler(self):
         world = build()
         multiworld = filled(world)
@@ -106,8 +117,14 @@ class TestFreeElsewhere(unittest.TestCase):
                       if e["index"] == 0}
             in_garage = content_bosses.OXIDE_ID in {racers[f"garage:{g}"] for g in range(4)}
             seen.add(in_garage)
-            self.assertEqual(HIT in pinned(world), not in_garage and racers["garage:4"] == content_bosses.OXIDE_ID)
-            self.assertEqual(holder(world, HIT)[1], HIT in pinned(world))
+            # Oxide in a garage is met there: his Hit check is free. The racer who takes his
+            # races is met nowhere else, so that racer's Hit check follows him.
+            seated = LOCATION[HIT_BASE + racers["garage:4"]]
+            self.assertIn(seated, pinned(world))
+            self.assertEqual(HIT in pinned(world), racers["garage:4"] == content_bosses.OXIDE_ID)
+            self.assertEqual(holder(world, seated), ("Wumpa Fruit", True))
+            if in_garage:
+                self.assertFalse(holder(world, HIT)[1])
             self.assertIn(LAP, pinned(world))
         self.assertEqual(seen, {True, False})
 
@@ -141,7 +158,7 @@ class TestPlanAgrees(unittest.TestCase):
         world = build()
         plan = copy.deepcopy(world.ctr_content_plan)
         self.assertEqual(content_fixed.plan_filler_pins(plan), {code: "Wumpa Fruit" for code in
-                                                                 (content_fixed.OXIDE_HIT, *[
+                                                                 (HIT_BASE + content_bosses.OXIDE_ID, *[
                                                                      c["location"] for c in plan["checks"]
                                                                      if c["display_name"] == LAP])})
 

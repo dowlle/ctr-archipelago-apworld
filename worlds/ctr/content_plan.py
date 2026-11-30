@@ -1994,6 +1994,7 @@ def draw_plan(world, key_estimate=True):
             locked=content_fixed.locked_copies(pins), locked_checks=len(pins),
             surface=content_item_pool.SURFACE_NAMES,
             filler_reserve=int(oxide_filler) + len(filler_exclusions) + len(filler_pins),
+            plain_reserve=len(filler_pins),
             **(dict(selected_packs=chosen, pack_codes={**letter_packs, **SPOILER_PACK_CODES})
                if chosen else {}))
     try:
@@ -2881,11 +2882,10 @@ def create_items(world):
     # A restore (Universal Tracker) places none: a room made before this rule has
     # no way to say its checks were free, and a tracker needs no locked copy.
     regenerated = getattr(world.multiworld, "re_gen_passthrough", {}).get(world.game)
-    pinned = {} if regenerated else dict(
-        sorted(content_fixed.plan_filler_pins(world.ctr_content_plan).items())[:plan.filler_count])
     plain = plan.filler_count - plan.trap_count
-    names += traps.draw_trap_names(world, plan.trap_count - max(0, len(pinned) - plain))
-    names += [wumpa_family.draw_filler_name(world) for _ in range(plain - min(len(pinned), plain))]
+    pinned = {} if regenerated else dict(sorted(content_fixed.plan_filler_pins(world.ctr_content_plan).items())[:plain])
+    names += traps.draw_trap_names(world, plan.trap_count)
+    names += [wumpa_family.draw_filler_name(world) for _ in range(plain - len(pinned))]
     # The created copies, so the framework phases after creation (plando and
     # item links, #133 PR 4f) can be audited against them.
     world.ctr_created_items = [world.create_item(name) for name in names]

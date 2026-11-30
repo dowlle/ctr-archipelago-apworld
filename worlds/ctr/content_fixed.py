@@ -14,7 +14,8 @@ The plan's optional `fixed_items` record names what the seed fixes:
     and the goal check keeps its own filler slot.
 
     Every other check that only N. Oxide's Challenge can pay holds a Wumpa Fruit
-    too (Rulebook, 2026-11-30): "Hit Nitros Oxide" when he is met nowhere else,
+    too (Rulebook, 2026-11-30): "Hit Nitros Oxide" when he is met nowhere else
+    (or the Hit check of the racer who takes his races),
     and every check of Oxide Station when no other race uses the track. Those
     are `filler_pins`, derived from the plan alone, so the wire does not change.
     Unlike the race win they are ordinary filler slots of the ledger: the plan
@@ -156,21 +157,19 @@ def placements(record, base, copies):
     return out
 
 
-#: "Hit Nitros Oxide".
-OXIDE_HIT = hit_character.HIT_CHARACTER_CODE_BASE + content_bosses.OXIDE_ID
-
-
 def filler_pins(oxide_1_racer, garage_racers, hit_checked, lap_code, raced_elsewhere):
     """{location code: FILLER} of the checks only N. Oxide's Challenge can pay,
     before the plan's checks exist (`plan_filler_pins` reads the finished plan).
 
-    "Hit Nitros Oxide" when the first race seats him and no ordinary garage does
-    (the Final Challenge ends the seed, so it is no other route; once the first
-    race is won he joins the pads, but that needs the first race too). Oxide
-    Station's lap when no pad, cup or garage races the track."""
+    The Hit check of the racer his two races seat (N. Oxide himself, or the racer
+    who takes his races with `boss_oxide_in_pool`), when no ordinary garage seats
+    that racer: a garage racer joins the pads only once their own garage is
+    beaten, and the first race is then the only way to meet the other. The Final
+    Challenge ends the seed, so it is no other route. Oxide Station's lap when no
+    pad, cup or garage races the track."""
     out = {}
-    if hit_checked and oxide_1_racer == content_bosses.OXIDE_ID and content_bosses.OXIDE_ID not in garage_racers:
-        out[OXIDE_HIT] = FILLER
+    if hit_checked and oxide_1_racer not in garage_racers:
+        out[hit_character.HIT_CHARACTER_CODE_BASE + oxide_1_racer] = FILLER
     if lap_code is not None and not raced_elsewhere:
         out[lap_code] = FILLER
     return out
@@ -191,7 +190,7 @@ def plan_filler_pins(plan):
     racer = lambda enc: entries[enc["entry_id"]]["opponent"]["character_id"]
     garages = {racer(enc) for enc in plan["encounters"] if enc not in own}
     codes = {check["location"] for check in plan["checks"]}
-    out = filler_pins(racer(first), garages, OXIDE_HIT in codes, None, True)
+    out = filler_pins(racer(first), garages, hit_character.HIT_CHARACTER_CODE_BASE + racer(first) in codes, None, True)
     track = content_bosses.track_id_of(content_bosses.OXIDE_STATION)
     races = {enc["id"] for enc in own}
     for check in plan["checks"]:
