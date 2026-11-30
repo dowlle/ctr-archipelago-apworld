@@ -17,9 +17,9 @@ import unittest
 from unittest import mock
 
 from Options import OptionError
-from .. import box_spots, content_plan, destinations, named_tracks, track_rulings
+from .. import box_spots, content_capability, content_plan, destinations, named_tracks, track_rulings
 from ..Locations import CTR_LOCATION_IDS
-from .test_box_spots import spot_set
+from .test_box_spots import dowlle_package, spot_set
 from .test_content_item_boxes import box_options, boxes, btp, country_speedway_before_im1b, first_world
 from .test_content_plan import make_world
 from .test_green_hill_raceway import state_at
@@ -108,28 +108,57 @@ class TestIm1Files(unittest.TestCase):
 
 
 class TestIm1Generation(unittest.TestCase):
+    def test_yoshi_circuit_finish_ruling_uses_reviewed_identity(self):
+        package = package_for("yoshi-circuit")
+        package.update(id="package/yoshi-circuit/1.1.0", revision="1.1.0")
+
+        @track_rulings.generation
+        def ranks(current):
+            return content_capability.exact_versioned_finish(current), content_capability.ruled_finish(current)
+
+        self.assertEqual(ranks(package), (1, 1))
+        new_revision = dict(package, id="package/yoshi-circuit/1.2.0", revision="1.2.0")
+        new_pin = package_for("yoshi-circuit", digest="0" * 64)
+        new_pin.update(id=package["id"], revision=package["revision"])
+        for variant in (new_revision, new_pin):
+            self.assertEqual(ranks(variant), (None, 1))
+        self.assertEqual(ranks(dict(package, content_id="yoshi-circuit-legacy")), (None, None))
+
     def test_yoshi_circuit_finish_needs_first_boost_in_new_rooms(self):
         package = package_for("yoshi-circuit")
         package.update(id="package/yoshi-circuit/1.1.0", revision="1.1.0")
         package["capabilities"]["super_turbo_pads"] = True
-        options = box_options(custom=[package], item_box_count=50, progressive_boost="shared_global",
-                              lap_completion_checks=True, podium_placement_checks=True)
-        with mock.patch.object(track_rulings, "RULING_VERSION", track_rulings.DECK_FINISH_VERSION):
-            old_wire = json.loads(json.dumps(first_world(options).fill_slot_data()))
-        restored = make_world({}, passthrough=old_wire, stop_before="pre_fill")
+        haven = dowlle_package("haven-stadium")
+        haven.update(id="package/haven-stadium/1.1.0", revision="1.1.0")
+        settings = dict(item_box_count=50, progressive_boost="shared_global",
+                        lap_completion_checks=True, podium_placement_checks=True)
+        options = box_options(custom=[package], **settings)
+        v6_options = box_options(custom=[package, haven], **settings)
+        old_rulings = {key: rank for key, rank in content_capability.USF_FINISH_RULINGS.items()
+                       if key[0] != "yoshi-circuit"}
+        with (mock.patch.object(track_rulings, "RULING_VERSION", track_rulings.DECK_FINISH_VERSION),
+              mock.patch.object(content_capability, "USF_FINISH_RULINGS", old_rulings)):
+            markerless = json.loads(json.dumps(first_world(options).fill_slot_data()))
+            v6_wire = json.loads(json.dumps(first_world(v6_options).fill_slot_data()))
+        self.assertNotIn("track_ruling_sources", markerless["content_plan"])
+        self.assertEqual(v6_wire["content_plan"]["track_ruling_sources"]["version"], track_rulings.DECK_FINISH_VERSION)
+        restored_markerless = make_world({}, passthrough=markerless, stop_before="pre_fill")
+        restored_v6 = make_world({}, passthrough=v6_wire, stop_before="pre_fill")
         world = first_world(options)
         plan = world.ctr_content_plan
         self.assertEqual(plan["track_ruling_sources"]["version"], track_rulings.YOSHI_FINISH_VERSION)
         track_id = "custom/yoshi-circuit/1.1.0"
         checks = {c["routes"][0]["award"]: c for c in plan["checks"] if c["owner"] == track_id}
-        for current, needed in ((world, 1), (restored, 2)):
+        for current, needed in ((world, 1), (restored_markerless, 2), (restored_v6, 2)):
+            pickups = boxes(current.ctr_content_plan, track_id)
+            self.assertEqual(len(pickups), 30)
             for rank in (0, 1, 2):
                 with self.subTest(needed=needed, rank=rank):
                     state = state_at(current, rank)
                     for award in ("lap", "win", "finish_any", "finish_podium"):
                         name = checks[award]["display_name"]
                         self.assertEqual(current.multiworld.get_location(name, 1).can_reach(state), rank >= needed)
-                    for check in boxes(plan, track_id):
+                    for check in pickups:
                         self.assertTrue(current.multiworld.get_location(check["display_name"], 1).can_reach(state))
 
     def test_ranks_reach_the_wire_with_progressive_boost(self):
