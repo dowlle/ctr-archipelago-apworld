@@ -16,13 +16,14 @@ MAX_CRATES = 127  # The retail perfect bonus reads the driver's count as signed.
 # Weapon crates (WF1) share the sanity budget of a LEV family: at most 80.
 MAX_WEAPON_CRATES = 80
 FAMILIES = ("time_crates", "letters", "fruit_crates", "loose_fruit", "weapon_crates", "grid")
+EMPTY_FAMILIES = {"letters": {}, "fruit_crates": [], "loose_fruit": []}
 MAX_FRUIT_CRATES = 16
 #: Rank of a copied weapon crate, OV1 rule 5: the donor object's ruling, start
 #: ground at Boost 0, otherwise USF. `rank` uses the box spot `needs` scale.
 RANK_SOURCES = ("donor_ruling", "start_ground", "default_usf")
 RANK_NAMES = ("none", "boost", "usf")
 #: A hand-placed layout (JB1) has no donor. It names its review instead and
-#: is held to the weapon-only rules of a ruled donor.
+#: can carry weapon crates ranked on the target and ordinary Wumpa crates.
 AUTHORED_KIND = "authored"
 AUTHORED_RANK_SOURCES = ("start_ground", "default_usf")
 HEX_SHA = re.compile(r"[0-9a-f]{64}")

@@ -132,9 +132,8 @@ def test_generator_keeps_authored_files(tmp_path):
                                                   ROOT / "tools/generate-ctr-track-fill.py")
     tool = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(tool)
-    kept = tool.authored_fills(ROOT / "worlds/ctr/data/track_fill", track_fill)
-    (path, (fill, laps)), = kept.items()
-    assert path == Path(JB) / (JB_LEV[:16] + ".json")
+    kept = tool.retained_fills(ROOT / "worlds/ctr/data/track_fill", track_fill)
+    fill, laps = kept[Path(JB) / (JB_LEV[:16] + ".json")]
     assert laps == 3 and fill == track_fill.bundled(JB, JB_LEV, 3)
 
     (tmp_path / JB).mkdir()
@@ -142,4 +141,17 @@ def test_generator_keeps_authored_files(tmp_path):
     (tmp_path / "index.json").write_text(json.dumps(index))
     (tmp_path / JB / "misnamed.json").write_text(json.dumps(fill))
     with pytest.raises(ValueError, match="must be named ac968f6ce814ecbe.json"):
-        tool.authored_fills(tmp_path, track_fill)
+        tool.retained_fills(tmp_path, track_fill)
+
+    day, = [path for path in kept if path.parent.name == "arabian-heights-day"]
+    day_fill, day_laps = kept[day]
+    assert day_fill == track_fill.bundled(
+        day.parent.name, day_fill["lev_sha256"], day_laps, day_fill["vrm_sha256"]
+    )
+    (tmp_path / day.parent).mkdir()
+    (tmp_path / day).write_text(json.dumps(day_fill))
+    (tmp_path / JB / "misnamed.json").unlink()
+    day_pin = {"laps": day_laps, "fill_sha256": day_fill["fill_sha256"]}
+    (tmp_path / "index.json").write_text(json.dumps({day.parent.name: {day_fill["lev_sha256"]: day_pin}}))
+    with pytest.raises(ValueError, match="no matching catalogue pin"):
+        tool.retained_fills(tmp_path, track_fill)
