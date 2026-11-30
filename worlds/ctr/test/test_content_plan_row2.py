@@ -281,12 +281,15 @@ class TestSurfaceItems(unittest.TestCase):
         options["exclude_locations"] = ["Crash Cove: Trophy Race", "Sewer Speedway: Sapphire Time Trial"]
         self.assertEqual(make_world(options).ctr_content_plan["items"]["filler_count"], 1)
 
-    def test_a_start_of_a_dropped_item_refuses_with_a_reason(self):
-        raw = dict(base=dict(trophies=7, relics=dict(sapphire=0, gold=0, platinum=0),
-                             tokens=dict.fromkeys(content_item_pool.COLOURS, 0)))
-        with self.assertRaisesRegex(OptionError, "surface items do not fit"):
-            content_item_pool.resolve(raw, 17, starts={"Ignore Ice": 1},
-                                      surface=content_item_pool.SURFACE_NAMES, filler_reserve=1)
+    def test_a_start_of_a_dropped_item_is_granted(self):
+        options = plan_options(dict(count=0))
+        options["item_pool"]["base"]["trophies"] = 8
+        for field in ("start_inventory", "start_inventory_from_pool"):
+            with self.subTest(field=field):
+                world = make_world({**options, field: {"Ignore Ice": 1}})
+                self.assertNotIn(content_plan.SURFACE_FEATURE, world.ctr_content_plan["required_features"])
+                self.assertEqual(world.ctr_content_plan["items"]["filler_count"], 2)
+                self.assertEqual([item.name for item in world.multiworld.precollected_items[1]], ["Ignore Ice"])
 
     def test_validator_refuses_part_of_the_pack(self):
         plan = copy.deepcopy(make_world(plan_options(dict(count=0))).ctr_content_plan)
