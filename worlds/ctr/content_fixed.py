@@ -13,6 +13,14 @@ The plan's optional `fixed_items` record names what the seed fixes:
     copy is no ledger row and no filler slot, so it never enters the trap draw,
     and the goal check keeps its own filler slot.
 
+    Every other check that only N. Oxide's Challenge can pay holds a Wumpa Fruit
+    too (Rulebook, 2026-11-30): "Hit Nitros Oxide" when he is met nowhere else,
+    and every check of Oxide Station when no other race uses the track. Those
+    are `filler_pins`, derived from the plan alone, so the wire does not change.
+    Unlike the race win they are ordinary filler slots of the ledger: the plan
+    reserves them (`filler_reserve`) and `create_items` leaves as many filler
+    items out of the pool as it locks Wumpa Fruit there.
+
 The record is present only with something in it, so other plans keep their wire.
 Which check holds what is not on the wire: `placements` reads it from the record
 and the ledger, on both sides. Extras stay shuffled. A from-pool start takes an
@@ -44,7 +52,7 @@ stand-ins, so a pad only asks for what the simulated player holds there.
 """
 from Options import OptionError
 
-from . import content_bosses, content_cups, content_item_pool, content_requirements, sphere0_guard
+from . import content_bosses, content_cups, content_item_pool, content_requirements, hit_character, sphere0_guard
 
 FEATURE = "fixed_items_v1"
 KEYS = ("keys", "gems", "oxide_1_filler")
@@ -145,6 +153,51 @@ def placements(record, base, copies):
                     if base[name] and copies[name] > 0})
     if record.get("oxide_1_filler"):
         out[content_bosses.OXIDE_FIRST] = FILLER
+    return out
+
+
+#: "Hit Nitros Oxide".
+OXIDE_HIT = hit_character.HIT_CHARACTER_CODE_BASE + content_bosses.OXIDE_ID
+
+
+def filler_pins(oxide_1_racer, garage_racers, hit_checked, lap_code, raced_elsewhere):
+    """{location code: FILLER} of the checks only N. Oxide's Challenge can pay,
+    before the plan's checks exist (`plan_filler_pins` reads the finished plan).
+
+    "Hit Nitros Oxide" when the first race seats him and no ordinary garage does
+    (the Final Challenge ends the seed, so it is no other route; once the first
+    race is won he joins the pads, but that needs the first race too). Oxide
+    Station's lap when no pad, cup or garage races the track."""
+    out = {}
+    if hit_checked and oxide_1_racer == content_bosses.OXIDE_ID and content_bosses.OXIDE_ID not in garage_racers:
+        out[OXIDE_HIT] = FILLER
+    if lap_code is not None and not raced_elsewhere:
+        out[lap_code] = FILLER
+    return out
+
+
+def plan_filler_pins(plan):
+    """`filler_pins` read from a finished plan: the same checks, from its
+    encounters, boss entries and routes. Any check of Oxide Station whose every
+    route is one of N. Oxide's two races, the first among them, counts, so a
+    check the track keeps after the rules of 2026-11-18 and 2026-11-20 follows."""
+    if not plan.get("fixed_items", {}).get("oxide_1_filler"):
+        return {}
+    entries = {e["id"]: e for e in plan["entries"]}
+    own = [enc for enc in plan["encounters"] if enc["pad_id"] == f"garage:{content_bosses.OXIDE_GARAGE}"]
+    first = next((enc for enc in own if enc["index"] == 0), None)
+    if first is None:
+        return {}
+    racer = lambda enc: entries[enc["entry_id"]]["opponent"]["character_id"]
+    garages = {racer(enc) for enc in plan["encounters"] if enc not in own}
+    codes = {check["location"] for check in plan["checks"]}
+    out = filler_pins(racer(first), garages, OXIDE_HIT in codes, None, True)
+    track = content_bosses.track_id_of(content_bosses.OXIDE_STATION)
+    races = {enc["id"] for enc in own}
+    for check in plan["checks"]:
+        encounters = {route.get("encounter_id") for route in check["routes"]}
+        if check.get("owner") == track and encounters <= races and first["id"] in encounters:
+            out[check["location"]] = FILLER
     return out
 
 

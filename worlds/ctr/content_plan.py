@@ -1941,7 +1941,22 @@ def draw_plan(world, key_estimate=True):
     pins = content_fixed.placements(fixed, base_counts,
                                     {name: base_counts[name] + extra_counts[name]
                                      - o.start_inventory_from_pool.value.get(name, 0) for name in base_counts})
-    filler_exclusions = set(o.exclude_locations.value) - {LOCATION_BY_CODE[code] for code in pins}
+    # Checks only N. Oxide's Challenge can pay hold filler too (Rulebook,
+    # 2026-11-30). They are ordinary filler slots of the ledger, reserved below.
+    filler_pins = {}
+    if "oxide_1_filler" in fixed:
+        elsewhere = ({t["id"] for t in chosen if is_track(t)}
+                     | {leg["id"] for t in chosen if "cup_index" in t for leg in t["legs"]}
+                     | {content_bosses.track_id_of(v) for g, v in boss_venues.items() if g not in boss_cups}
+                     | {content_bosses.track_id_of(leg) for legs in boss_cups.values() for leg in legs})
+        oxide_station = venue_record(content_bosses.OXIDE_STATION)
+        garage_racers = {(boss_opponents[g][0] if boss_opponents else content_bosses.GARAGES[g][4]) for g in range(4)}
+        filler_pins = content_fixed.filler_pins(
+            boss_opponents[content_bosses.OXIDE_GARAGE][0] if boss_opponents else content_bosses.OXIDE_ID,
+            garage_racers, bool(global_checks.get("hit_character")),
+            lap_location(oxide_station) if laps else None, oxide_station["id"] in elsewhere)
+    held = {**pins, **filler_pins}
+    filler_exclusions = set(o.exclude_locations.value) - {LOCATION_BY_CODE[code] for code in held}
     if filler_exclusions:
         # Sanity groups expand to every frozen budget slot, including disabled
         # families, unpicked crates and tracks absent from this room. Only the
@@ -1975,7 +1990,7 @@ def draw_plan(world, key_estimate=True):
             additional=o.start_inventory.value, trap_percentage=o.trap_fill_percentage.value,
             locked=content_fixed.locked_copies(pins), locked_checks=len(pins),
             surface=content_item_pool.SURFACE_NAMES,
-            filler_reserve=int(oxide_filler) + len(filler_exclusions),
+            filler_reserve=int(oxide_filler) + len(filler_exclusions) + len(filler_pins),
             **(dict(selected_packs=chosen, pack_codes={**letter_packs, **SPOILER_PACK_CODES})
                if chosen else {}))
     try:
@@ -1999,6 +2014,11 @@ def draw_plan(world, key_estimate=True):
         error("the Oxide goal check holds only filler, but the item pool fills every check: "
               f"{check_count} checks for {check_count} selected copies. Lower an item_pool count or extra, or add "
               "content, so one filler slot is left. Your settings were not changed.")
+    if world.ctr_content_items.filler_count < int(oxide_filler) + len(filler_pins):
+        error("with oxide_1_optional: filler, the checks only N. Oxide's Challenge can pay hold filler, but the item "
+              f"pool leaves {world.ctr_content_items.filler_count} filler slots for {int(oxide_filler) + len(filler_pins)} "
+              "checks that hold only filler. Lower an item_pool count or extra, or add content. "
+              "Your settings were not changed.")
     # adventure_structure: ctr_first (job J11): every track entry whose
     # track has a Trophy Race and a CTR Challenge runs the CTR Challenge first
     # and has no Trophy Race; it takes no mode-order draw (decision 14). Any
@@ -2177,7 +2197,7 @@ def draw_plan(world, key_estimate=True):
         def holds_before_key(check):
             route = check["routes"][0]
             return (route["own_pad_id"] in open_pads and first_mode.get(route["own_pad_id"]) in (None, route["mode"])
-                    and check["location"] not in pins and not check.get("stats")
+                    and check["location"] not in held and not check.get("stats")
                     and LOCATION_BY_CODE[check["location"]] not in excluded_names
                     and not (settings.get("lettersanity") in (2, 3) and check["kind"] in ("ctr", "letter")))
 
@@ -2219,17 +2239,18 @@ def draw_plan(world, key_estimate=True):
     # checks of this seed count; the ledger's reserve above is an upper bound.
     goal_check = content_bosses.goal_location(boss_record) if oxide_filler else None
     excluded = len(set(o.exclude_locations.value) & {LOCATION_BY_CODE[c["location"]] for c in checks
-                                                     if c["location"] != goal_check and c["location"] not in pins})
-    if excluded + oxide_filler > world.ctr_content_items.filler_count:
+                                                     if c["location"] != goal_check and c["location"] not in held})
+    if excluded + oxide_filler + len(filler_pins) > world.ctr_content_items.filler_count:
         error(f"exclude_locations names {excluded} checks of this seed and the item pool leaves "
               f"{world.ctr_content_items.filler_count} filler slots"
               + (", one of them for the Oxide goal check" if oxide_filler else "")
+              + (f" and {len(filler_pins)} for checks only N. Oxide's Challenge can pay" if filler_pins else "")
               + ". An excluded check holds only filler. Lower an item_pool count or exclude fewer checks.")
     # The Wumpa Shop's `excluded` needs a non-progression copy per slot, beside the
     # filler the other excluded checks hold.
-    content_wumpa.check_supply(shop, world.ctr_content_items.wire(), oxide_filler + len(
+    content_wumpa.check_supply(shop, world.ctr_content_items.wire(), oxide_filler + len(filler_pins) + len(
         set(o.exclude_locations.value) & {LOCATION_BY_CODE[c["location"]] for c in checks
-                                          if c["location"] != goal_check and c["location"] not in pins
+                                          if c["location"] != goal_check and c["location"] not in held
                                           and c["kind"] != content_wumpa.KIND}))
     if manual:
         requirements += manual_requirements(manual, world.ctr_content_items.rows)
@@ -2246,7 +2267,7 @@ def draw_plan(world, key_estimate=True):
     else:
         stage1, stage2 = draw_pad_requirements(world, pads, pad_modes, entries + boss_entries, checks, encounters,
                                                boss_requirements, manual, by_name, unlock_mode, density_off,
-                                               oxide_filler and goal_check, pins, boss_record, near_key,
+                                               oxide_filler and goal_check, held, boss_record, near_key,
                                                content_fixed.GARAGE_REDRAWS if key_estimate else 0)
     requirements += [dict(id=f"{content_requirements.STAGE1_PREFIX}{physical}", predicate=stage1[physical])
                      for physical in sorted(stage1)]
@@ -2287,6 +2308,11 @@ def draw_plan(world, key_estimate=True):
         plan["adventure_structure"] = CTR_FIRST
     if fixed:
         plan["fixed_items"] = fixed
+        # The checks reserved above are the ones the finished plan names.
+        if filler_pins != content_fixed.plan_filler_pins(plan):
+            error("the checks only N. Oxide's Challenge can pay disagree with the finished plan "
+                  f"({sorted(filler_pins)} against {sorted(content_fixed.plan_filler_pins(plan))}). "
+                  "Please report this seed.")
     if settings:
         plan["track_checks"] = settings
     if packs:
@@ -2846,15 +2872,20 @@ def create_items(world):
     plan = world.ctr_content_items
     world._ctr_relic_prog = relic_progression_map(world)
     names = plan.selected_names()
-    names += traps.draw_trap_names(world, plan.trap_count)
-    names += [wumpa_family.draw_filler_name(world) for _ in range(plan.filler_count - plan.trap_count)]
+    # Checks only N. Oxide's Challenge can pay hold a Wumpa Fruit that is
+    # one of the plan's filler slots (content_fixed.plan_filler_pins): as many
+    # filler items stay out of the pool, plain filler first.
+    pinned = dict(sorted(content_fixed.plan_filler_pins(world.ctr_content_plan).items())[:plan.filler_count])
+    plain = plan.filler_count - plan.trap_count
+    names += traps.draw_trap_names(world, plan.trap_count - max(0, len(pinned) - plain))
+    names += [wumpa_family.draw_filler_name(world) for _ in range(plain - min(len(pinned), plain))]
     # The created copies, so the framework phases after creation (plando and
     # item links, #133 PR 4f) can be audited against them.
     world.ctr_created_items = [world.create_item(name) for name in names]
     world.multiworld.itempool.extend(world.ctr_created_items)
     # Fixed items (one generator row 4) go straight on their own checks.
-    world.ctr_fixed_items = content_fixed.place(world, content_fixed.plan_placements(world.ctr_content_plan),
-                                                LOCATION_BY_CODE)
+    world.ctr_fixed_items = content_fixed.place(
+        world, {**content_fixed.plan_placements(world.ctr_content_plan), **pinned}, LOCATION_BY_CODE)
     # Main.py has granted these starts. Consume only this world's local removal
     # request; retain the original configuration for spoiler/Tracker diagnostics.
     world.options.start_inventory_from_pool.value = {}
