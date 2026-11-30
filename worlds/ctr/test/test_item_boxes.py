@@ -53,8 +53,12 @@ class TestSeatingTables(unittest.TestCase):
         """Spec 2 census plus the three ruled Hot Air Skyway defaults and the
         live-session Tiny Arena 1 fix: 40 gated slots, 8 explicit no-gate, 193
         plain free-reach. Past the built-ins only Papu's Pyramid box 50 (A7-1,
-        BX5 candidate C) carries a rule, built-in spot 10's."""
-        self.assertEqual(set(BOX_RULES) - set(BUILTIN_RULES), {PAPU_50})
+        BX5 candidate C, built-in spot 10's rule) and the 24 usf boxes of HB1
+        (apworld #302: Hot Air Skyway 36 to 50, N. Gin Labs 40 to 48) carry a rule."""
+        hb1 = {(track, n) for track, numbers in (("Hot Air Skyway", range(36, 51)), ("N. Gin Labs", range(40, 49)))
+               for n in numbers}
+        self.assertEqual(set(BOX_RULES) - set(BUILTIN_RULES), {PAPU_50} | hb1)
+        self.assertTrue(all(BOX_RULES[k] == (2, False) for k in hb1))
         self.assertEqual(BOX_RULES[PAPU_50], BOX_RULES[("Papu's Pyramid", 10)])
         rules = BUILTIN_RULES
         self.assertEqual(len(rules), 40)

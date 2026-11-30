@@ -131,7 +131,10 @@ class TestConversion(unittest.TestCase):
         self.assertEqual(item_boxes.SK_REQUIRED_TIER,
                          {(t, n): v for t, n, v in frozen["sk_required_tier"]} | {papu: 2})
         self.assertEqual(item_boxes.BOX_RULES,
-                         {(t, n): (b, s) for t, n, b, s in frozen["box_rules"]} | {papu: (1, True)})
+                         {(t, n): (b, s) for t, n, b, s in frozen["box_rules"]} | {papu: (1, True)}
+                         | {(track, n): (2, False)
+                            for track, numbers in (("Hot Air Skyway", range(36, 51)), ("N. Gin Labs", range(40, 49)))
+                            for n in numbers})
         self.assertEqual(item_boxes.EXPLICIT_NO_GATE, frozenset((t, n) for t, n in frozen["explicit_no_gate"]))
         self.assertEqual(list(item_boxes.TIGER_TEMPLE_DOOR_BOXES), [tuple(k) for k in frozen["tiger_temple_door"]])
 
