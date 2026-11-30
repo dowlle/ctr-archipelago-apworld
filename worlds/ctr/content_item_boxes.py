@@ -230,7 +230,8 @@ def free_fill_ranks(track, record, package):
     return [crate["rank"] for number, crate in enumerate(weapons, 1) if number not in seated]
 
 
-def add_spot_sets(record, tracks, package_by_id, seed, player, blue_fire=False, logic_difficulty=None):
+def add_spot_sets(record, tracks, package_by_id, seed, player, blue_fire=False, logic_difficulty=None, *,
+                  boost_on=False):
     """Put `spot_sets` into a record from settings(): the pick of every track
     in `tracks` that has a spot file. Draws nothing from the world's random
     stream (box_spots.pick). `blue_fire` is the capability record's
@@ -242,7 +243,7 @@ def add_spot_sets(record, tracks, package_by_id, seed, player, blue_fire=False, 
     for track in tracks:
         package = package_by_id.get(track.get("package_id"))
         found = box_spots.spot_set(track, package, record["shortcut_knowledge"], seed, player,
-                                   spot_cap(track, package, record), blue_fire, logic_difficulty)
+                                   spot_cap(track, package, record), blue_fire, logic_difficulty, boost_on=boost_on)
         if found is not None:
             sets.append(dict(track_id=track["id"], **found))
     record[SPOT_KEY] = sets
@@ -354,7 +355,7 @@ def check_settings(record, capability=None):
 
 
 def check_spot_sets(record, tracks, packages, *, restoring=False, carried=False, require_reviewed_exclusions=False,
-                    blue_fire=False, logic_difficulty=None):
+                    blue_fire=False, logic_difficulty=None, boost_on=False):
     """Validate saved picks and crate exclusions, or match the source catalog."""
     if not record:
         return
@@ -420,7 +421,7 @@ def check_spot_sets(record, tracks, packages, *, restoring=False, carried=False,
         error("item_boxes.spot_sets names a track that holds no pad.")
     for track_id, track in by_id.items():
         package = packages.get(track.get("package_id"))
-        if carried:
+        if carried and not uses_toasty_mask_catalog(sets.get(track_id), package):
             spot_set = sets.get(track_id)
             if spot_set is None:
                 if track["origin"] == "retail":
@@ -446,9 +447,25 @@ def check_spot_sets(record, tracks, packages, *, restoring=False, carried=False,
                 box_spots.check_spot_set(track, package, record["shortcut_knowledge"],
                                          {k: v for k, v in sets[track_id].items() if k != "track_id"},
                                          spot_cap(track, package, record), compare_digest=not restoring,
-                                         blue_fire=blue_fire, logic_difficulty=logic_difficulty)
+                                         blue_fire=blue_fire, logic_difficulty=logic_difficulty, boost_on=boost_on)
             except box_spots.SpotFileError as exc:
                 error(str(exc))
+
+
+def uses_toasty_mask_catalog(spot_set, package):
+    if not spot_set or not package or package.get("content_id") != "toasty-terrace":
+        return False
+    entry = box_spots.CUSTOM_FILES.get("toasty-terrace")
+    return bool(entry and spot_set.get("file_sha256") == entry["sha256"]
+                and any(s.get(box_spots.MASK_BOOST_KEY) for s in entry["doc"]["spots"]))
+
+
+def toasty_mask_spot(track, record, package, number):
+    """Whether a carried set uses the reviewed alternate rule at this spot."""
+    if not uses_toasty_mask_catalog(spot_sets(record).get(track["id"]), package):
+        return False
+    spot = box_spots.spots_by_number(spot_entry(track, record, package)[1]).get(number, {})
+    return spot.get(box_spots.MASK_BOOST_KEY, False)
 
 
 def spot_entry(track, record, package=None):
@@ -570,6 +587,8 @@ def box_terms(track, slot, capability, package=None, record=None):
         spot = box_spots.spots_by_number(found[1])[slot]
         rank = (box_spots.spot_rank(spot, package, bool(capability.get("boost_blue_fire")),
                                     capability.get("logic_difficulty", 2)) if boost_on else 0)
+        if spot.get(box_spots.MASK_BOOST_KEY) and not capability.get("boost_blue_fire"):
+            rank = 0
         if (rank and track_rulings.scoped_version() >= track_rulings.ARABIAN_BOOST_VERSION
                 and found[1]["doc"]["track"].get("track_key") == ARABIAN_DAY
                 and track_rulings.revision_ref(package) == ARABIAN_DAY_BOX_REVISION

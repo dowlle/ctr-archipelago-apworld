@@ -369,6 +369,17 @@ class PlanReach:
                 return self.boost
             return self.code.get(boost_item_name(CHARACTER_ID_TO_NAME[lock]))
 
+        from . import box_spots
+
+        def boost_arms(check, route):
+            need = rank(check, route)
+            if not check.get(box_spots.MASK_BOOST_KEY):
+                return ((need, False),)
+            arms = [(need, False)] if need else []
+            if route["mode"] in box_spots.MASK_MODES:
+                arms.append((box_spots.MASK_BOOST_RANK, self.mask is not None))
+            return arms
+
         self.checks = []
         # Like Itemsanity's own checks, these need a weapon this conservative
         # opening model does not simulate. Do not budget their spots for free.
@@ -383,8 +394,9 @@ class PlanReach:
                 spot = spot and spare_shop
                 self.checks.append((code, spot, floors[code], None))
             else:
-                self.checks.append((code, spot, None, [(region(route), later(route), route, rank(check, route), boost_of(route))
-                                                       for route in content_pickups.logic_routes(check, repeatable)]))
+                self.checks.append((code, spot, None, [(region(route), later(route), route, need, boost_of(route), mask)
+                                                       for route in content_pickups.logic_routes(check, repeatable)
+                                                       for need, mask in boost_arms(check, route)]))
         # A track can have many pickup codes with identical access. Evaluate
         # each immutable route/letter predicate once per sweep, then retain all
         # of its individual codes for fixed rewards and first-race proofs.
@@ -395,8 +407,8 @@ class PlanReach:
                 self.shop_checks.append((code, floor))
                 continue
             letters = tuple(self.code.get(name) for name in self.letters.get(code, ()))
-            key = (letters, tuple((own, late, tuple(sorted(route.items())), need, boost)
-                                  for own, late, route, need, boost in routes))
+            key = (letters, tuple((own, late, tuple(sorted(route.items())), need, boost, mask)
+                                  for own, late, route, need, boost, mask in routes))
             groups.setdefault(key, ([], letters, routes))[0].append(code)
         self.route_groups = tuple((tuple(codes), letters, tuple(routes)) for codes, letters, routes in groups.values())
         self.income = [dict(own_pad_id=pad_id, mode=mode, later=later(dict(own_pad_id=pad_id, mode=mode)),
@@ -465,8 +477,9 @@ class PlanReach:
         for codes, letters, routes in self.route_groups:
             if letters and not all(held.get(item, 0) for item in letters):
                 continue
-            usable = [(later, route) for own, later, route, need, boost in routes
-                      if need <= held.get(boost, 0) and region_open[own] and self._route_mask(route, held)]
+            usable = [(later, route) for own, later, route, need, boost, mask in routes
+                      if need <= held.get(boost, 0) and region_open[own]
+                      and (not mask or held.get(self.mask, 0) > 0) and self._route_mask(route, held)]
             if any(not later for later, _route in usable):
                 opened.update(codes)
             elif usable:
