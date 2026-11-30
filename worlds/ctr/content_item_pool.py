@@ -388,29 +388,3 @@ def settle_after_plando(world):
                 added=Counter(location.item.name for location in added),
                 removed=Counter(item.name for item in removed),
                 linked=Counter(location.item.name for location in linked))
-
-
-def audit_before_output(world):
-    """post_fill: every created copy (less the filler pre_fill removed) is on a location."""
-    removed = {id(item) for item in getattr(world, "ctr_plando_removed", ())}
-    unplaced = sorted({item.name for item in world.ctr_created_items
-                       if id(item) not in removed and item.location is None})
-    if unplaced:
-        fail(f"the fill left created items of {player_label(world)} without a location "
-             f"({', '.join(unplaced)}). Refusing the seed instead of dropping them.")
-
-
-def audit_room_before_output(multiworld):
-    """stage_post_fill, once per room with a content-plan slot: no item of any
-    slot may be left without a location. Fill.py only warns and drops the
-    rest when a room has more items than locations, which an explicit plando
-    block of another slot into a content-plan check can cause."""
-    worlds = [w for w in multiworld.get_game_worlds("Crash Team Racing") if hasattr(w, "ctr_content_plan")]
-    if not worlds or getattr(multiworld, "generation_is_fake", False):
-        return
-    unplaced = [item for item in multiworld.itempool if item.location is None]
-    if unplaced:
-        names = sorted({f"{item.name} ({multiworld.get_player_name(item.player)})" for item in unplaced})
-        fail(f"the fill left {len(unplaced)} items without a location ({', '.join(names[:10])}). "
-             "The room has more items than locations, usually from an explicit (from_pool: false) "
-             "plando block. Refusing the seed instead of dropping them.")

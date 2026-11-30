@@ -287,13 +287,6 @@ class ctrAPWorld(World):
         if warp_pad_rules.fixed(self) and len(self.multiworld.worlds) == 1:
             self._manual_rules_fill_check()
 
-    def post_fill(self) -> None:
-        """Content plans (#133 PR 4f): refuse a fill that dropped a created
-        copy or moved one to the start inventory."""
-        if not getattr(self.multiworld, "generation_is_fake", False):
-            from . import content_item_pool
-            content_item_pool.audit_before_output(self)
-
     def _manual_rules_fill_check(self) -> None:
         """Solo seeds with manual warp pad rules: replay the upcoming fill and,
         if it dead-ends, refuse with the fixed rules and the fill's own cause.
@@ -450,9 +443,6 @@ class ctrAPWorld(World):
         slot. No-op when racer locks are off.
         """
         characters.verify_room_no_self_lock(multiworld)
-        # Content plans (#133 PR 4f): no item of any slot is dropped.
-        from . import content_item_pool
-        content_item_pool.audit_room_before_output(multiworld)
 
     def write_spoiler(self, spoiler_handle) -> None:
         """Record this seed's pad requirements, boss encounters, plando and item

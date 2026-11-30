@@ -9,16 +9,25 @@ selected one.
 import copy
 import json
 import unittest
+import zipfile
+import zlib
 from argparse import Namespace
 from collections import Counter
 
-from BaseClasses import CollectionState, MultiWorld, PlandoOptions
-from Fill import (distribute_items_restrictive, distribute_planned_blocks, parse_planned_blocks,
-                  resolve_early_locations_for_planned)
-from Options import ItemLinks, OptionError, PlandoItems
-from worlds.AutoWorld import call_all
+import pytest
 
-from .. import ctrAPWorld, content_item_pool
+from BaseClasses import CollectionState, MultiWorld, PlandoOptions
+from Fill import (FillError, distribute_items_restrictive, distribute_planned_blocks, parse_planned_blocks,
+                  resolve_early_locations_for_planned)
+from Generate import main as roll_room, mystery_argparse
+from Main import main as generate_room
+from Options import ItemLinks, OptionError, PlandoItems
+from settings import get_settings
+from Utils import output_path, restricted_loads
+from worlds.AutoWorld import call_all
+from worlds.v6 import V6World
+
+from .. import ctrAPWorld, content_item_pool, content_plan
 from .test_content_plan import make_world, profile_options
 from .plan_options import plan_options
 
@@ -218,23 +227,122 @@ class TestItemLinks(unittest.TestCase):
         self.assertTrue(all(loc.item for loc in mw.get_locations() if loc.address is not None))
 
 
-class TestBeforeOutput(unittest.TestCase):
-    def test_a_dropped_copy_is_refused(self):
-        mw = room(stop="post_fill")
-        location = next(loc for loc in mw.get_filled_locations(1) if loc.item.name == "Key")
-        location.item.location = None
-        location.item = None
-        with self.assertRaisesRegex(OptionError, "without a location \\(Key\\)"):
-            call_all(mw, "post_fill")
+@pytest.fixture
+def mixed_room(tmp_path, monkeypatch):
+    players = tmp_path / "players"
+    players.mkdir()
+    destination = tmp_path / "output"
+    monkeypatch.setattr(output_path, "cached_path", str(destination), raising=False)
+    monkeypatch.setattr(get_settings().generator, "panic_method", "swap")
+    monkeypatch.setattr(get_settings().generator, "race", False)
 
-    def test_a_dropped_item_of_another_slot_is_refused(self):
-        # Review finding 1: an explicit plando item of another slot on a
-        # content-plan check leaves one item too many; Fill.py would drop one.
-        mw = room(stop="post_fill")
-        extra = mw.worlds[1].create_item("Wumpa Fruit")
-        mw.itempool.append(extra)
-        with self.assertRaisesRegex(OptionError, "left 1 items without a location \\(Wumpa Fruit \\(Slot1\\)\\)"):
-            call_all(mw, "post_fill")
+    def generate(foreign_options=None, *, accessibility="full"):
+        ctr_options = plan_options(profile_options())
+        ctr_options["accessibility"] = accessibility
+        games = [(ctrAPWorld.game, ctr_options, "AppieCTR"),
+                 (V6World.game, dict(foreign_options or {}, accessibility="full"), "AppieCTR2")]
+        for player, (game, options, name) in enumerate(games, 1):
+            (players / f"{player}.yaml").write_text(json.dumps({"name": name, "game": game, game: options}))
+        args, seed = roll_room(mystery_argparse([
+            "--player_files_path", str(players), "--outputpath", str(destination),
+            "--weights_file_path", "weights.yaml", "--meta_file_path", "meta.yaml", "--plando", "items",
+            "--multi", "2", "--seed", "7", "--spoiler", "2",
+        ]))
+        mw = generate_room(args, seed)
+        with zipfile.ZipFile(destination / f"AP_{mw.seed_name}.zip") as archive:
+            data = archive.read(f"AP_{mw.seed_name}.archipelago")
+            spoiler = archive.read(f"AP_{mw.seed_name}_Spoiler.txt").decode()
+        assert data[0] == 3
+        multidata = restricted_loads(zlib.decompress(data[1:]))
+        assert "CTR warp-pad unlock requirements" in spoiler
+        wire = json.loads(json.dumps(multidata["slot_data"][1]))
+        assert content_plan.validate(wire["content_plan"], restoring=True)
+        assert set(multidata["locations"][1]) == {
+            loc.address for loc in mw.get_locations(1) if loc.address is not None
+        }
+        return mw, multidata
+
+    return generate
+
+
+@pytest.mark.parametrize("recipient,item_name", [(1, "Wumpa Fruit"), (2, "Trinket 20")])
+def forbid_pool_copy(monkeypatch, recipient, item_name, *, advancement):
+    def apply_rule(world):
+        mw = world.multiworld
+        excluded = next(item for item in mw.itempool if item.player == recipient and item.name == item_name)
+        assert excluded.advancement == advancement and not excluded.useful
+        for location in mw.get_unfilled_locations():
+            original = location.item_rule
+            location.item_rule = lambda item, rule=original: item is not excluded and rule(item)
+
+    monkeypatch.setattr(V6World, "pre_fill", apply_rule)
+
+
+@pytest.mark.parametrize("recipient,item_name", [(1, "Wumpa Fruit"), (2, "Trinket 20")])
+def test_surplus_filler_reaches_mixed_game_output(mixed_room, monkeypatch, caplog, recipient, item_name):
+    # Foreign explicit plando adds exactly one item. Select which existing
+    # filler is left over so each test exercises its intended recipient.
+    forbid_pool_copy(monkeypatch, recipient, item_name, advancement=False)
+    mw, _ = mixed_room({"plando_items": [block("Trinket 19", TROPHY[:1], from_pool=False, world=True)]})
+    leftover, = (item for item in mw.itempool if item.location is None)
+    assert (leftover.player, leftover.name) == (recipient, item_name)
+    created = mw.worlds[1].ctr_created_items
+    assert any(item is leftover for item in created) == (recipient == 1)
+    assert len(created) + len(mw.worlds[1].ctr_fixed_items) == len(mw.get_locations(1))
+    assert mw.can_beat_game() and mw.fulfills_accessibility()
+    assert "Unable to place all items" in caplog.text
+
+
+def test_ap_start_inventory_repair_is_exported(mixed_room, monkeypatch, caplog):
+    monkeypatch.setattr(get_settings().generator, "panic_method", "start_inventory")
+    forbid_pool_copy(monkeypatch, 1, "Red Gem", advancement=True)
+    mw, multidata = mixed_room()
+    gem = mw.worlds[1].item_name_to_id["Red Gem"]
+    wire = multidata["slot_data"][1]
+    assert multidata["precollected_items"][1].count(gem) == 1
+    assert wire["win_logic"]["start"][str(gem)] == 1
+    assert mw.can_beat_game() and mw.fulfills_accessibility()
+    assert "items moved to start inventory" in caplog.text
+
+
+def test_ap_fill_error_reaches_caller(mixed_room, monkeypatch):
+    def add_unfillable_check(world):
+        location = world.multiworld.get_unfilled_locations(2)[0]
+        location.item_rule = lambda item: False
+
+    monkeypatch.setattr(V6World, "pre_fill", add_unfillable_check)
+    with pytest.raises(FillError, match="Remaining locations are invalid"):
+        mixed_room()
+
+
+@pytest.mark.parametrize("accessibility", ["minimal", "full"])
+def test_ap_output_decides_accessibility(mixed_room, monkeypatch, caplog, accessibility):
+    def close_check(world):
+        blocked = next(loc for loc in world.multiworld.get_filled_locations(1)
+                       if loc.item.player == 1 and loc.item.name == "Wumpa Fruit")
+        blocked.access_rule = lambda state: False
+
+    # Inject a reachability defect after fill so Main's output check owns the verdict.
+    monkeypatch.setattr(V6World, "finalize_multiworld", close_check, raising=False)
+    if accessibility == "full" and __debug__:
+        with pytest.raises(FillError, match="Could not access required locations for accessibility check"):
+            mixed_room(accessibility=accessibility)
+        return
+    mw, _ = mixed_room(accessibility=accessibility)
+    assert mw.can_beat_game()
+    assert mw.fulfills_accessibility() == (accessibility == "minimal")
+    if accessibility == "full":
+        assert "Location Accessibility requirements not fulfilled" in caplog.text
+
+
+def test_ap_output_rejects_unbeatable_goal(mixed_room, monkeypatch):
+    def disable_goal(world):
+        world.multiworld.completion_condition[1] = lambda state: False
+
+    monkeypatch.setattr(V6World, "finalize_multiworld", disable_goal, raising=False)
+    with pytest.raises(FillError, match="Game appears as unbeatable"):
+        mixed_room()
+
 
 if __name__ == "__main__":
     unittest.main()
