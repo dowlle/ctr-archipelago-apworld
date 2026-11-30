@@ -36,17 +36,18 @@ def rehashed(fill):
     return fill
 
 
-def test_jungle_boogie_fill_is_the_authored_16_crate_layout():
+def test_jungle_boogie_fill_is_the_authored_24_crate_layout():
     fill = track_fill.bundled(JB, JB_LEV, 3)
     weapons = fill["families"]["weapon_crates"]
     assert fill["donors"] == []
     assert fill["source"] == {"kind": "authored", "provenance": "jb1-jungle-boogie-n-gage"}
-    assert len(weapons) == 16 == fill["counts"]["weapon_crates"]
+    assert len(weapons) == 24 == fill["counts"]["weapon_crates"]
     assert fill["families"]["time_crates"] == [] and fill["families"]["grid"] is None
     assert fill["relic_targets"] is None
     assert {(c["rank"], c["rank_source"]) for c in weapons} == {(0, "start_ground")}
-    # Four rows of four, one angle per row.
-    assert [len({c["rot"][1] for c in weapons[i:i + 4]}) for i in range(0, 16, 4)] == [1, 1, 1, 1]
+    # Existing rows keep their ordinals, then the two new rows follow.
+    for i, yaw in enumerate((-1767, 75, -1250, -795, 406, 1613)):
+        assert {c["rot"][1] for c in weapons[4 * i:4 * i + 4]} == {yaw}
     assert weapons[0]["pos"] == [2788, -169, -545]
     assert track_fill.bundled(JB, JB_LEV, 5) is None
 
@@ -102,7 +103,7 @@ def test_donor_fills_still_refuse_a_source_or_no_donor():
         track_fill.validate(rehashed(fill), pin, 3)
 
 
-def test_fill_room_carries_16_crates_on_a_crateless_lev():
+def test_fill_room_carries_24_crates_on_a_crateless_lev():
     world = first_world(box_options(custom=[jb_package()], track_fill=True, itemboxsanity=50))
     package, = world.ctr_content_plan["packages"]
     assert package["fill"] == track_fill.bundled(JB, JB_LEV, 3)

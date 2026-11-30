@@ -5,7 +5,7 @@
     "letters": 0,
     "loose_fruit": 0,
     "time_crates": 0,
-    "weapon_crates": 16
+    "weapon_crates": 24
   },
   "donors": [],
   "families": {
@@ -238,10 +238,122 @@
           -795,
           0
         ]
+      },
+      {
+        "pos": [
+          -9168,
+          -425,
+          4768
+        ],
+        "rank": 0,
+        "rank_source": "start_ground",
+        "rot": [
+          0,
+          406,
+          0
+        ]
+      },
+      {
+        "pos": [
+          -9317,
+          -435,
+          4560
+        ],
+        "rank": 0,
+        "rank_source": "start_ground",
+        "rot": [
+          0,
+          406,
+          0
+        ]
+      },
+      {
+        "pos": [
+          -9466,
+          -439,
+          4352
+        ],
+        "rank": 0,
+        "rank_source": "start_ground",
+        "rot": [
+          0,
+          406,
+          0
+        ]
+      },
+      {
+        "pos": [
+          -9616,
+          -442,
+          4144
+        ],
+        "rank": 0,
+        "rank_source": "start_ground",
+        "rot": [
+          0,
+          406,
+          0
+        ]
+      },
+      {
+        "pos": [
+          -12037,
+          109,
+          -6819
+        ],
+        "rank": 0,
+        "rank_source": "start_ground",
+        "rot": [
+          0,
+          1613,
+          0
+        ]
+      },
+      {
+        "pos": [
+          -12195,
+          125,
+          -6618
+        ],
+        "rank": 0,
+        "rank_source": "start_ground",
+        "rot": [
+          0,
+          1613,
+          0
+        ]
+      },
+      {
+        "pos": [
+          -12353,
+          132,
+          -6416
+        ],
+        "rank": 0,
+        "rank_source": "start_ground",
+        "rot": [
+          0,
+          1613,
+          0
+        ]
+      },
+      {
+        "pos": [
+          -12512,
+          134,
+          -6215
+        ],
+        "rank": 0,
+        "rank_source": "start_ground",
+        "rot": [
+          0,
+          1613,
+          0
+        ]
       }
     ]
   },
-  "fill_sha256": "841e0e02634a622b03f2db0ae4d63396b22ca46f89b37b4046ce56cbd20c082b",
+  "fill_sha256": "6663f52acc9f00ab99d3db7d657e71ccf4672080a1c06f41c614cdbd963d186e",
   "generator": {
     "name": "ctr-track-fill",
     "version": 1
