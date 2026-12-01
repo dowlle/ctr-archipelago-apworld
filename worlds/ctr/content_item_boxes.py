@@ -62,7 +62,7 @@ import json
 
 from Options import OptionError
 
-from . import box_spots, named_tracks, crate_exclusions, country_speedway, green_hill_raceway, royal_raceway, toasty_terrace, track_fill, track_rulings
+from . import box_spots, named_tracks, crate_exclusions, country_speedway, destinations, green_hill_raceway, royal_raceway, toasty_terrace, track_fill, track_rulings
 from .custom_fallback_families import CUSTOM_ITEM_BOX_CLASS
 from .item_boxes import BOX_RULES, ITEM_BOX_CLASS, PLACED_COUNTS, SK_REQUIRED_TIER, SLOTS_PER_TRACK
 
@@ -230,7 +230,8 @@ def free_fill_ranks(track, record, package):
     return [crate["rank"] for number, crate in enumerate(weapons, 1) if number not in seated]
 
 
-def add_spot_sets(record, tracks, package_by_id, seed, player, blue_fire=False, logic_difficulty=None):
+def add_spot_sets(record, tracks, package_by_id, seed, player, blue_fire=False, logic_difficulty=None, *,
+                  boost_on=False):
     """Put `spot_sets` into a record from settings(): the pick of every track
     in `tracks` that has a spot file. Draws nothing from the world's random
     stream (box_spots.pick). `blue_fire` is the capability record's
@@ -242,7 +243,8 @@ def add_spot_sets(record, tracks, package_by_id, seed, player, blue_fire=False, 
     for track in tracks:
         package = package_by_id.get(track.get("package_id"))
         found = box_spots.spot_set(track, package, record["shortcut_knowledge"], seed, player,
-                                   spot_cap(track, package, record), blue_fire, logic_difficulty)
+                                   spot_cap(track, package, record), blue_fire, logic_difficulty,
+                                   boost_on=boost_on, shared_relic="relic" in track.get("modes", ()))
         if found is not None:
             sets.append(dict(track_id=track["id"], **found))
     record[SPOT_KEY] = sets
@@ -354,7 +356,7 @@ def check_settings(record, capability=None):
 
 
 def check_spot_sets(record, tracks, packages, *, restoring=False, carried=False, require_reviewed_exclusions=False,
-                    blue_fire=False, logic_difficulty=None):
+                    blue_fire=False, logic_difficulty=None, boost_on=False):
     """Validate saved picks and crate exclusions, or match the source catalog."""
     if not record:
         return
@@ -418,9 +420,16 @@ def check_spot_sets(record, tracks, packages, *, restoring=False, carried=False,
         return
     if not set(sets) <= set(by_id):
         error("item_boxes.spot_sets names a track that holds no pad.")
+    toasty_entry = box_spots.CUSTOM_FILES.get("toasty-terrace", {})
     for track_id, track in by_id.items():
         package = packages.get(track.get("package_id"))
-        if carried:
+        toasty = is_toasty_spot_track(track, package)
+        if track_id in sets and not toasty:
+            digest = sets[track_id]["file_sha256"]
+            legacy = box_spots.LEGACY_FILES.get(digest)
+            if digest == toasty_entry.get("sha256") or (legacy and legacy["doc"]["track"]["track_key"] == "toasty-terrace"):
+                error("Toasty Terrace box spot catalog belongs to a different track.")
+        if carried and not toasty:
             spot_set = sets.get(track_id)
             if spot_set is None:
                 if track["origin"] == "retail":
@@ -442,13 +451,36 @@ def check_spot_sets(record, tracks, packages, *, restoring=False, carried=False,
             error(f"item_boxes.spot_sets disagrees with this build's box spot files for {track_id}.")
         if track_id in sets:
             check_fill_seats(track, package, record)
+            # TT1 and pre-coverage TT2 rooms picked on the race pin alone.
+            # The current Toasty catalog identifies picks on both mode files.
+            current_catalog = sets[track_id]["file_sha256"] == toasty_entry.get("sha256")
+            use_shared_pool = not restoring or (toasty and current_catalog)
             try:
-                box_spots.check_spot_set(track, package, record["shortcut_knowledge"],
-                                         {k: v for k, v in sets[track_id].items() if k != "track_id"},
-                                         spot_cap(track, package, record), compare_digest=not restoring,
-                                         blue_fire=blue_fire, logic_difficulty=logic_difficulty)
+                entry = box_spots.check_spot_set(track, package, record["shortcut_knowledge"],
+                                                {k: v for k, v in sets[track_id].items() if k != "track_id"},
+                                                spot_cap(track, package, record), compare_digest=not restoring,
+                                                blue_fire=blue_fire, logic_difficulty=logic_difficulty, boost_on=boost_on,
+                                                shared_relic=use_shared_pool and "relic" in track.get("modes", ()))
             except box_spots.SpotFileError as exc:
                 error(str(exc))
+            if toasty and entry["sha256"] != sets[track_id]["file_sha256"]:
+                error("Toasty Terrace box spot set names an unrecognized catalog.")
+
+
+def is_toasty_spot_track(track, package):
+    return (track["origin"] == "custom" and "named_block" in track and package is not None
+            and destinations.canonical_track_key(package["content_id"]) == "toasty-terrace")
+
+
+def toasty_ledge_spot(track, record, package, number):
+    """The spot with the reviewed ledge rule from either Toasty catalog."""
+    if is_toasty_spot_track(track, package):
+        found = spot_entry(track, record, package)
+        if found is not None:
+            spot = box_spots.spots_by_number(found[1])[number]
+            if box_spots.needs_rank(spot) == box_spots.BLUE_FIRE_RANK:
+                return spot
+    return None
 
 
 def spot_entry(track, record, package=None):
@@ -570,6 +602,12 @@ def box_terms(track, slot, capability, package=None, record=None):
         spot = box_spots.spots_by_number(found[1])[slot]
         rank = (box_spots.spot_rank(spot, package, bool(capability.get("boost_blue_fire")),
                                     capability.get("logic_difficulty", 2)) if boost_on else 0)
+        relic = box_spots.relic_package(package) if "relic" in track.get("modes", ()) else None
+        if boost_on and relic is not None:
+            rank = max(rank, box_spots.spot_rank(spot, relic, bool(capability.get("boost_blue_fire")),
+                                                 capability.get("logic_difficulty", 2)))
+        if spot.get(box_spots.MASK_BOOST_KEY) and not capability.get("boost_blue_fire"):
+            rank = 0
         if (rank and track_rulings.scoped_version() >= track_rulings.ARABIAN_BOOST_VERSION
                 and found[1]["doc"]["track"].get("track_key") == ARABIAN_DAY
                 and track_rulings.revision_ref(package) == ARABIAN_DAY_BOX_REVISION

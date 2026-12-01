@@ -17,7 +17,7 @@ import heapq
 import itertools
 from collections import Counter
 
-from . import content_bosses, content_capability, content_cups, content_fixed, content_laps, content_pickups, content_wumpa
+from . import box_spots, content_bosses, content_capability, content_cups, content_fixed, content_laps, content_pickups, content_wumpa
 
 #: Spots an opening has to leave, or a quarter of the plan's checks on a small one.
 FIT_ROOM = 5
@@ -194,12 +194,13 @@ def term_met(node, held):
 
 
 def gate_names(plan, by_code, boost_item):
-    """Names of the items a pad, garage or boss asks for, with the boost and the
-    racer locks. Other items open little more than their own check, so an opening
+    """Names of the items an opening can spend on requirements and capabilities.
+    Other items open little more than their own check, so an opening
     can do without them, and Lettersanity alone would add over a hundred names to
     the search. That only ever finds less room than the seed has."""
     from .characters import CHARACTER_ID_TO_NAME
     from .progressive_capability import boost_item_name
+    from .tizi_madness import MASK_ITEM
     codes = set()
 
     def walk(node):
@@ -216,6 +217,9 @@ def gate_names(plan, by_code, boost_item):
     names |= racers | ({boost_item} if boost_item else set())
     if plan.get("capability", {}).get("boost_mode") == 2:
         names.update(boost_item_name(racer) for racer in racers)
+    if (box_spots.MASK_BOOST_FEATURE in plan.get("required_features", ())
+            and plan.get("global_checks", {}).get("itemsanity")):
+        names.add(MASK_ITEM)
     return names
 
 
@@ -369,6 +373,16 @@ class PlanReach:
                 return self.boost
             return self.code.get(boost_item_name(CHARACTER_ID_TO_NAME[lock]))
 
+        def boost_arms(check, route):
+            need = rank(check, route)
+            if not check.get(box_spots.MASK_BOOST_KEY):
+                return ((route, need),)
+            arms = [(route, need)] if need else []
+            if route["mode"] in box_spots.MASK_MODES:
+                mask_route = dict(route, boost_with_mask=True) if self.mask is not None else route
+                arms.append((mask_route, box_spots.MASK_BOOST_RANK))
+            return arms
+
         self.checks = []
         # Like Itemsanity's own checks, these need a weapon this conservative
         # opening model does not simulate. Do not budget their spots for free.
@@ -383,8 +397,9 @@ class PlanReach:
                 spot = spot and spare_shop
                 self.checks.append((code, spot, floors[code], None))
             else:
-                self.checks.append((code, spot, None, [(region(route), later(route), route, rank(check, route), boost_of(route))
-                                                       for route in content_pickups.logic_routes(check, repeatable)]))
+                self.checks.append((code, spot, None, [(region(route), later(route), route, need, boost_of(route))
+                                                       for raw in content_pickups.logic_routes(check, repeatable)
+                                                       for route, need in boost_arms(check, raw)]))
         # A track can have many pickup codes with identical access. Evaluate
         # each immutable route/letter predicate once per sweep, then retain all
         # of its individual codes for fixed rewards and first-race proofs.
@@ -417,8 +432,9 @@ class PlanReach:
         return not self.mask_gates.region(entry_id) or (self.mask is not None and held.get(self.mask, 0) > 0)
 
     def _route_mask(self, route, held):
-        """A cup route from the Tizi Madness leg on needs the Mask (A4-96)."""
-        return not self.mask_gates.route(route) or (self.mask is not None and held.get(self.mask, 0) > 0)
+        """Tizi Madness routes and the Itemsanity Boost 2 arm need a Mask receipt."""
+        required = route.get(box_spots.MASK_BOOST_KEY) or self.mask_gates.route(route)
+        return not required or (self.mask is not None and held.get(self.mask, 0) > 0)
 
     def _pad_open(self, pad, held):
         if not self._met(pad["entrance_req"], held):

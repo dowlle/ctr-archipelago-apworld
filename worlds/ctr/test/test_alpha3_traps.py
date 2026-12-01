@@ -13,7 +13,7 @@ from BaseClasses import ItemClassification
 from Options import OptionError
 
 from .. import content_plan
-from ..Options import ContentItemPool, TrapDisplay, TrapWeights, ap_ctr_option_groups
+from ..Options import ContentItemPool, ShopTrapItems, TrapDisplay, TrapWeights, ap_ctr_option_groups
 from ..traps import DEFAULT_TRAP_WEIGHTS, TRAP_REGISTRY, TRAP_WEIGHT_KEYS
 from .test_content_plan import make_world
 from .test_item_packs import pack_options
@@ -114,6 +114,54 @@ class TestTrapDisplay(unittest.TestCase):
         forged["ctr_options"]["trap_display"] = 1
         with self.assertRaises(OptionError):
             make_world({}, seed=999, passthrough=forged)
+
+
+class TestShopTrapItems(unittest.TestCase):
+    def test_envelope_and_tracker_roundtrip(self):
+        default = make_world({"trap_display": "mixed"}, seed=11).fill_slot_data()
+        off = make_world({"trap_display": "mixed", "shop_trap_items": "off"}, seed=11).fill_slot_data()
+        self.assertEqual(default, off)
+        self.assertNotIn("shop_trap_items", default["ctr_options"])
+        self.assertNotIn("shop_trap_items_salt", default["ctr_options"])
+        self.assertEqual(make_world({}, seed=999, passthrough=default).fill_slot_data(), default)
+
+        self.assertIn(ShopTrapItems, ap_ctr_option_groups["Wumpa Shop"])
+        salts = set()
+        for value, mode in enumerate(("generic", "misspelled", "fake_names"), 1):
+            with self.subTest(mode=mode):
+                options = {"shop_trap_items": mode, "trap_display": "mixed"}
+                wire = make_world(options, seed=11).fill_slot_data()
+                self.assertEqual(make_world(options, seed=11).fill_slot_data(), wire)
+                restored = make_world({}, seed=999, passthrough=json.loads(json.dumps(wire)))
+                self.assertEqual(restored.fill_slot_data(), wire)
+                self.assertEqual(restored.options.shop_trap_items.value, value)
+                self.assertEqual(wire["ctr_options"].pop("shop_trap_items"), value)
+                salt = wire["ctr_options"].pop("shop_trap_items_salt")
+                self.assertTrue(0 <= salt <= content_plan.TRAP_DISPLAY_SALT_MAX)
+                self.assertNotEqual(salt, wire["ctr_options"]["trap_display_salt"])
+                salts.add(salt)
+                self.assertEqual(wire, default)
+        self.assertEqual(len(salts), 1)
+
+    def test_salt_is_slot_specific_and_restores_zero(self):
+        world = make_world({"shop_trap_items": "generic"}, seed=11)
+        wire = world.fill_slot_data()
+        salt = wire["ctr_options"]["shop_trap_items_salt"]
+        world.player = 2
+        self.assertNotEqual(content_plan.shop_trap_items_envelope(world)["shop_trap_items_salt"], salt)
+        wire["ctr_options"]["shop_trap_items_salt"] = 0
+        self.assertEqual(make_world({}, seed=999, passthrough=wire).fill_slot_data(), wire)
+
+    def test_rejects_invalid_shop_fields(self):
+        base = make_world({}, seed=11).fill_slot_data()
+        invalid = ({"shop_trap_items": 1}, {"shop_trap_items_salt": 1},
+                   *({"shop_trap_items": v, "shop_trap_items_salt": 0} for v in (0, 4, True, "2")),
+                   *({"shop_trap_items": 1, "shop_trap_items_salt": v} for v in (-1, 2**31, True, "0")))
+        for fields in invalid:
+            wire = copy.deepcopy(base)
+            wire["ctr_options"].update(fields)
+            with self.subTest(fields=fields), self.assertRaises(OptionError):
+                make_world({}, seed=999, passthrough=wire)
 
 
 if __name__ == "__main__":

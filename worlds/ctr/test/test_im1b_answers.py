@@ -20,7 +20,7 @@ from unittest import mock
 from Options import OptionError
 from .. import box_spot_catalog, box_spots, content_item_boxes, content_plan, named_tracks, destinations
 from ..Locations import CTR_LOCATION_IDS
-from . import test_object_rulings as rulings
+from . import cross_version, test_object_rulings as rulings
 from .test_box_spots import spot_set
 from .test_content_item_boxes import box_options, boxes, country_speedway_before_im1b, first_world
 from .test_content_plan import make_world
@@ -65,7 +65,8 @@ class TestAnswerOneAddedBoxes(unittest.TestCase):
         for (key, n), (pos, needs) in ADDED.items():
             with self.subTest(key=key, n=n):
                 spot = box_spots.spots_by_number(box_spots.CUSTOM_FILES[key])[n]
-                self.assertEqual((spot["pos"], spot["needs"], spot["provenance"][0]), (pos, needs, f"im1-{key}"))
+                self.assertEqual((spot["pos"], spot["needs"], spot["provenance"][0]),
+                                 (pos, needs, cross_version.record(key, f"im1-{key}")))
                 self.assertIn("time crate", spot["review"])
                 source = box_spots.SOURCE_RECORDS[f"im1-{key}"]
                 self.assertEqual(source["rows"][spot["provenance"][1]], [n, *pos, spot["rot_y"]])
@@ -126,10 +127,11 @@ class TestAnswerThreeLedgeBoxes(unittest.TestCase):
 class TestAnswerFourJungleBoogie(unittest.TestCase):
     def test_file_holds_only_dowlles_stream_rows(self):
         doc = box_spots.CUSTOM_FILES[JB]["doc"]
-        self.assertEqual(doc["track"]["lev_sha256"], [JB_PIN])
+        self.assertEqual(doc["track"]["lev_sha256"], cross_version.pins(JB, [JB_PIN]))
         self.assertEqual([s["number"] for s in doc["spots"]], JB_NUMBERS)
         self.assertEqual(len(doc["spots"]), 28)
-        self.assertTrue(all(s["needs"] == "none" and s["provenance"][0] == f"cp1-{JB}" for s in doc["spots"]))
+        self.assertTrue(all(s["needs"] == "none" and s["provenance"][0] == cross_version.record(JB, f"cp1-{JB}")
+                            for s in doc["spots"]))
         source = box_spots.SOURCE_RECORDS[f"cp1-{JB}"]
         self.assertEqual(source["sha256"], box_spots.SOURCE_RECORDS["cp1-acropolis"]["sha256"])
         self.assertEqual(sorted(source["rows"]), [930 + n for n in JB_NUMBERS])
@@ -158,11 +160,13 @@ class TestAnswerFiveCountrySpeedway(unittest.TestCase):
 
     def test_one_file_for_both_levs(self):
         doc = box_spots.CUSTOM_FILES["country-speedway"]["doc"]
-        self.assertEqual(doc["track"]["lev_sha256"], [CS131, CS130])
+        self.assertEqual(doc["track"]["lev_sha256"], cross_version.pins("country-speedway", [CS131, CS130]))
         self.assertEqual([s["number"] for s in doc["spots"]], COUNTRY_ALL)
         self.assertEqual(doc["retired"], [11])
+        expected = {n: cross_version.spot_pins("country-speedway", n, [CS131] if n in (3, 4) else None) for n in COUNTRY_ALL}
         self.assertEqual({s["number"]: s["lev_sha256"] for s in doc["spots"] if "lev_sha256" in s},
-                         {3: [CS131], 4: [CS131]})
+                         {n: p for n, p in expected.items() if p is not None})
+        self.assertEqual({n for n, p in expected.items() if p is not None}, {3, 4})
         spot18 = box_spots.spots_by_number(box_spots.CUSTOM_FILES["country-speedway"])[18]
         self.assertNotIn("lev_sha256", spot18)
 
@@ -196,7 +200,7 @@ class TestAnswerFiveCountrySpeedway(unittest.TestCase):
     def test_file_check_refuses_a_bad_lev_subset(self):
         doc = copy.deepcopy(box_spots.CUSTOM_FILES["country-speedway"]["doc"])
         box_spot_catalog.check_draft_file(doc)
-        for bad in ([], [CS131, CS130], [CS131, CS131], ["01" * 32], CS131, [{}], [[]], [None]):
+        for bad in ([], list(doc["track"]["lev_sha256"]), [CS131, CS131], ["01" * 32], CS131, [{}], [[]], [None]):
             broken = copy.deepcopy(doc)
             broken["spots"][2]["lev_sha256"] = bad
             with self.subTest(bad=bad), self.assertRaises(box_spots.SpotFileError):

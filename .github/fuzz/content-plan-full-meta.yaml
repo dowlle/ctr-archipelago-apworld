@@ -97,6 +97,7 @@ Crash Team Racing:
   itemsanity: true
   hit_character: true
   trap_fill_percentage: 20
+  shop_trap_items: misspelled
   reserve_top_up: true
   character_looks: [Joe Mama]
   spoiler_items: true

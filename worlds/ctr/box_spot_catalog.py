@@ -22,7 +22,7 @@ DEFAULT_NEEDS = "usf"
 #: The `shortcut` field as the Shortcut Knowledge tier that creates the spot.
 SHORTCUT = {"none": 0, "medium": 1, "hard": 2}
 DOORS = ("tiger_temple",)
-SPOT_FIELDS = {"number", "pos", "rot_y", "needs", "shortcut", "door", "no_gate", "source", "credit", "review",
+SPOT_FIELDS = {"number", "pos", "rot_y", "needs", "boost_with_mask", "shortcut", "door", "no_gate", "source", "credit", "review",
                "note", "source_family", "provenance", "rule_of", "lev_sha256"}
 TEXT_FIELDS = ("source", "credit", "review", "note")
 _HEX64 = re.compile(r"[0-9a-f]{64}")
@@ -32,7 +32,7 @@ PROVENANCE_PATH = "data/box_spots/provenance.json"
 SEAT_SPOTS_PATH = "data/box_spots/seat-spots-v2.json"
 # Digest of the reviewed, canonical JSON evidence. Keep this approval separate
 # from the catalog data so editing a source record cannot approve its own kind.
-REVIEWED_PROVENANCE_SHA256 = "81c1f9e360b055dae1c467c45bb72f82d73d02bd15a0c94a296129d188dc11b2"
+REVIEWED_PROVENANCE_SHA256 = "5305ec24062f49c679dca6a52fc5de0ead80e855fb774626c388f4fcda903441"
 SOURCE_FAMILIES = frozenset({"ap_box", "weapon_crate", "wumpa_crate", "loose_fruit", "time_crate", "ctr_letter"})
 AP_SOURCE_KINDS = frozenset({"box_author_export", "builtin_ap_table", "community_ap_submission",
                              "reviewed_ap_proposal"})
@@ -50,6 +50,10 @@ DAY_ROWS_SHA256 = "e1870b33d79aa48311c23320f6e7c495a82df014012a30e5dcfa3597516a3
 #: first version (51f6d6d1, 2026-11-19) has the same numbers, positions, angles
 #: and logic fields; only the provenance fields were added on 2026-11-26.
 LEGACY_PATHS = {
+    "data/box_spots/legacy/toasty-terrace-tt2.json": (
+        "73c10c189029687da94c6869ad7321c2f2e2213a996545fc5ac82a3e5a8f5a4c", ()),
+    "data/box_spots/legacy/toasty-terrace-tt1.json": (
+        "7ec8ccf602c6d6dce8f6fd7fec6d051f3b4ff4867f31276dc66f8ca9b3081785", ()),
     "data/box_spots/legacy/arabian-heights-day-a6-16.json": (
         "4cdafd7cab8eba20f2997d3ad86514affe99062ac4bae93e4c878ec853c39a8a",
         ("51f6d6d19e1044ba59d21ef80f9df1a9243f63e74900c4ada95e7dfbcabd8e65",)),
@@ -140,6 +144,11 @@ def check_draft_file(doc, path="<file>"):
             # The retail fallback tables (box_spots._retail_tables) have no
             # Blue Fire filter, so rank 3 stays on custom files.
             _fail(path, f"spot {n}: needs blue_fire is only for custom tracks")
+        if "boost_with_mask" in spot:
+            if (track.get("track_key") != "toasty-terrace" or n not in (*range(32, 36), *range(38, 47))
+                    or spot["boost_with_mask"] is not True or spot.get("needs") != "blue_fire"
+                    or "rule_of" in spot or spot.get("shortcut", "none") != "none"):
+                _fail(path, f"spot {n}: boost_with_mask is only for the reviewed Toasty Terrace spots")
         if "rule_of" in spot:
             # TV2: the spot carries a crate's ruling (object_rulings), so the
             # two cannot drift. `needs` stays the strictest bound (blue_fire)

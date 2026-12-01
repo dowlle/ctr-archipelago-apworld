@@ -16,7 +16,8 @@ REVIEWS = json.loads(pkgutil.get_data(__package__, "data/track_ruling_revisions.
 BASE_RULING_VERSION = 4
 ARABIAN_BOOST_VERSION = 5
 DECK_FINISH_VERSION = 6
-RULING_VERSION = DECK_FINISH_VERSION
+YOSHI_FINISH_VERSION = 7
+RULING_VERSION = YOSHI_FINISH_VERSION
 # The two exact patch copies can arrive under the shared registry key.
 # Keep their pickup measurements independent of the downloadable release.
 COCO_PATCH_PINS = {
@@ -243,7 +244,7 @@ def room_version(plan):
     """Use a new finish catalog only when the room has the corresponding Boost rules."""
     from . import content_capability
 
-    if RULING_VERSION != DECK_FINISH_VERSION:
+    if RULING_VERSION not in (DECK_FINISH_VERSION, YOSHI_FINISH_VERSION):
         return RULING_VERSION
     if not plan.get("capability", {}).get("boost_mode"):
         return BASE_RULING_VERSION
