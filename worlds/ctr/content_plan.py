@@ -2919,14 +2919,10 @@ def create_items(world):
     available = [] if regenerated else list(itertools.islice(matched.elements(), replacements))
     names += traps.draw_trap_names(world, plan.trap_count)
     names += [wumpa_family.draw_filler_name(world) for _ in range(plain - len(pinned) - replacements)]
-    # AP expands plando's "all copies" before generate_basic. Let it see the
-    # post-start pool, then substitute the copies AP itself will deplete.
-    names += ["Wumpa Fruit"] * replacements
+    names += available if not regenerated else ["Wumpa Fruit"] * replacements
     # The created copies, so the framework phases after creation (plando and
     # item links, #133 PR 4f) can be audited against them.
     world.ctr_created_items = [world.create_item(name) for name in names]
-    world.ctr_start_replacements = list(zip(world.ctr_created_items[-len(available):], available)) if available else []
-    world.multiworld.itempool.extend(world.ctr_created_items)
     # Fixed items (one generator row 4) go straight on their own checks.
     world.ctr_fixed_items = content_fixed.place(
         world, {**content_fixed.plan_placements(world.ctr_content_plan), **pinned}, LOCATION_BY_CODE)
@@ -2935,7 +2931,10 @@ def create_items(world):
     pending = Counter(world.options.start_inventory_from_pool.value)
     pending.subtract({row.name: row.start_from_pool for row in plan.rows if row.start_from_pool})
     pending.update(available)
-    track_origins._set_slot_option(world.options, "start_inventory_from_pool", dict(+pending))
+    pending = dict(+pending)
+    content_item_pool.preview_pool_depletion(world, pending)
+    world.multiworld.itempool.extend(world.ctr_created_items)
+    track_origins._set_slot_option(world.options, "start_inventory_from_pool", pending)
 
 
 def relic_progression_map(world):

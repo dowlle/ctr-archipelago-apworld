@@ -296,6 +296,19 @@ def test_plando_all_copies_excludes_starting_trophy(mixed_room):
     assert mw.can_beat_game() and mw.fulfills_accessibility()
 
 
+def test_plando_all_copies_excludes_depleted_trap(mixed_room, caplog):
+    weights = dict.fromkeys(ctrAPWorld.options_dataclass.type_hints["trap_weights"].default, 0)
+    weights.update(nitro=1, icy_road=1)
+    profile = dict(shuffle_gems=False, progressive_boost="off", character_unlocks=False,
+                   wumpa_bundles=False, reserve_top_up=False, trap_fill_percentage=1, trap_weights=weights,
+                   start_inventory_from_pool={"Nitro Drop": 2, "Red Gem": 1},
+                   plando_items=[block({"Nitro Drop": True}, TROPHY)])
+    mw, _ = mixed_room(ctr_profile=profile)
+    assert "don't exist: {'Nitro Drop': 1}" in caplog.text
+    assert not mw.worlds[1].ctr_framework_accounting["from_pool"]
+    assert mw.can_beat_game() and mw.fulfills_accessibility()
+
+
 @pytest.mark.parametrize("replacement", [None, "Wumpa Fruit", "Nitro Drop"])
 def test_plando_recognizes_actual_link_replacement(mixed_room, replacement):
     profile = profile_options()

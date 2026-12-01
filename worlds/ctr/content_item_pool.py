@@ -271,8 +271,23 @@ def _block_names(world, block):
     return [name for name in block.items if name in world.item_name_to_id]
 
 
+def preview_pool_depletion(world, pending):
+    """Let AP expand plando's all-copies counts against the post-start pool."""
+    world.ctr_start_replacements = []
+    if not pending:
+        return
+    pending = pending.copy()
+    for index, item in enumerate(world.ctr_created_items):
+        if item.name != "Wumpa Fruit" and pending.get(item.name, 0):
+            filler = world.create_item("Wumpa Fruit")
+            world.ctr_created_items[index] = filler
+            world.ctr_start_replacements.append((filler, item))
+            pending[item.name] -= 1
+
+
 def stage_start_items(world):
-    replacements = {id(filler): world.create_item(name) for filler, name in world.ctr_start_replacements}
+    """Restore the real copies after plando parsing so AP can take them."""
+    replacements = {id(filler): item for filler, item in world.ctr_start_replacements}
     if replacements:
         for pool in (world.ctr_created_items, world.multiworld.itempool):
             for index, item in enumerate(pool):
