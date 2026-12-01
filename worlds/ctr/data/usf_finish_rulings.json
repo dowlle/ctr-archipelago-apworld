@@ -21,6 +21,7 @@
     {"content_id": "coco-park-2025", "revision": "1.1.0", "lev_sha256": "bbebd28a0c61723b632a1535d26a5f90d061f6c918403a851680f64e487f9a1c", "since": 6, "finish_rank": 0, "ruling": "Driver ruling 2026-11-26: a lap was registered at Boost 0"},
     {"content_id": "country-speedway", "revision": "1.3.1", "lev_sha256": "504946fdd87d040cce6dfadcf158759b53962d2a08b41002ad97949051b3d996", "since": 6, "finish_rank": 0, "ruling": "Driver ruling 2026-11-26: a lap was registered at Boost 0"},
     {"content_id": "haven-stadium", "revision": "1.1.0", "lev_sha256": "37f2daddfe7fd988b091b914536737f77a3ac07384e120a25b7e3d69386e3188", "since": 6, "finish_rank": 1, "ruling": "Driver ruling 2026-11-26: a lap without Boost 1 requires a glitch"},
-    {"content_id": "inferno-island", "revision": "1.3.0", "lev_sha256": "d8863cf0274fc29ac8e2118e666604ddc80ebbe49d5c747dd91acec6a07dfd32", "since": 6, "finish_rank": 0, "ruling": "Driver ruling 2026-11-26: a lap was registered at Boost 0"}
+    {"content_id": "inferno-island", "revision": "1.3.0", "lev_sha256": "d8863cf0274fc29ac8e2118e666604ddc80ebbe49d5c747dd91acec6a07dfd32", "since": 6, "finish_rank": 0, "ruling": "Driver ruling 2026-11-26: a lap was registered at Boost 0"},
+    {"content_id": "yoshi-circuit", "revision": "1.1.0", "lev_sha256": "5728e57919f873d84c84e8372db4b44bc104c9d7472e89be127def6012293ecf", "since": 7, "finish_rank": 1, "ruling": "Project ruling 2026-11-30: crossing the finish line requires Boost 1"}
   ]
 }
