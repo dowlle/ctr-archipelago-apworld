@@ -109,11 +109,11 @@ class TestPlandoFromPool(unittest.TestCase):
         self.assertTrue(all(loc.item for loc in mw.get_locations(1)))
 
     def test_more_copies_than_created_is_refused(self):
-        with self.assertRaisesRegex(OptionError, "may take 2 'Red Gem' from the pool, but this content plan creates 1"):
+        with self.assertRaisesRegex(OptionError, "could not take 1 × 'Red Gem' from the pool"):
             room(plando={1: [block(["Red Gem", "Red Gem"], TROPHY[:2])]})
 
     def test_blocks_add_up(self):
-        with self.assertRaisesRegex(OptionError, "may take 2 'Red Gem'"):
+        with self.assertRaisesRegex(OptionError, "could not take 1 × 'Red Gem' from the pool"):
             room(plando={1: [block("Red Gem", TROPHY[:1]), block("Red Gem", TROPHY[1:2])]})
 
     def test_the_count_is_clamped_to_the_named_locations(self):
@@ -124,11 +124,11 @@ class TestPlandoFromPool(unittest.TestCase):
         self.assertEqual(len(holder(mw, "Red Gem")), 1)
 
     def test_an_unselected_item_is_refused(self):
-        with self.assertRaisesRegex(OptionError, "'Purple CTR Token' from the pool, but this content plan creates 0"):
+        with self.assertRaisesRegex(OptionError, "could not take 1 × 'Purple CTR Token' from the pool"):
             room(plando={1: [block("Purple CTR Token", TROPHY[:1])]})
 
     def test_a_linked_item_is_refused(self):
-        with self.assertRaisesRegex(OptionError, "an item link\\s+of this player shares that item"):
+        with self.assertRaisesRegex(OptionError, "could not take 1 × 'Key' from the pool"):
             room(players=2, links={1: LINK, 2: LINK}, plando={1: [block("Key", TROPHY[:1])]})
 
     def test_a_synthesized_copy_is_refused(self):
@@ -236,17 +236,18 @@ def mixed_room(tmp_path, monkeypatch):
     monkeypatch.setattr(get_settings().generator, "panic_method", "swap")
     monkeypatch.setattr(get_settings().generator, "race", False)
 
-    def generate(foreign_options=None, *, accessibility="full"):
-        ctr_options = plan_options(profile_options())
+    def generate(foreign_options=None, *, accessibility="full", ctr_profile=None, second_game=V6World.game,
+                 seed=7):
+        ctr_options = plan_options(ctr_profile if ctr_profile is not None else profile_options())
         ctr_options["accessibility"] = accessibility
         games = [(ctrAPWorld.game, ctr_options, "AppieCTR"),
-                 (V6World.game, dict(foreign_options or {}, accessibility="full"), "AppieCTR2")]
+                 (second_game, dict(foreign_options or {}, accessibility="full"), "AppieCTR2")]
         for player, (game, options, name) in enumerate(games, 1):
             (players / f"{player}.yaml").write_text(json.dumps({"name": name, "game": game, game: options}))
         args, seed = roll_room(mystery_argparse([
             "--player_files_path", str(players), "--outputpath", str(destination),
             "--weights_file_path", "weights.yaml", "--meta_file_path", "meta.yaml", "--plando", "items",
-            "--multi", "2", "--seed", "7", "--spoiler", "2",
+            "--multi", "2", "--seed", str(seed), "--spoiler", "2",
         ]))
         mw = generate_room(args, seed)
         with zipfile.ZipFile(destination / f"AP_{mw.seed_name}.zip") as archive:
@@ -263,6 +264,69 @@ def mixed_room(tmp_path, monkeypatch):
         return mw, multidata
 
     return generate
+
+
+@pytest.mark.parametrize("items,seed", [("Trophy", 7), (["Key", "Trophy"], 10)])
+def test_from_pool_plando_uses_a_copy_left_after_linking(mixed_room, items, seed):
+    profile = profile_options()
+    profile["item_pool"]["base"]["trophies"] = 5
+    profile.update(shuffle_keys=True, trap_fill_percentage=0, item_links=LINK)
+    mw, _ = mixed_room(
+        plan_options(dict(profile, plando_items=[block(items, TROPHY[:1], count=1)])),
+        ctr_profile=dict(profile, start_inventory_from_pool={"Trophy": 5}),
+        second_game=ctrAPWorld.game,
+        seed=seed,
+    )
+    placed = mw.get_location(TROPHY[0], 2).item
+    world = mw.worlds[2]
+    assert (placed.player, placed.name) == (2, "Trophy")
+    assert any(item is placed for item in world.ctr_created_items)
+    assert world.ctr_framework_accounting["linked"] == {"Key": 4}
+    assert world.ctr_framework_accounting["from_pool"] == {"Trophy": 1}
+    assert mw.can_beat_game() and mw.fulfills_accessibility()
+
+
+def test_plando_all_copies_excludes_starting_trophy(mixed_room):
+    profile = profile_options()
+    profile["item_pool"]["base"]["trophies"] = 5
+    profile.update(shuffle_keys=True, trap_fill_percentage=0, start_inventory_from_pool={"Trophy": 1},
+                   plando_items=[block({"Trophy": True}, TROPHY)])
+    mw, _ = mixed_room(ctr_profile=profile)
+    assert mw.worlds[1].ctr_framework_accounting["from_pool"] == {"Trophy": 4}
+    assert mw.can_beat_game() and mw.fulfills_accessibility()
+
+
+def test_plando_all_copies_excludes_depleted_trap(mixed_room, caplog):
+    weights = dict.fromkeys(ctrAPWorld.options_dataclass.type_hints["trap_weights"].default, 0)
+    weights.update(nitro=1, icy_road=1)
+    profile = dict(shuffle_gems=False, progressive_boost="off", character_unlocks=False,
+                   wumpa_bundles=False, reserve_top_up=False, trap_fill_percentage=1, trap_weights=weights,
+                   start_inventory_from_pool={"Nitro Drop": 2, "Red Gem": 1},
+                   plando_items=[block({"Nitro Drop": True}, TROPHY)])
+    mw, _ = mixed_room(ctr_profile=profile)
+    assert "don't exist: {'Nitro Drop': 1}" in caplog.text
+    assert not mw.worlds[1].ctr_framework_accounting["from_pool"]
+    assert mw.can_beat_game() and mw.fulfills_accessibility()
+
+
+@pytest.mark.parametrize("replacement", [None, "Wumpa Fruit", "Nitro Drop"])
+def test_plando_recognizes_actual_link_replacement(mixed_room, replacement):
+    profile = profile_options()
+    profile["item_pool"]["base"]["trophies"] = 5
+    link = [dict(LINK[0], item_pool=["Wumpa Fruit"], replacement_item=replacement)]
+    profile.update(shuffle_keys=True, trap_fill_percentage=0, item_links=link, wumpa_bundles=False,
+                   start_inventory_from_pool={"Trophy": 1})
+    options = plan_options(dict(profile, plando_items=[block("Wumpa Fruit", TROPHY[:1])]))
+    if replacement == "Nitro Drop":
+        with pytest.raises(OptionError, match="could not take 1 × 'Wumpa Fruit' from the pool"):
+            mixed_room(options, ctr_profile=profile, second_game=ctrAPWorld.game)
+        return
+
+    mw, _ = mixed_room(options, ctr_profile=profile, second_game=ctrAPWorld.game)
+    world = mw.worlds[2]
+    assert world.ctr_framework_accounting["from_pool"] == {"Wumpa Fruit": 1}
+    assert not world.ctr_framework_accounting["added"]
+    assert mw.can_beat_game() and mw.fulfills_accessibility()
 
 
 @pytest.mark.parametrize("recipient,item_name", [(1, "Wumpa Fruit"), (2, "Trinket 20")])

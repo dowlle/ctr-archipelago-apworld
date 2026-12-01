@@ -54,7 +54,7 @@ from .traps import (ALL_TRAP_ITEM_NAMES, FROZEN_TRAP_ITEM_NAMES,
 
 # SURFACE_ITEM_NAMES (the comfort-only #14/#15 pack) now lives in Items, beside
 # create_item; re-exported because it was importable from the package before.
-from . import Items
+from . import Items, content_item_pool
 from .Items import SURFACE_ITEM_NAMES
 from . import slot_data
 
@@ -208,6 +208,7 @@ class ctrAPWorld(World):
             content_plan.prune_transfers_for_excluded_tracks(self, tizi_madness.exclude_from_seed(self))
             content_plan.generate(self)
             track_origins.prune_unused_option_names(self)
+        self._ctr_relic_prog = content_plan.relic_progression_map(self)
         from .notices import emit_summary
         emit_summary(self)
 
@@ -259,7 +260,10 @@ class ctrAPWorld(World):
         sphere0_guard.mark_early_boost(self)
         # Plando on content plans (#133 PR 4f): Main.py has parsed the
         # blocks; check them before plando runs.
-        from . import content_item_pool
+        self.ctr_missing_plando = {}
+        self.ctr_link_replacements = []
+        content_item_pool.stage_start_items(self)
+        content_item_pool.prepare_pool_depletion(self)
         content_item_pool.check_planned_blocks(self)
 
     def pre_fill(self) -> None:
@@ -272,8 +276,10 @@ class ctrAPWorld(World):
         # slot_data, and the server supplies the real item placements.
         if getattr(self.multiworld, "generation_is_fake", False):
             return
-        from . import content_item_pool
         self.ctr_framework_accounting = content_item_pool.settle_after_plando(self)
+        self.ctr_link_replacements = None
+        from . import track_origins
+        track_origins._set_slot_option(self.options, "start_inventory_from_pool", self.ctr_content_original_starts)
         # Narrow starts (0.3.0 review finding 1): open the start before
         # the fill, see sphere0_guard.bootstrap_start.
         from . import sphere0_guard
@@ -388,7 +394,16 @@ class ctrAPWorld(World):
     # --- Item creation ---
 
     def create_item(self, name: str) -> "ctrAPItem":
-        return Items.create_item(self, name)
+        if type(name) is str:
+            return Items.create_item(self, name)
+        item = Items.create_item(self, str(name))
+        if isinstance(name, content_item_pool.FromPoolPlandoName):
+            self.ctr_missing_plando[item.name] = self.ctr_missing_plando.get(item.name, 0) + 1
+        elif isinstance(name, content_item_pool.LinkReplacementName):
+            replacements = getattr(self, "ctr_link_replacements", None)
+            if replacements is not None:
+                replacements.append(item)
+        return item
 
     def create_event(self, event: str):
         return ctrAPItem(
@@ -399,9 +414,17 @@ class ctrAPWorld(World):
         )
 
     def create_filler(self) -> Item:
-        # Standard AP World signature: the core itself calls create_filler() with
-        # no arguments on the panic_method='start_inventory' paths (Fill.py).
-        return self.create_item("Wumpa Fruit")
+        item = self.create_item("Wumpa Fruit")
+        # Main.py calls this between generate_basic and the link/plando pass.
+        # Those replacements are actual pool copies for the pre_fill audit.
+        if getattr(self, "ctr_pending_start_filler", 0):
+            self.ctr_created_items.append(item)
+            self.ctr_pending_start_filler -= 1
+        else:
+            replacements = getattr(self, "ctr_link_replacements", None)
+            if replacements is not None:
+                replacements.append(item)
+        return item
 
     def create_items(self):
         from . import content_plan

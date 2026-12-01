@@ -2,8 +2,8 @@
 
 Content determines capacity only. It never chooses, trims or precollects the
 selected items. The immutable ledger is shared by generation and wire restore.
-From-pool starts are granted by Main.py; the caller consumes its later depletion
-request after materializing this post-start ledger, so subtraction happens once.
+Main.py grants all starts and replaces pool copies after the filler draw.
+The ledger accounts for selected copies ahead of that pass.
 """
 from collections import Counter
 from dataclasses import dataclass
@@ -127,7 +127,8 @@ class ItemPlan:
 
 def resolve(raw, coded_checks, *, starts=None, additional=None, locked=None,
             locked_checks=0, trap_percentage=0, selected_packs=None, pack_codes=None,
-            surface=(), filler_reserve=0, plain_reserve=0):
+            surface=(), filler_reserve=0, plain_reserve=0, registered=None,
+            automatic_start=None):
     """Resolve B+E-S-Q and capacity, without changing caller options or RNG.
 
     `locked` describes selected copies already placed by their owner, and
@@ -151,18 +152,21 @@ def resolve(raw, coded_checks, *, starts=None, additional=None, locked=None,
     base, extra = normalize(raw)
     codes = dict(ITEMS)
     codes.update(pack_codes or {})
+    starts = starts or {}
+    additional = additional or {}
     for name, count in (selected_packs or {}).items():
         if name not in codes or name in base:
             fail(f"selected pack identity {name!r} is unknown or overlaps a counted family.")
         base[name] = exact_count(count, f"selected pack {name}")
         extra[name] = 0
-    for label, values in (("starts", starts or {}), ("additional", additional or {}),
+    for label, values in (("starts", starts), ("additional", additional),
                           ("locked", locked or {})):
         if not isinstance(values, Mapping):
             fail(f"{label} must be a mapping.")
+        valid = base.keys() | set(surface) if label == "locked" else registered or codes
         for name, count in values.items():
-            if name not in base and name not in surface:
-                fail(f"{label} refers to unselected identity {name!r}.")
+            if name not in valid:
+                fail(f"{label} refers to unknown identity {name!r}.")
             exact_count(count, f"{label}.{name}")
     for label, value in (("coded_checks", coded_checks), ("locked_checks", locked_checks)):
         exact_count(value, label)
@@ -174,26 +178,27 @@ def resolve(raw, coded_checks, *, starts=None, additional=None, locked=None,
     if sum((locked or {}).values()) > locked_checks:
         fail("locked selected copies exceed realized locked checks.")
     if surface:
-        taken = sum(base[name] + extra[name] for name in base) - sum((starts or {}).values()) \
-            - sum((locked or {}).values()) + len(surface)
+        taken = sum(max(0, base[name] + extra[name] - starts.get(name, 0)) for name in base)
+        taken += sum(not starts.get(name, 0) for name in surface) - sum((locked or {}).values())
         if coded_checks - locked_checks - taken >= filler_reserve:
             base.update(dict.fromkeys(surface, 1))
             extra.update(dict.fromkeys(surface, 0))
-        else:
-            # A start cannot take a copy the seed no longer creates.
-            for label, values in (("starts", starts or {}), ("additional", additional or {})):
-                for name in values:
-                    if name in surface:
-                        fail(f"{label} names {name!r}, but the surface items do not fit in this seed's "
-                             "checks and were dropped. Your settings were not changed.")
     rows = []
     for name in sorted(base, key=codes.__getitem__):
         b, e = base[name], extra[name]
-        s, a, q = (starts or {}).get(name, 0), (additional or {}).get(name, 0), (locked or {}).get(name, 0)
+        requested = starts.get(name, 0)
+        s = min(b + e, requested)
+        # A shortfall is still granted by AP. The existing receipt cap and
+        # opening predicates account for those copies as additional supply.
+        a = additional.get(name, 0) + requested - s
+        q = (locked or {}).get(name, 0)
         remaining = b + e - s - q
         if remaining < 0:
             fail(f"{name}: base {b} + extras {e} cannot supply {s} from-pool starts "
                  f"and {q} locked selected copies. Your settings were not changed.")
+        if a > 10000:
+            fail(f"{name}: additional starts including the from-pool shortfall exceed "
+                 "the client limit of 10000.")
         if b + e + a > MAX_COUNT:
             fail(f"{name}: total receipt count exceeds {MAX_COUNT}.")
         rows.append(ItemRow(name, codes[name], b, e, s, a, q, remaining, b + e + a, b))
@@ -208,8 +213,9 @@ def resolve(raw, coded_checks, *, starts=None, additional=None, locked=None,
              f"Short by {demand - free} checks. Reduce selected counts/extras, choose explicit "
              "starts, or add content/checks. Your settings were not changed.")
     filler = free - demand
+    replaced = sum(row.start_from_pool - int(row.name == automatic_start) for row in rows)
     return ItemPlan(tuple(rows), coded_checks, locked_checks, filler,
-                    (max(0, filler - plain_reserve) * trap_percentage) // 100)
+                    (max(0, filler - plain_reserve - replaced) * trap_percentage) // 100)
 
 
 # Framework phases after item creation (#133 PR 4f): plando_items and
@@ -235,6 +241,14 @@ def player_label(world):
     return world.multiworld.get_player_name(world.player)
 
 
+class FromPoolPlandoName(str):
+    """AP passes this name to create_item only if it cannot take a pool copy."""
+
+
+class LinkReplacementName(str):
+    """An explicit item link replacement requested through AP's item factory."""
+
+
 def check_item_links(world):
     """Generation-time refusal: a link group's replacement item for this
     player must not be a selected (ledger) item. Each member would receive
@@ -249,59 +263,73 @@ def check_item_links(world):
                  "replacement_item. That item is in this content plan's item ledger, and every linked copy "
                  "can bring a replacement copy outside it. Use a filler item or leave replacement_item empty. "
                  "Your settings were not changed.")
+        if replacement is not None:
+            group["replacement_items"][world.player] = LinkReplacementName(replacement)
 
 
 def _block_names(world, block):
     return [name for name in block.items if name in world.item_name_to_id]
 
 
-def check_planned_blocks(world):
-    """Before plando (generate_basic, after Main.py parsed the blocks).
+def preview_pool_depletion(world, pending):
+    """Let AP expand plando's all-copies counts against the post-start pool."""
+    world.ctr_start_replacements = []
+    if not pending:
+        return
+    pending = pending.copy()
+    for index, item in enumerate(world.ctr_created_items):
+        if item.name != "Wumpa Fruit" and pending.get(item.name, 0):
+            filler = world.create_item("Wumpa Fruit")
+            world.ctr_created_items[index] = filler
+            world.ctr_start_replacements.append((filler, item))
+            pending[item.name] -= 1
 
-    A `from_pool` block takes copies this world created; Fill.py silently
-    creates a new copy when one is missing, which would add an unselected
-    item. So the most copies any block could take must exist, counting every
-    block's worst case. An item one of this player's links shares leaves the
-    player's pool before plando runs, so a from-pool block may not name it.
-    An explicit (`from_pool: false`) block may only add filler or traps,
-    which pre_fill then pays for with this world's own filler."""
+
+def stage_start_items(world):
+    """Restore the real copies after plando parsing so AP can take them."""
+    replacements = {id(filler): item for filler, item in world.ctr_start_replacements}
+    if replacements:
+        for pool in (world.ctr_created_items, world.multiworld.itempool):
+            for index, item in enumerate(pool):
+                replacement = replacements.get(id(item))
+                if replacement is not None:
+                    pool[index] = replacement
+    world.ctr_start_replacements.clear()
+
+
+def prepare_pool_depletion(world):
+    """Track which CTR copies bundled AP will replace before links and plando."""
+    pending = dict(world.options.start_inventory_from_pool.value)
+    if not pending:
+        return
+    kept = []
+    removed = 0
+    for item in world.ctr_created_items:
+        if pending.get(item.name, 0):
+            pending[item.name] -= 1
+            removed += 1
+        else:
+            kept.append(item)
+    world.ctr_created_items = kept
+    world.ctr_pending_start_filler = removed
+
+
+def check_planned_blocks(world):
+    """Track AP's actual from-pool choices and validate explicit additions."""
     blocks = getattr(world.multiworld, "plando_item_blocks", {}).get(world.player, ())
     if not blocks:
         return
-    created = Counter(item.name for item in world.ctr_created_items)
-    linked = set()
-    for group in getattr(world.multiworld, "groups", {}).values():
-        if world.player in group["players"]:
-            linked |= set(group["item_pool"])
     plain, traps = filler_family(world)
-    demand = Counter()
     for block in blocks:
-        names = _block_names(world, block)
-        most = block.count["max"] if isinstance(block.count, dict) else block.count
-        # Fill.py clamps the count to the block's locations when it names some
-        # and asks for no early/non-early set, so the worst case does too.
-        if block.resolved_locations and not {"early_locations", "non_early_locations"} & set(block.locations):
-            most = min(most, len(block.resolved_locations))
-        if not block.from_pool:
-            extra = sorted(set(names) - set(plain) - set(traps))
+        if block.from_pool:
+            block.items = [FromPoolPlandoName(name) for name in block.items]
+        else:
+            extra = sorted(set(_block_names(world, block)) - set(plain) - set(traps))
             if extra:
                 fail(f"plando_items of {player_label(world)} adds {', '.join(extra)} with from_pool: false. "
                      "On a content plan an explicit plando block may only add filler or traps, because "
                      "every other item is counted in the item ledger. Use from_pool: true. "
                      "Your settings were not changed.")
-            continue
-        for name, count in Counter(names).items():
-            demand[name] += min(count, most)
-    for name, need in sorted(demand.items()):
-        if name in linked:
-            fail(f"plando_items of {player_label(world)} takes {name!r} from the pool, but an item link "
-                 "of this player shares that item, so the copy leaves the player's pool before plando. "
-                 "Remove it from the link or from the plando block. Your settings were not changed.")
-        if need > created[name]:
-            fail(f"plando_items of {player_label(world)} may take {need} {name!r} from the pool, but this "
-                 f"content plan creates {created[name]}. Plando would create the missing copies itself, "
-                 "outside the item ledger. Lower the plando count or select more copies in item_pool. "
-                 "Your settings were not changed.")
 
 
 def settle_after_plando(world):
@@ -314,8 +342,18 @@ def settle_after_plando(world):
     one of this world's own filler items leaves the pool for each. Returns
     the accounting for the spoiler."""
     mw, player = world.multiworld, world.player
+    if getattr(world, "ctr_pending_start_filler", 0):
+        fail(f"{player_label(world)} did not receive the expected filler replacements for from-pool starts.")
+    missing_plando = getattr(world, "ctr_missing_plando", {})
+    if missing_plando:
+        missing = ", ".join(f"{count} × {name!r}" for name, count in sorted(missing_plando.items()))
+        fail(f"plando_items of {player_label(world)} could not take {missing} from the pool. "
+             "Lower the plando count or check which copies were taken by starting inventory and item links.")
     created = world.ctr_created_items
     created_ids = {id(item) for item in created}
+    # AP may create more replacement candidates than a link needs. Only
+    # candidates present in the pool or placed on a location count as supply.
+    created_ids.update(id(item) for item in (getattr(world, "ctr_link_replacements", None) or ()))
     pool_ids = {id(item) for item in mw.itempool}
     # Fixed items sit on their own checks from the start; they are not created
     # pool copies and no plando placed them (content_fixed).
@@ -334,6 +372,8 @@ def settle_after_plando(world):
     if lost:
         fail(f"{len(lost)} selected or filler copies of {player_label(world)} left the item pool without "
              f"a location ({', '.join(sorted(set(lost)))}). Nothing may remove them before the fill.")
+    linked = [location for location in placed if location.address is None and location.player in mw.groups]
+    link_counts = Counter(location.item.name for location in linked)
     names = ledger_names(world)
     invented = sorted({location.item.name for location in added if location.item.name in names})
     if invented:
@@ -356,9 +396,8 @@ def settle_after_plando(world):
              f"make room, but only {len(removed)} filler or trap items are left in the pool. Removing a "
              "selected item instead is not allowed. Use from_pool: true or fewer explicit items.")
     world.ctr_plando_removed = removed
-    linked = [location for location in placed if location.address is None and location.player in mw.groups]
     plando = [location for location in placed if location.address is not None]
     return dict(from_pool=Counter(location.item.name for location in plando),
                 added=Counter(location.item.name for location in added),
                 removed=Counter(item.name for item in removed),
-                linked=Counter(location.item.name for location in linked))
+                linked=link_counts)
