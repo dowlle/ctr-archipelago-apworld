@@ -22,7 +22,8 @@
   "arabian-heights-day": {
     "a84dcf7132574b3b2cdd3d51ac4511cd68bbdd38e77ea31208be2029bbb72900": {
       "laps": 3,
-      "fill_sha256": "6ff00d653063df6419dd95cd8d3691e0f41e2cbb541f6ae5bc9952b22b2acc5c"
+      "fill_sha256": "e5b30528a846b0e8aa7f2a27faef7ebb2627e0507b86bb47848e3bba869dbc5c",
+      "vrm_sha256": "0f8113d3e98d472b938bac0ed8d83327714e5a0260d143c5115c383dc5392366"
     }
   },
   "arabian-heights-night": {
