@@ -39,7 +39,7 @@ from . import (content_item_pool, characters, cortex_vortex, destinations, named
 from .custom_check_namespace import custom_check_code, custom_check_name
 from .custom_track_titles import is_sanitized, seed_titles
 from .custom_packages import BABY_T_PARK_PROFILES
-from . import (content_pickups, sanity, arena_content, logic_terms, content_bosses, content_capability, content_cups, content_fixed, content_global_checks,
+from . import (box_spots, content_pickups, sanity, arena_content, logic_terms, content_bosses, content_capability, content_cups, content_fixed, content_global_checks,
                content_item_boxes, content_laps, content_race_routes, content_requirements, content_wumpa, custom_packages, spoiler_items, tizi_helper,
                tizi_madness, turbo_grant, pad_budget, track_fill, track_origins, track_rulings)
 from .Locations import CTR_LOCATION_IDS
@@ -508,6 +508,7 @@ def required_features(requirements, entries=(), checks=(), settings=None, packs=
             + ([track_origins.FEATURE] if any("letters" in t for t in tracks) else [])
             + ([track_origins.PLACEMENT_FEATURE] if any("placed_letters" in t for t in tracks) else [])
             + ([content_pickups.FEATURE] if repeatable_pickups else [])
+            + ([box_spots.MASK_BOOST_FEATURE] if any(box_spots.MASK_BOOST_KEY in c for c in checks) else [])
             + ([tizi_madness.FEATURE] if tizi_mask else [])
             # A6-48: a Final Challenge-only venue's checks left out.
             + ([content_pickups.FINAL_FEATURE] if final_only_venue else [])
@@ -1112,8 +1113,16 @@ def track_checks(track, entry_id, pad_id, modes, settings=None, letters=(), pack
                 item["boost"] = need
     for slot, code, suffix in content_item_boxes.track_boxes(track, item_boxes, package):
         box = check(code, content_item_boxes.KIND, suffix, [(mode, content_item_boxes.AWARD) for mode in modes])
+        ledge = content_item_boxes.toasty_ledge_spot(track, item_boxes, package, slot)
+        if (ledge and ledge.get(box_spots.MASK_BOOST_KEY) and (capability or {}).get("boost_mode")
+                and not box_spots.MASK_MODES.isdisjoint(modes)):
+            box[box_spots.MASK_BOOST_KEY] = True
         if carried_boxes is not None:
             saved = carried_boxes.get(code, {})
+            if ledge and (saved.get("boost", 0) !=
+                          (box_spots.BLUE_FIRE_RANK if (capability or {}).get("boost_blue_fire") else 0)
+                          or "stats" in saved):
+                error("Toasty Terrace box boost rank disagrees with the room's capability")
             spot = saved.get("spot")
             expects_spot = (track["id"] in content_item_boxes.spot_sets(item_boxes)
                             or slot in content_item_boxes.seat_spot_sets(item_boxes).get(track["id"], ()))
@@ -1810,8 +1819,8 @@ def draw_plan(world, key_estimate=True):
     # Hand-placed spots (A3-14): each track's pick from its spot file, on a
     # generator of its own (box_spots.pick), so the world's stream is untouched.
     content_item_boxes.add_spot_sets(item_boxes, candidates, package_by_id, world.multiworld.seed, world.player,
-                                     bool(content_capability.settings(o).get("boost_blue_fire")),
-                                     content_capability.settings(o).get("logic_difficulty"))
+                                     bool(capability.get("boost_blue_fire")), capability.get("logic_difficulty"),
+                                     boost_on=bool(capability.get("boost_mode")))
     # Boss garages (#133 PR 6): the four venues (the retail pairs, or the #169
     # tier 1 draw, one draw only with boss_track_shuffle on) and the Final
     # Challenge venue. Nothing is drawn with bosses off.
@@ -2108,11 +2117,17 @@ def draw_plan(world, key_estimate=True):
         gated = settings.get("lettersanity") in (2, 3)
         out = []
         for check in rows:
+            rank = check.get("boost", 0)
+            if check.get(box_spots.MASK_BOOST_KEY):
+                if not o.itemsanity.value and modes[0] in box_spots.MASK_MODES:
+                    rank = box_spots.MASK_BOOST_RANK
+                elif not rank:
+                    continue
             if (not any(r["mode"] == modes[0] for r in check["routes"]) or check.get("stats")
                     or LOCATION_BY_CODE[check["location"]] in excluded_names
                     or (gated and (check["kind"] == "ctr" or check["kind"] == "letter"))):
                 continue
-            out.append(max(check.get("boost", 0), win) if check["kind"] == "ctr" else check.get("boost", 0))
+            out.append(max(rank, win) if check["kind"] == "ctr" else rank)
         return out
 
     def first_key_pads(orders):
@@ -2652,6 +2667,13 @@ def create_regions(world):
                                   if arm[0] == "families" else logic_terms.HasAny(arm[1], player))
         return gate if term is None else logic_terms.And(term, gate)
 
+    def toasty_boost_gate(check, route, racer):
+        rank3 = logic_terms.Cap(world, box_spots.BLUE_FIRE_RANK, racer) if check.get("boost") else logic_terms.FALSE
+        if route["mode"] not in box_spots.MASK_MODES:
+            return rank3
+        rank2 = logic_terms.Cap(world, box_spots.MASK_BOOST_RANK, racer)
+        return logic_terms.any_of(rank3, logic_terms.all_of(rank2, tizi_madness.mask_term(world)) if weapons else rank2)
+
     def first_race(pad):
         """Codes of the checks that prove the pad's first race was won, those
         of its first mode. Empty when the mode holds no check of its own (a
@@ -2759,9 +2781,16 @@ def create_regions(world):
             # when any of them is: a stage-1 route opens it with the pad.
             tests = [with_mask(stage_term(r), r) for r in check["routes"]]
             term = None
-            if all(test is not None for test in tests):
-                term = tests[0] if len(tests) == 1 else logic_terms.Or(*tests)
-            term = with_boost(with_letters(term, check), check)
+            if check.get(box_spots.MASK_BOOST_KEY):
+                lock = pad["racer_lock"]
+                racer = characters.CHARACTER_ID_TO_NAME[lock] if lock is not None else None
+                term = logic_terms.any_of(*(logic_terms.all_of(test or logic_terms.TRUE,
+                                                              toasty_boost_gate(check, route, racer))
+                                            for test, route in zip(tests, check["routes"])))
+            else:
+                if all(test is not None for test in tests):
+                    term = tests[0] if len(tests) == 1 else logic_terms.Or(*tests)
+                term = with_boost(with_letters(term, check), check)
             # Every check is term-backed, so win_logic exports a row for each
             # (A3-37b). Without Pad Approach Hints a free non-win keeps
             # Archipelago's default rule object; with it, the rule of main.
@@ -3308,6 +3337,7 @@ def _validate(plan, *, restoring=False):
     content_item_boxes.check_spot_sets(item_boxes, [tracks[i] for i in standalone_ids if i in tracks], packages,
                                        restoring=restoring, carried=carried_boxes is not None,
                                        require_reviewed_exclusions=bool(sanity_record and "exclusion_version" in sanity_record),
+                                       boost_on=bool(capability.get("boost_mode")),
                                        blue_fire=bool(capability.get("boost_blue_fire")),
                                        logic_difficulty=capability.get("logic_difficulty"))
     for entry in entries.values():

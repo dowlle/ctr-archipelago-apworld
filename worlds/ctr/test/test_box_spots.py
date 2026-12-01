@@ -461,7 +461,7 @@ class TestRetailSeeds(unittest.TestCase):
         options = box_options(tier="hard", progressive_boost="shared_global")
         placements = []
         for legacy in (False, True):
-            patch = (mock.patch.object(content_item_boxes, "add_spot_sets", lambda record, *a: record)
+            patch = (mock.patch.object(content_item_boxes, "add_spot_sets", lambda record, *args, **kwargs: record)
                      if legacy else contextlib.nullcontext())
             with patch, builtin_only():
                 world = first_world(options, seed=11)
@@ -1051,11 +1051,12 @@ class TestToastyDeckSpots(unittest.TestCase):
             self.assertEqual(spot["provenance"], ["tt1-toasty-terrace", n])
             self.assertEqual(rows["rows"][n], [n, *spot["pos"], spot["rot_y"]])
             self.assertEqual(spot["needs"], "blue_fire" if n in TOASTY_BLUE_FIRE else "none")
+            self.assertEqual(spot.get("boost_with_mask", False), n in TOASTY_BLUE_FIRE)
             self.assertEqual(CTR_LOCATION_IDS[f"Toasty Terrace: Item Box {n}"], 35200000 + 200 * TOASTY_BLOCK + 19 + n)
         self.assertEqual(box_spots.eligible(entry, 2), [n for n in TOASTY_NUMBERS if n not in TOASTY_BLUE_FIRE])
         self.assertEqual(box_spots.eligible(entry, 0, blue_fire=True), TOASTY_NUMBERS)
 
-    def test_boost_rule_spots_exist_only_with_blue_fire(self):
+    def test_boost_rule_spots_exist_with_either_route(self):
         from .test_toasty_terrace import TRACK
         cases = (("off", False), ("off", True), ("shared_global", False), ("shared_global", True),
                  ("per_character", True))
@@ -1069,30 +1070,34 @@ class TestToastyDeckSpots(unittest.TestCase):
                 record = spot_set(plan, TRACK)
                 self.assertEqual(record["lev_sha256"], TOASTY_130_LEV)
                 # Blue Fire does nothing without Progressive Boost (capability record).
-                expected = (TOASTY_NUMBERS if blue and mode != "off"
+                expected = (TOASTY_NUMBERS if mode != "off"
                             else [n for n in TOASTY_NUMBERS if n not in TOASTY_BLUE_FIRE])
                 self.assertEqual((record["pool"], record["picked"]), (len(expected), expected))
                 checks = boxes(plan, TRACK)
                 self.assertEqual([c["spot"]["number"] for c in checks], expected)
                 for check in checks:
-                    rank = 3 if check["spot"]["number"] in TOASTY_BLUE_FIRE else 0
+                    ledge = check["spot"]["number"] in TOASTY_BLUE_FIRE
+                    rank = 3 if blue and ledge else 0
                     self.assertEqual(check.get("boost", 0), rank, check["display_name"])
+                    self.assertEqual(check.get("boost_with_mask", False), ledge)
                 restored = make_world({}, passthrough=wire, stop_before="pre_fill")
                 self.assertEqual(json.loads(json.dumps(restored.fill_slot_data()))["content_plan"], plan)
 
-    def test_default_count_draws_only_boost_0_spots_without_blue_fire(self):
+    def test_default_count_draws_only_boost_0_spots_without_progressive_boost(self):
         from .test_toasty_terrace import TRACK
-        plan = make_world(self.options(item_box_count=15), seed=11, stop_before="pre_fill").ctr_content_plan
+        plan = make_world(self.options(item_box_count=15, progressive_boost="off"), seed=11,
+                          stop_before="pre_fill").ctr_content_plan
         record = spot_set(plan, TRACK)
         self.assertEqual(record["pool"], 35)
         self.assertEqual(len(record["picked"]), 15)
         self.assertTrue(set(record["picked"]).isdisjoint(TOASTY_BLUE_FIRE | TOASTY_HELD))
         self.assertTrue(all(c.get("boost", 0) == 0 for c in boxes(plan, TRACK)))
 
-    def test_full_fill_and_boost_3_gate(self):
-        for mode in ("shared_global", "per_character"):
-            with self.subTest(mode=mode):
-                self._fill_and_gate(mode)
+    def test_full_fill_and_independent_boost_routes(self):
+        for mode, blue, itemsanity in (("shared_global", True, True), ("shared_global", False, True),
+                                       ("per_character", False, True), ("shared_global", False, False)):
+            with self.subTest(mode=mode, blue=blue, itemsanity=itemsanity):
+                self._fill_and_gate(mode, blue, itemsanity)
 
     def test_blue_fire_is_refused_on_a_retail_file(self):
         doc = copy.deepcopy(box_spots.RETAIL_FILES[0]["doc"])
@@ -1100,21 +1105,153 @@ class TestToastyDeckSpots(unittest.TestCase):
         with self.assertRaises(box_spots.SpotFileError):
             box_spot_catalog.check_draft_file(doc)
 
-    def _fill_and_gate(self, mode):
+    def _fill_and_gate(self, mode, blue, itemsanity):
+        from .test_win_logic_parity import WireEvaluator
+
         world = make_world(self.options(item_box_count=50, progressive_boost=mode,
-                                        progressive_boost_blue_fire=True, accessibility="full"), seed=5)
+                                        progressive_boost_blue_fire=blue, itemsanity=itemsanity,
+                                        accessibility="full"), seed=5)
         distribute_items_restrictive(world.multiworld)
         self.assertTrue(world.multiworld.fulfills_accessibility(CollectionState(world.multiworld)))
         names = {n: f"Toasty Terrace: Item Box {n}" for n in TOASTY_NUMBERS}
-        for boosts in (0, 2, 3):
+        restored = make_world({}, passthrough=world.fill_slot_data(), stop_before="pre_fill")
+        for tested_world in (world, restored):
+            wire = tested_world.fill_slot_data()
+            for boosts, mask in ((0, True), (1, True), (2, False), (2, True), (3, False)):
+                state = CollectionState(tested_world.multiworld)
+                received = {}
+                for item, num in tested_world.multiworld.get_all_state().prog_items[tested_world.player].items():
+                    if item == "Mask" and not mask:
+                        continue
+                    count = min(num, boosts) if item.startswith("Progressive Boost") else num
+                    for _ in range(count):
+                        state.collect(tested_world.create_item(item), True)
+                    if item in tested_world.item_name_to_id:
+                        received[tested_world.item_name_to_id[item]] = count
+                tracker = WireEvaluator(wire["win_logic"], wire["ctr_options"], received, 0,
+                                        tested_world.item_name_to_id)
+                for n, name in names.items():
+                    with self.subTest(boosts=boosts, mask=mask, box=n):
+                        reach = tested_world.multiworld.get_location(name, tested_world.player).can_reach(state)
+                        self.assertEqual(reach, n not in TOASTY_BLUE_FIRE
+                                         or (blue and boosts >= 3) or (boosts >= 2 and (mask or not itemsanity)))
+                        self.assertEqual(tracker.in_logic(CTR_LOCATION_IDS[name]), reach)
+
+    def test_wire_requires_mask_alternative_on_the_reviewed_spots_only(self):
+        from .test_toasty_terrace import TRACK
+        plan = make_world(self.options(item_box_count=50), seed=3, stop_before="pre_fill").ctr_content_plan
+        for number, key, value in ((3, "boost_with_mask", True), (32, "boost_with_mask", None),
+                                   (32, "boost", 2), (32, "boost_with_mask", 1)):
+            bad = copy.deepcopy(plan)
+            check = next(c for c in boxes(bad, TRACK) if c["spot"]["number"] == number)
+            if value is None:
+                check.pop(key)
+            else:
+                check[key] = value
+            with self.subTest(number=number, key=key, value=value), self.assertRaises(OptionError):
+                content_plan.validate(bad, restoring=True)
+
+        for digest in ("7ec8ccf602c6d6dce8f6fd7fec6d051f3b4ff4867f31276dc66f8ca9b3081785", "a" * 64):
+            bad = copy.deepcopy(plan)
+            spot_set(bad, TRACK)["file_sha256"] = digest
+            bad["required_features"].remove(box_spots.MASK_BOOST_FEATURE)
+            for check in boxes(bad, TRACK):
+                check.pop("boost_with_mask", None)
+            with self.subTest(digest=digest), self.assertRaises(OptionError):
+                content_plan.validate(bad, restoring=True)
+
+    def test_legacy_aliases_use_the_same_catalog_and_rule(self):
+        for alias in ("release-st-patrick-adventure-slot-9", "release-st-patrick-adventure-track-2"):
+            options = self.options(item_box_count=50, progressive_boost_blue_fire=False)
+            package = options["content_pool"]["tracks"]["custom"][0]
+            package.update(content_id=alias, id=f"package/{alias}/1.3.0")
+            track = f"custom/{alias}/1.3.0"
+            options["content_pool"]["required_entries"] = [track]
+            world = make_world(options, seed=3, stop_before="pre_fill")
+            plan = world.ctr_content_plan
+            self.assertEqual(spot_set(plan, track)["pool"], 48)
+            self.assertEqual({c["spot"]["number"] for c in boxes(plan, track) if c.get("boost_with_mask")},
+                             TOASTY_BLUE_FIRE)
+            restored = make_world({}, passthrough=world.fill_slot_data(), stop_before="pre_fill")
+            self.assertEqual(restored.ctr_content_plan, plan)
+
+    def test_mask_feature_composes_with_fill_and_final_only_venue(self):
+        from .. import content_pickups, track_fill
+        from .test_final_only_venue import options as final_options
+        from .test_toasty_terrace import TRACK
+        from .test_track_fill import fill_options
+
+        fill = self.options(item_box_count=50, progressive_boost_blue_fire=False, track_fill=True)
+        tracks = fill["content_pool"]["tracks"]
+        tracks["custom"] += fill_options()["content_pool"]["tracks"]["custom"]
+        tracks["modes"] = ["trophy", "relic"]
+        fill["content_pool"]["required_entries"] = [TRACK, "custom/tv-world/1.0.0"]
+        final = final_options(progressive_boost="shared_global", item_box_count=50)
+        final["custom_tracks"] = self.options()["content_pool"]["tracks"]["custom"]
+        for options, later in ((fill, track_fill.FEATURE), (final, content_pickups.FINAL_FEATURE)):
+            plan = make_world(options, seed=3, stop_before="pre_fill").ctr_content_plan
+            features = plan["required_features"]
+            self.assertLess(features.index(box_spots.MASK_BOOST_FEATURE), features.index(later))
+
+    def test_mask_only_spots_do_not_count_at_sphere_zero(self):
+        from types import SimpleNamespace
+        from ..content_requirements import _Location
+
+        check = {"location": CTR_LOCATION_IDS["Toasty Terrace: Item Box 32"], "boost_with_mask": True}
+        view = SimpleNamespace(stands={}, pins=set(), measuring=True)
+        self.assertTrue(_Location(view, "ledge", check).logic_text)
+
+    def test_opening_search_can_spend_a_mask_to_open_ledge_boxes(self):
+        from .. import content_opening
+
+        options = self.options(item_box_count=7, itemsanity=True, progressive_boost_blue_fire=False,
+                               itemboxsanity=0, wumpasanity="off", wumpa_check="off", lap_completion_checks=False)
+        options["content_pool"]["tracks"]["retail"] = []
+        with mock.patch.object(content_plan, "draw_plan", wraps=content_plan.draw_plan) as draws:
+            world = make_world(options, seed=0)
+        self.assertEqual(sum(bool(c.get("boost_with_mask")) for c in world.ctr_content_plan["checks"]), 4)
+        score, target = content_opening.fit(world, world.ctr_content_plan)
+        self.assertEqual(score, target)
+        self.assertEqual(draws.call_count, 1)
+
+    def test_mask_route_uses_the_pad_racers_boost(self):
+        from ..characters import CHARACTER_ID_TO_NAME
+        from ..progressive_capability import boost_item_name
+        from .test_toasty_terrace import TRACK
+
+        opts = self.options(item_box_count=50, progressive_boost="per_character", itemsanity=True,
+                            character_unlocks=True, racer_locked_pads=20, progressive_boost_blue_fire=False)
+        for seed in range(12):
+            world = make_world(opts, seed=seed, stop_before="pre_fill")
+            pad = next(p for p in world.ctr_content_plan["pads"] if p["entry_id"] == f"entry/{TRACK}")
+            if pad["racer_lock"] is not None:
+                break
+        else:
+            self.fail("fixture did not produce a locked Toasty pad")
+        own_boost = boost_item_name(CHARACTER_ID_TO_NAME[pad["racer_lock"]])
+        location = world.multiworld.get_location("Toasty Terrace: Item Box 32", world.player)
+        for correct_racer in (False, True):
             state = CollectionState(world.multiworld)
             for item, num in world.multiworld.get_all_state().prog_items[world.player].items():
-                for _ in range(min(num, boosts) if item.startswith("Progressive Boost") else num):
+                if item == own_boost and not correct_racer:
+                    continue
+                for _ in range(num):
                     state.collect(world.create_item(item), True)
-            for n, name in names.items():
-                with self.subTest(boosts=boosts, box=n):
-                    reach = world.multiworld.get_location(name, world.player).can_reach(state)
-                    self.assertEqual(reach, n not in TOASTY_BLUE_FIRE or boosts >= 3)
+            self.assertEqual(location.can_reach(state), correct_racer)
+
+    def test_tt1_room_keeps_carried_blue_fire_rule(self):
+        from .test_toasty_terrace import TRACK
+        tt1 = box_spots.LEGACY_FILES["7ec8ccf602c6d6dce8f6fd7fec6d051f3b4ff4867f31276dc66f8ca9b3081785"]
+        for blue in (False, True):
+            with mock.patch.dict(box_spots.CUSTOM_FILES, {TOASTY: tt1}):
+                world = make_world(self.options(item_box_count=50, progressive_boost_blue_fire=blue),
+                                   seed=3, stop_before="pre_fill")
+                wire = json.loads(json.dumps(world.fill_slot_data()))
+            plan = wire["content_plan"]
+            self.assertEqual(spot_set(plan, TRACK)["pool"], 48 if blue else 35)
+            self.assertTrue(all("boost_with_mask" not in c for c in boxes(plan, TRACK)))
+            restored = make_world({}, seed=999, passthrough=wire, stop_before="pre_fill")
+            self.assertEqual(json.loads(json.dumps(restored.fill_slot_data()))["content_plan"], plan)
 
     def test_rooms_from_before_tt1_keep_crate_seats(self):
         from .test_toasty_terrace import TRACK

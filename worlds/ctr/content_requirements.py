@@ -21,7 +21,7 @@ world.random.
 import json
 import pkgutil
 
-from . import (arena_content, content_bosses, content_cups, content_item_pool, destinations, sphere0_guard,
+from . import (arena_content, box_spots, content_bosses, content_cups, content_item_pool, destinations, sphere0_guard,
                content_playthrough, pad_scaling, warp_pad_rules)
 
 FEATURE = "pad_requirements_v1"
@@ -358,7 +358,8 @@ class _Location:
     def __init__(self, view, name, check):
         self.view, self.name = view, name
         self.stand_in = view.stands.get(check["location"]) if check else None
-        self.gated = bool(check and (check.get("boost") or check.get("stats") or check["location"] in view.pins))
+        self.gated = bool(check and (check.get("boost") or check.get(box_spots.MASK_BOOST_KEY)
+                                     or check.get("stats") or check["location"] in view.pins))
 
     @property
     def logic_text(self):
