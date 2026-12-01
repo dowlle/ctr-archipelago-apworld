@@ -236,11 +236,11 @@ def mixed_room(tmp_path, monkeypatch):
     monkeypatch.setattr(get_settings().generator, "panic_method", "swap")
     monkeypatch.setattr(get_settings().generator, "race", False)
 
-    def generate(foreign_options=None, *, accessibility="full"):
-        ctr_options = plan_options(profile_options())
+    def generate(foreign_options=None, *, accessibility="full", ctr_profile=None, second_game=V6World.game):
+        ctr_options = plan_options(ctr_profile if ctr_profile is not None else profile_options())
         ctr_options["accessibility"] = accessibility
         games = [(ctrAPWorld.game, ctr_options, "AppieCTR"),
-                 (V6World.game, dict(foreign_options or {}, accessibility="full"), "AppieCTR2")]
+                 (second_game, dict(foreign_options or {}, accessibility="full"), "AppieCTR2")]
         for player, (game, options, name) in enumerate(games, 1):
             (players / f"{player}.yaml").write_text(json.dumps({"name": name, "game": game, game: options}))
         args, seed = roll_room(mystery_argparse([
@@ -263,6 +263,24 @@ def mixed_room(tmp_path, monkeypatch):
         return mw, multidata
 
     return generate
+
+
+def test_from_pool_plando_uses_a_copy_left_after_linking(mixed_room):
+    profile = profile_options()
+    profile["item_pool"]["base"]["trophies"] = 5
+    profile.update(shuffle_keys=True, trap_fill_percentage=0, item_links=LINK)
+    mw, _ = mixed_room(
+        plan_options(dict(profile, plando_items=[block("Trophy", TROPHY[:1])])),
+        ctr_profile=dict(profile, start_inventory_from_pool={"Trophy": 5}),
+        second_game=ctrAPWorld.game,
+    )
+    placed = mw.get_location(TROPHY[0], 2).item
+    world = mw.worlds[2]
+    assert (placed.player, placed.name) == (2, "Trophy")
+    assert any(item is placed for item in world.ctr_created_items)
+    assert world.ctr_framework_accounting["linked"] == {"Key": 4}
+    assert world.ctr_framework_accounting["from_pool"] == {"Trophy": 1}
+    assert mw.can_beat_game() and mw.fulfills_accessibility()
 
 
 @pytest.mark.parametrize("recipient,item_name", [(1, "Wumpa Fruit"), (2, "Trinket 20")])

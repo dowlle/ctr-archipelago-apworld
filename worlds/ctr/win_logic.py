@@ -384,12 +384,6 @@ def wire_block(world, include_hints: bool = True) -> Dict[str, object]:
     With hint rows the block is version 2 (Contract 7m, schema changes of
     2026-11-03 and 2026-11-07). The win-only graph keeps version 1, as before
     A3-37b."""
-    starts = start_counts(world)
-    if len(starts) > MAX_START_IDS:
-        raise WinLogicExportError(
-            f"{world.player_name}: starting inventory has {len(starts)} distinct progression items. "
-            f"The CTR client supports {MAX_START_IDS}. Reduce the number of distinct starting items.")
-
     enc = _Encoder(world)
     memo: Dict = {}
     regions: List = []
@@ -430,6 +424,11 @@ def wire_block(world, include_hints: bool = True) -> Dict[str, object]:
         if d > MAX_DEPTH:
             raise WinLogicExportError(
                 f"CTR win_logic: check {key} nests {d} levels (limit {MAX_DEPTH})")
+    starts = start_counts(world)
+    if len(starts) > MAX_START_IDS:
+        raise WinLogicExportError(
+            f"{world.player_name}: starting inventory has {len(starts)} distinct progression items. "
+            f"The CTR client supports {MAX_START_IDS}. Reduce the number of distinct starting items.")
     return {
         "version": 2 if include_hints else WIN_LOGIC_VERSION,
         "families": [sorted(int(world.item_name_to_id[n]) for n in fam)

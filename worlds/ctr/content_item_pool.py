@@ -284,8 +284,8 @@ def check_planned_blocks(world):
     A `from_pool` block takes copies this world created; Fill.py silently
     creates a new copy when one is missing, which would add an unselected
     item. So the most copies any block could take must exist, counting every
-    block's worst case. An item one of this player's links shares leaves the
-    player's pool before plando runs, so a from-pool block may not name it.
+    block's worst case. This pass checks the supply before linking. The
+    pre-fill audit uses the actual link receipts to check what plando could take.
     An explicit (`from_pool: false`) block may only add filler or traps,
     which pre_fill then pays for with this world's own filler."""
     blocks = getattr(world.multiworld, "plando_item_blocks", {}).get(world.player, ())
@@ -293,10 +293,6 @@ def check_planned_blocks(world):
         return
     created = Counter(item.name for item in world.ctr_created_items)
     created["Wumpa Fruit"] += getattr(world, "ctr_pending_start_filler", 0)
-    linked = set()
-    for group in getattr(world.multiworld, "groups", {}).values():
-        if world.player in group["players"]:
-            linked |= set(group["item_pool"])
     plain, traps = filler_family(world)
     demand = Counter()
     for block in blocks:
@@ -317,15 +313,12 @@ def check_planned_blocks(world):
         for name, count in Counter(names).items():
             demand[name] += min(count, most)
     for name, need in sorted(demand.items()):
-        if name in linked:
-            fail(f"plando_items of {player_label(world)} takes {name!r} from the pool, but an item link "
-                 "of this player shares that item, so the copy leaves the player's pool before plando. "
-                 "Remove it from the link or from the plando block. Your settings were not changed.")
         if need > created[name]:
             fail(f"plando_items of {player_label(world)} may take {need} {name!r} from the pool, but this "
                  f"content plan creates {created[name]}. Plando would create the missing copies itself, "
                  "outside the item ledger. Lower the plando count or select more copies in item_pool. "
                  "Your settings were not changed.")
+    world.ctr_plando_pool_demand = demand
 
 
 def settle_after_plando(world):
@@ -360,6 +353,19 @@ def settle_after_plando(world):
     if lost:
         fail(f"{len(lost)} selected or filler copies of {player_label(world)} left the item pool without "
              f"a location ({', '.join(sorted(set(lost)))}). Nothing may remove them before the fill.")
+    linked = [location for location in placed if location.address is None and location.player in mw.groups]
+    link_counts = Counter(location.item.name for location in linked)
+    demand = getattr(world, "ctr_plando_pool_demand", {})
+    if demand and link_counts:
+        # AP 0.6.7 has no world hook between linking and plando. The receipt
+        # events show exactly which created copies AP transferred out of this
+        # slot. Reject a shortage before the main fill can use a synthetic copy.
+        available = Counter(item.name for item in created) - link_counts
+        for name, need in sorted(demand.items()):
+            if need > available[name]:
+                fail(f"plando_items of {player_label(world)} takes {name!r} from the pool, but an item link "
+                     f"of this player shares that item, leaving {available[name]} of {need} requested copies. "
+                     "Lower the plando count or remove that item from the link. Your settings were not changed.")
     names = ledger_names(world)
     invented = sorted({location.item.name for location in added if location.item.name in names})
     if invented:
@@ -382,9 +388,8 @@ def settle_after_plando(world):
              f"make room, but only {len(removed)} filler or trap items are left in the pool. Removing a "
              "selected item instead is not allowed. Use from_pool: true or fewer explicit items.")
     world.ctr_plando_removed = removed
-    linked = [location for location in placed if location.address is None and location.player in mw.groups]
     plando = [location for location in placed if location.address is not None]
     return dict(from_pool=Counter(location.item.name for location in plando),
                 added=Counter(location.item.name for location in added),
                 removed=Counter(item.name for item in removed),
-                linked=Counter(location.item.name for location in linked))
+                linked=link_counts)
