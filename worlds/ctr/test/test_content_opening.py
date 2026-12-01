@@ -379,6 +379,36 @@ class TestPooledKeyOpening(unittest.TestCase):
         return make_world(yaml.safe_load(path.read_text())["Crash Team Racing"], seed=985,
                           stop_before="pre_fill")
 
+    def test_key_cannot_take_the_last_legal_racer_check_in_the_132_track_seed(self):
+        # CI content-plan-132-ut run 448 uses the same descriptor catalog as
+        # the auxiliary-start fixture. The separate options are its actual roll.
+        fixtures = Path(__file__).parent / "fixtures"
+        options = json.loads((fixtures / "pooled_key_racer_448.json").read_text())
+        catalog = json.loads((fixtures / "row13_auxiliary_start_132.json").read_text())
+        options["custom_tracks"] = catalog["options"]["custom_tracks"]
+        world = make_world(options, seed=976354188, stop_before="pre_fill")
+        mw = world.multiworld
+        state = sphere0_guard._base_state(world)
+        tiny = next(item for item in mw.itempool if item.name == "Tiny Tiger")
+        opening = sphere0_guard._room(world, state)
+        self.assertEqual(len(opening), 2)
+        self.assertTrue(all(loc.can_fill(state, tiny, True) for loc in opening))
+        draw, pool = world.random.getstate(), list(mw.itempool)
+        self.assertIs(sphere0_guard._seat_first_key(world, state), state)
+        self.assertEqual(world.random.getstate(), draw)
+        self.assertEqual([id(i) for i in mw.itempool], [id(i) for i in pool])
+        self.assertTrue(all(loc.item is None for loc in opening))
+        call_all(mw, "pre_fill")
+        after = sphere0_guard._base_state(world)
+        self.assertTrue(any(loc.can_fill(after, tiny, True) for loc in sphere0_guard._room(world, after)))
+        self.assertFalse(mw.precollected_items[world.player])
+        distribute_items_restrictive(mw)
+        completed = CollectionState(mw)
+        completed.sweep_for_advancements()
+        self.assertTrue(mw.can_beat_game())
+        self.assertTrue(all(loc.can_reach(completed) for loc in mw.get_locations(world.player)
+                            if loc.address is not None))
+
     def test_actual_key_and_support_are_paid_and_acquired_from_reachable_placements(self):
         world = self.world()
         mw = world.multiworld
