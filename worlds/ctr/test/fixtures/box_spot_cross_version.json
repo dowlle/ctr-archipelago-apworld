@@ -1,0 +1,783 @@
+{
+ "_note": "BOXPORT1 (2026-12-01): same-course LEV pins added to authored AP box spot files. base_pins are the pins on main dab215d8; added are new pins; held lists, per added pin, the spot numbers that stay off that pin (per-spot lev_sha256); records maps each source record to its copy with the widened pins. Evidence: per-spot local collision, BX2 ground map, reach and clearance on the exact target LEV.",
+ "tracks": {
+  "ancient-lake": {
+   "base_pins": [
+    "21e1ffe395f1d5d0a2c4538050d18912577a4dd783026fa9caea8b09ad8d3aee"
+   ],
+   "added": [
+    "256d1ed4597aacd081d2806130c28969681ce35df5a5ba53200545cbd1835eb8",
+    "2fc45ad5edaf735426b99229cc561293d02badc6a578ef53f328ad3fc2f85360",
+    "7e5b776f312f500112061b3b95a1f371571fd7dfe7fbd1dc404e7b3d3a3a1e78",
+    "c4497a621a97a8df1c763e0b6a2dc75cd9f3a57b217b0cefa6a938fc83ee6c70"
+   ],
+   "held": {},
+   "records": {
+    "pr-231-ancient-lake": "pr-231-ancient-lake-xv",
+    "cp1-ancient-lake": "cp1-ancient-lake-xv"
+   }
+  },
+  "arabian-heights-night": {
+   "base_pins": [
+    "8093b663855d3fd0096fd2980a85bc6efe334c0aff250e8a33eea11909e5c21c"
+   ],
+   "added": [
+    "3994b126b595ca961302a9811be450c8d3a8fe5ea5f9d04d308d11913553cd49",
+    "8201641baeabca27d13cf3b13e872a37807571742ddbb83316a3494ee3b3a8d2"
+   ],
+   "held": {},
+   "records": {
+    "im1-arabian-heights-night": "im1-arabian-heights-night-xv"
+   }
+  },
+  "arctic-alleyway": {
+   "base_pins": [
+    "a31f66f5ac7d0fcf1a99cfa4af0d956e655f51a3fbc27b3511e24e23f139dda9"
+   ],
+   "added": [
+    "407aac46d820282937c76aa826dd47eef75730d6818f83a5613dd86c635c48b8",
+    "4c2b199dbe5dd838d255f2ffe97debf79c7077d5996c54bf2e3d8ca6b9968263",
+    "b56a5d5114f34ae73324d5cf168de699c4bb1973f508b1f1cd3583170242c2a9"
+   ],
+   "held": {},
+   "records": {
+    "cp1-arctic-alleyway": "cp1-arctic-alleyway-xv"
+   }
+  },
+  "baby-t-park": {
+   "base_pins": [
+    "be161e0b11aa03505c501b7db012d830405e69e171f84633c2e24ffe9cc3cbf8"
+   ],
+   "added": [
+    "8d6900b0718e2ed7ac3090f0e9baad3f086ff003b1cc347f25bf21fcae1c5c21",
+    "96ad9f74f51a02eafcc207cd02c97052d674c950e0f24b6440a227494a705fe8"
+   ],
+   "held": {
+    "96ad9f74f51a02eafcc207cd02c97052d674c950e0f24b6440a227494a705fe8": [
+     1,
+     4,
+     14
+    ]
+   },
+   "records": {
+    "cp1-baby-t-park": "cp1-baby-t-park-xv",
+    "bp1-baby-t-park": "bp1-baby-t-park-xv"
+   }
+  },
+  "bowser-castle-1": {
+   "base_pins": [
+    "0b59b54ac3d902d43ee7b798d45dd4979aa5859520460282d22fb6bc85dcbcd9"
+   ],
+   "added": [
+    "27dcef30f776b128fc15e94a919e8f4fd30a6a6eee96b0395051be21bed563ed"
+   ],
+   "held": {},
+   "records": {
+    "cp1-bowser-castle-1": "cp1-bowser-castle-1-xv"
+   }
+  },
+  "chasqui-rally": {
+   "base_pins": [
+    "9201064be9731919a0b86590af2801f902c0c8704520521900e84faf17ecc06d"
+   ],
+   "added": [
+    "421c54ae016fce4592804f122ee8d9ac35318ec98f04bec7377e3f4b39d97cc2",
+    "54d6546d8690c9fe3f3026727fa7af647e4f1736a65637b14337ada0964a5ff9",
+    "54e44bab1642ab1e0819613c4eaf8622abee6242bd0eadb3f0626730598b1cf5",
+    "6514b11ca8d450f488a4c332a2d530457eff2089702c90cc576133ed7ca578ea",
+    "67461ac69b99e849e9cb5fe7deba710d7837ab136f669947e2f58cc7a0bb6766",
+    "9bba2b381dc77f8dbe208ef140446c77f4119b3f9b713916c0e11f5b7ade3d8a",
+    "cbb60edfa5910d4414020e2399fe64ea0a912b253b050fcee01600ed40bc748f"
+   ],
+   "held": {
+    "421c54ae016fce4592804f122ee8d9ac35318ec98f04bec7377e3f4b39d97cc2": [
+     13,
+     15
+    ],
+    "54d6546d8690c9fe3f3026727fa7af647e4f1736a65637b14337ada0964a5ff9": [
+     9,
+     10,
+     11,
+     12,
+     13,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     27,
+     28,
+     29,
+     30,
+     31,
+     32,
+     33,
+     34,
+     35
+    ],
+    "54e44bab1642ab1e0819613c4eaf8622abee6242bd0eadb3f0626730598b1cf5": [
+     9,
+     10,
+     11,
+     12,
+     13,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     27,
+     28,
+     29,
+     30,
+     31,
+     32,
+     33,
+     34,
+     35
+    ],
+    "6514b11ca8d450f488a4c332a2d530457eff2089702c90cc576133ed7ca578ea": [
+     9,
+     10,
+     11,
+     12,
+     13,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     27,
+     28,
+     29,
+     30,
+     31,
+     32,
+     33,
+     34,
+     35
+    ],
+    "67461ac69b99e849e9cb5fe7deba710d7837ab136f669947e2f58cc7a0bb6766": [
+     9,
+     10,
+     11,
+     12,
+     13,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     27,
+     28,
+     29,
+     30,
+     31,
+     32,
+     33,
+     34,
+     35
+    ],
+    "9bba2b381dc77f8dbe208ef140446c77f4119b3f9b713916c0e11f5b7ade3d8a": [
+     13,
+     15
+    ],
+    "cbb60edfa5910d4414020e2399fe64ea0a912b253b050fcee01600ed40bc748f": [
+     13,
+     15
+    ]
+   },
+   "records": {
+    "cp1-chasqui-rally": "cp1-chasqui-rally-xv"
+   }
+  },
+  "choco-island-2": {
+   "base_pins": [
+    "4d5a7397feaa242083a59279c28d8e96118ec7074de5f03eeab329207c4472d4"
+   ],
+   "added": [
+    "cdd1de4c557d68ace0365d14bba3c58b4a9ae4eca979571348a214746982f527"
+   ],
+   "held": {},
+   "records": {
+    "cp1-choco-island-2": "cp1-choco-island-2-xv"
+   }
+  },
+  "coco-park-2025": {
+   "base_pins": [
+    "bbebd28a0c61723b632a1535d26a5f90d061f6c918403a851680f64e487f9a1c"
+   ],
+   "added": [
+    "ad527ad87af70b4a98e6de5624db8a16ac297b3723701b91b45a0b2987348234"
+   ],
+   "held": {
+    "ad527ad87af70b4a98e6de5624db8a16ac297b3723701b91b45a0b2987348234": [
+     8,
+     9,
+     13,
+     15,
+     23,
+     24,
+     35,
+     36
+    ]
+   },
+   "records": {
+    "cp1-coco-park-2025": "cp1-coco-park-2025-xv"
+   }
+  },
+  "country-speedway": {
+   "base_pins": [
+    "504946fdd87d040cce6dfadcf158759b53962d2a08b41002ad97949051b3d996",
+    "9fa73436daaf91434ede1d6fb036a8e6dff225c55533cc0be5723d229b5e53bd"
+   ],
+   "added": [
+    "58d3f92a33e6ac0bc7ad9d176a09e87af011ba0493b63349164af0371351ee9e",
+    "afe36db1745f65290c551090515bd742d1ecb0e84d97d7267ae330be9d3160e9",
+    "e088948ad5e3ca41e67505a24ec1f58be4b6199ab62c6166bc978e9e99096564"
+   ],
+   "held": {
+    "afe36db1745f65290c551090515bd742d1ecb0e84d97d7267ae330be9d3160e9": [
+     3,
+     4
+    ]
+   },
+   "records": {
+    "pr-247-country-speedway-pair": "pr-247-country-speedway-pair-xv",
+    "cp1-country-speedway-pair": "cp1-country-speedway-pair-xv"
+   }
+  },
+  "dark-ruins": {
+   "base_pins": [
+    "ced2df2e83aef4759e0bb132fbd36f44c51d818b623d7950faec2407b8229589"
+   ],
+   "added": [
+    "001a3a3a18c74e0b1b11ddf5f1167e767381ce97af3e6cea971e3b047af749eb",
+    "429abe639478a96635fd61c1d14303276203bfdc05e277b5273d8c69000a04c9",
+    "8728705c81dacb2ace83a7ecc54e38ffdedde8696932656d37b9533b8ba7530b",
+    "db0a1f206e3195bcfb647445a3da528ae22ce693ea7a211e1256be32b4e79a45"
+   ],
+   "held": {
+    "001a3a3a18c74e0b1b11ddf5f1167e767381ce97af3e6cea971e3b047af749eb": [
+     17,
+     25
+    ]
+   },
+   "records": {
+    "cp1-dark-ruins": "cp1-dark-ruins-xv"
+   }
+  },
+  "diwali": {
+   "base_pins": [
+    "5d4c5da687c67af1d7baa42f1246b4c4d43e708667f2c5921ce4ec0ebcd5f305"
+   ],
+   "added": [
+    "8e040bd120bd964134730cce2a9fa2869922e75bbe71f703b863a16c38b730c4"
+   ],
+   "held": {
+    "8e040bd120bd964134730cce2a9fa2869922e75bbe71f703b863a16c38b730c4": [
+     16,
+     23
+    ]
+   },
+   "records": {
+    "cp1-diwali": "cp1-diwali-xv"
+   }
+  },
+  "draculas-castle": {
+   "base_pins": [
+    "8c343aa6723ee2dec99d54f815e77e9e20798f657d6f4464f312529ffe4698f4"
+   ],
+   "added": [
+    "72bf846cd1932a058f5a379f577dd50624fa94527150a1d6fc3e29cdd73013f8"
+   ],
+   "held": {
+    "72bf846cd1932a058f5a379f577dd50624fa94527150a1d6fc3e29cdd73013f8": [
+     12,
+     21,
+     31,
+     32,
+     33,
+     35,
+     36,
+     40,
+     44,
+     45,
+     46,
+     48,
+     49
+    ]
+   },
+   "records": {
+    "cp1-draculas-castle": "cp1-draculas-castle-xv"
+   }
+  },
+  "dreamy-heights": {
+   "base_pins": [
+    "9f85b2d5dbc2fe543ce024751fc6e08f77d7ba649f8ddfec936f016804a9bbf3"
+   ],
+   "added": [
+    "0a5e65b10ec24e32b57d3f40a8271051c7e77c0a28b1829eef7d53b402a9d408",
+    "78d166b92bf813737842c0080880338c4bcdf812a7002f1ba587da262331c6c7",
+    "ec006933975124a78722dc4b29faf1a35db0309ef28b99cfd60c744bc64a9af3"
+   ],
+   "held": {},
+   "records": {
+    "cp1-dreamy-heights": "cp1-dreamy-heights-xv"
+   }
+  },
+  "garden-speedway": {
+   "base_pins": [
+    "a04e15057ee83c80d98f0e88eb513eb51286e123b11e82155203b7ef9a43b23e"
+   ],
+   "added": [
+    "a24c255c87d062b907dfd052a5691ff1b13875adac3515764ad8e64234705fd0"
+   ],
+   "held": {},
+   "records": {
+    "bp1-garden-speedway": "bp1-garden-speedway-xv",
+    "cp1-garden-speedway": "cp1-garden-speedway-xv"
+   }
+  },
+  "haven-stadium": {
+   "base_pins": [
+    "37f2daddfe7fd988b091b914536737f77a3ac07384e120a25b7e3d69386e3188"
+   ],
+   "added": [
+    "c0667cf7709d0d176dd633f77664dd4d016c785063b6b4be18dc351ae154513d",
+    "c8baa1236c0b003c6331d2c8e898a3028ccd1f2bd2cebf79a150be14302feb04",
+    "f8a4be227425157940bde28efa199338262300c636691e017b98e8087d0c458c"
+   ],
+   "held": {
+    "c0667cf7709d0d176dd633f77664dd4d016c785063b6b4be18dc351ae154513d": [
+     1,
+     2,
+     3,
+     4,
+     6,
+     7,
+     8,
+     9,
+     10,
+     13,
+     14,
+     15,
+     16,
+     17
+    ]
+   },
+   "records": {
+    "cp1-haven-stadium": "cp1-haven-stadium-xv"
+   }
+  },
+  "inferno-island": {
+   "base_pins": [
+    "d8863cf0274fc29ac8e2118e666604ddc80ebbe49d5c747dd91acec6a07dfd32"
+   ],
+   "added": [
+    "48508645ad632f483660742208ad9f4005523aad58e2b81600017485d3973fda",
+    "688af4f35c16f1502e857cf69d04c8ce1ea94256144510d6619f57adececaa98",
+    "76e0686d15376b98b7884224a37fd14d76490f56912260dd4279ef61c3f779e0",
+    "e193f82800da88fe8c3dabc7b452fe4da5a62dc8bb530546f55b55dfbe58f332",
+    "e9210c6afd2e87d2891999710e5ab5c9e2ef49fc1d05d000ffd5ff82f61c6676",
+    "f7b3e6d7809196b31b67f7ae1be331ac82d24274b6e2526eddb16b6d02ab5fb7"
+   ],
+   "held": {
+    "48508645ad632f483660742208ad9f4005523aad58e2b81600017485d3973fda": [
+     1,
+     5,
+     7,
+     8,
+     9,
+     10,
+     11,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     20,
+     21,
+     22,
+     24,
+     25
+    ],
+    "688af4f35c16f1502e857cf69d04c8ce1ea94256144510d6619f57adececaa98": [
+     1,
+     5,
+     7,
+     8,
+     9,
+     10,
+     11,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     20,
+     21,
+     22,
+     24,
+     25
+    ],
+    "76e0686d15376b98b7884224a37fd14d76490f56912260dd4279ef61c3f779e0": [
+     1,
+     5,
+     7,
+     8,
+     9,
+     10,
+     11,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     20,
+     21,
+     22,
+     24,
+     25
+    ],
+    "e193f82800da88fe8c3dabc7b452fe4da5a62dc8bb530546f55b55dfbe58f332": [
+     1,
+     5,
+     7,
+     8,
+     9,
+     10,
+     11,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     20,
+     21,
+     22,
+     24,
+     25
+    ],
+    "e9210c6afd2e87d2891999710e5ab5c9e2ef49fc1d05d000ffd5ff82f61c6676": [
+     1,
+     5,
+     7,
+     8,
+     9,
+     10,
+     11,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     20,
+     21,
+     22,
+     24,
+     25
+    ],
+    "f7b3e6d7809196b31b67f7ae1be331ac82d24274b6e2526eddb16b6d02ab5fb7": [
+     1,
+     5,
+     7,
+     8,
+     9,
+     10,
+     11,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     20,
+     21,
+     22,
+     24,
+     25
+    ]
+   },
+   "records": {
+    "cp1-inferno-island": "cp1-inferno-island-xv",
+    "bp1-inferno-island": "bp1-inferno-island-xv"
+   }
+  },
+  "jungle-boogie-n-gage": {
+   "base_pins": [
+    "ac968f6ce814ecbe67a7efd6e926f4fa7c59803c56e8f05a194156962ec0f906"
+   ],
+   "added": [
+    "a76595cd5a72e0b612698f0011b4607bce53567a4b3578c78cad50332412c1b2"
+   ],
+   "held": {},
+   "records": {
+    "cp1-jungle-boogie-n-gage": "cp1-jungle-boogie-n-gage-xv"
+   }
+  },
+  "neon-paradise": {
+   "base_pins": [
+    "639434d84fe6de4ba88a31a1dd5a11291d640617ab25af9c7bfbd5d383b53d5d"
+   ],
+   "added": [
+    "665d19819c437ab9ab6cbccac7c0202979405f16e1af39e06d9ea1d3286be9d0",
+    "d21c8b2bd55d1fb46324c99d8f6b608bbcc27d05b02967defe2aaa72dc19bb50"
+   ],
+   "held": {},
+   "records": {
+    "cp1-neon-paradise": "cp1-neon-paradise-xv"
+   }
+  },
+  "nina-s-nightmare": {
+   "base_pins": [
+    "7fc42abb12130c546a7b500815a3d3a372c4178f4f063b56460730443f4ea0a0"
+   ],
+   "added": [
+    "1d6cd638c004cce3be2b018bc9fb6579cbca99f7474ae821e86b69061331ef10",
+    "52f446ecde445dcd686afa7ae946349175902ac169399d7c33bf0c568a669e9a"
+   ],
+   "held": {
+    "1d6cd638c004cce3be2b018bc9fb6579cbca99f7474ae821e86b69061331ef10": [
+     4,
+     11,
+     12,
+     13,
+     20
+    ]
+   },
+   "records": {
+    "cp1-nina-s-nightmare": "cp1-nina-s-nightmare-xv"
+   }
+  },
+  "redrock-ravine": {
+   "base_pins": [
+    "860d5d340207cdf3ab564cddb8fdad5cc5d171db382b0a74ae15761d9687a3d3"
+   ],
+   "added": [
+    "320379a26e12d88fb58eea7c32f349f2e1ff4f1e3907dc746d07cfc7636d1f78",
+    "fd87abae2da6dddd41edabcfd965b81918414b257d0659ab29e4cbc459f285c7"
+   ],
+   "held": {},
+   "records": {
+    "im1-redrock-ravine": "im1-redrock-ravine-xv"
+   }
+  },
+  "sid-house": {
+   "base_pins": [
+    "985663bf855f45fd8b71fe23ada322effb738c5fcf55cbd6c2710f95c631b112"
+   ],
+   "added": [
+    "279ea3365efd2bac1cc5d9e4d5ebb6c153a4614f7f3376a5e9c2185136a0747f",
+    "b33df114772ccbc19fa2bae99d7cbf86d6fb015092b5a43a60944ea927876cd7",
+    "e0c9c346c5b5f3ba7d09ece54c2abd20759a596b292185724a2e7281e6f6eb34"
+   ],
+   "held": {
+    "279ea3365efd2bac1cc5d9e4d5ebb6c153a4614f7f3376a5e9c2185136a0747f": [
+     12
+    ],
+    "e0c9c346c5b5f3ba7d09ece54c2abd20759a596b292185724a2e7281e6f6eb34": [
+     12
+    ]
+   },
+   "records": {
+    "im1-sid-house": "im1-sid-house-xv"
+   }
+  },
+  "snowy-valley": {
+   "base_pins": [
+    "add8c2b43aaaadbac84d05d8eb819bbda81670d02baef2a04a4d82157f87cfc4"
+   ],
+   "added": [
+    "0cad622228e2713cd0a2b869fe392f10f190ffaacc36c786ee1c867049bb90e3",
+    "35dd336d697e6ddc1ef68c3d9b9c921ead7ba400f97a28e47933e7f422b39448",
+    "83406e87505616994f5b539666f1327597212058506c29d66396aac15448529e",
+    "9c4f8fb1248efc0ae00ff9a1c51bf97f12d4c70998a30d21f2c5b87c53cad8d0"
+   ],
+   "held": {
+    "0cad622228e2713cd0a2b869fe392f10f190ffaacc36c786ee1c867049bb90e3": [
+     1,
+     3,
+     4,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     14,
+     15,
+     19,
+     21,
+     22,
+     23,
+     24,
+     27,
+     29,
+     30,
+     31,
+     32,
+     33,
+     34
+    ],
+    "35dd336d697e6ddc1ef68c3d9b9c921ead7ba400f97a28e47933e7f422b39448": [
+     1,
+     3,
+     6,
+     7,
+     8,
+     9,
+     15,
+     21,
+     22,
+     23,
+     24,
+     29,
+     30,
+     31,
+     33,
+     34
+    ]
+   },
+   "records": {
+    "im1-snowy-valley": "im1-snowy-valley-xv"
+   }
+  },
+  "sunken-sprint": {
+   "base_pins": [
+    "286d6574d87e158d78cc89986f16b8b51e5b94f1b153574ea9358582e32c6ba1"
+   ],
+   "added": [
+    "5d9f0d66fdc01d269f968267f1714a9f92890251140c1ed2a1d6dd5feffd3694"
+   ],
+   "held": {},
+   "records": {
+    "im1-sunken-sprint": "im1-sunken-sprint-xv"
+   }
+  },
+  "sunset-vista": {
+   "base_pins": [
+    "97fd76f06e3c57207560751728eb23dbf81980887e5f7e25f2296917578735b5"
+   ],
+   "added": [
+    "3c4ac895bf8c11ecd44730b40bab7a8d86471f3af55f6ea10146740b90cf37d9"
+   ],
+   "held": {
+    "3c4ac895bf8c11ecd44730b40bab7a8d86471f3af55f6ea10146740b90cf37d9": [
+     7,
+     11,
+     16
+    ]
+   },
+   "records": {
+    "a6-33-sunset-vista": "a6-33-sunset-vista-xv"
+   }
+  },
+  "toasty-terrace": {
+   "base_pins": [
+    "8403e3f99ff4927accd15d6bb413181883316d2f1902b9e14bf2ab4eb3b1f0fa",
+    "2b18c6305d3cfe591e979eabe42e7815fe475479d49f59d5b7b50b06f701ac5d"
+   ],
+   "added": [
+    "2afae9c7380253cbe60a649174883a87bbbe07172ef358df21bf733b74e1b5b1",
+    "3dbc4fdc3444495d785b952cf66e1e08e874e522a4e81fb8aafbed9f75ad29a3",
+    "c62b6b949ab505a1f579ebe0124b1d0d291edfa2b9b6a2367c156cc637cdf4cc",
+    "db74f5ae84d1b57cef68fde1af498b799e8c0bc04262a7fefdfe47c4f5ea181e",
+    "fcda4022f54a8c70686848f18d6d20f62ab1ba9abb72c783ea92beb21d399502"
+   ],
+   "held": {
+    "2afae9c7380253cbe60a649174883a87bbbe07172ef358df21bf733b74e1b5b1": [
+     2,
+     5,
+     6,
+     7,
+     24,
+     25,
+     30,
+     37,
+     47
+    ],
+    "3dbc4fdc3444495d785b952cf66e1e08e874e522a4e81fb8aafbed9f75ad29a3": [
+     2,
+     5,
+     6,
+     7,
+     24,
+     25,
+     30,
+     37,
+     47
+    ]
+   },
+   "records": {
+    "tt1-toasty-terrace": "tt1-toasty-terrace-xv"
+   }
+  },
+  "tv-world": {
+   "base_pins": [
+    "e3d765e824a2de96d06d1f34951b6d2ab51c027fb3353c62d8e7086b8ce1e33a"
+   ],
+   "added": [
+    "e55a14baab68d763d78c09b50237a0e28f90183288f4551ddf62f583c59f8eab"
+   ],
+   "held": {},
+   "records": {
+    "im1-tv-world": "im1-tv-world-xv",
+    "tv2-tv-world-ledge": "tv2-tv-world-ledge-xv"
+   }
+  },
+  "yoshi-circuit": {
+   "base_pins": [
+    "5728e57919f873d84c84e8372db4b44bc104c9d7472e89be127def6012293ecf"
+   ],
+   "added": [
+    "90120132367204ce293213ffe3d8e46b906d2a96dcc96b2db4a1485b690bdafa"
+   ],
+   "held": {
+    "90120132367204ce293213ffe3d8e46b906d2a96dcc96b2db4a1485b690bdafa": [
+     8
+    ]
+   },
+   "records": {
+    "im1-yoshi-circuit": "im1-yoshi-circuit-xv"
+   }
+  }
+ },
+ "sids_house": {
+  "source": "sid-house",
+  "pins": [
+   "985663bf855f45fd8b71fe23ada322effb738c5fcf55cbd6c2710f95c631b112"
+  ],
+  "record": "im1-sids-house"
+ }
+}

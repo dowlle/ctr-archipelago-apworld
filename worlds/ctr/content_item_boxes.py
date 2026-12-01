@@ -456,7 +456,9 @@ def check_spot_sets(record, tracks, packages, *, restoring=False, carried=False,
                                                 {k: v for k, v in sets[track_id].items() if k != "track_id"},
                                                 spot_cap(track, package, record), compare_digest=not restoring,
                                                 blue_fire=blue_fire, logic_difficulty=logic_difficulty, boost_on=boost_on,
-                                                shared_relic=not restoring and "relic" in track.get("modes", ()))
+                                                shared_relic="relic" in track.get("modes", ()) and (
+                                                    not restoring or toasty and sets[track_id]["file_sha256"]
+                                                    == toasty_entry["sha256"]))
             except box_spots.SpotFileError as exc:
                 error(str(exc))
             if toasty and entry["sha256"] != sets[track_id]["file_sha256"]:

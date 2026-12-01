@@ -21,6 +21,7 @@ from Fill import distribute_items_restrictive
 from Options import OptionError
 
 from .. import box_spots, content_item_boxes, content_plan, named_tracks, sanity, track_fill
+from . import cross_version
 from .test_content_item_boxes import box_options, boxes, btp, first_world
 from .test_content_plan import make_world
 
@@ -547,12 +548,36 @@ DARK_RUINS_LEV = "8728705c81dacb2ace83a7ecc54e38ffdedde8696932656d37b9533b8ba753
 def test_usf_only_free_crates_put_usf_on_the_route():
     """Dark Ruins 1.0.1's 12 filled crates all need USF (rank 2). At Item Box
     Count 5 seven stay free, so Itemsanity on that track needs the weapon and
-    Progressive Boost 2; the plan routes from it and validates."""
+    Progressive Boost 2; the plan routes from it and validates. BOXPORT1 pins
+    the Dark Ruins spot file to 1.0.1, so the crate-seat path is tested on the
+    catalog from before (test_dark_ruins_fill_crates_stay_weapon_crates_with_spots)."""
+    package = crateless_package("dark-ruins", DARK_RUINS_LEV, "Dark Ruins")
+    package["laps"] = 3
+    options = box_options(custom=[package], track_fill=True, itemsanity=True, hit_character=True,
+                          item_box_count=5, progressive_boost="shared_global", accessibility="full")
+    with cross_version.before():
+        world, plan = plan_of(options)
+        _usf_route_checks(world, plan)
+
+
+def test_dark_ruins_fill_crates_stay_weapon_crates_with_spots():
+    """BOXPORT1: on Dark Ruins 1.0.1 the AP boxes stand at the authored spots,
+    so all 12 filled crates stay weapon crates (none is a seat) and still need USF."""
     package = crateless_package("dark-ruins", DARK_RUINS_LEV, "Dark Ruins")
     package["laps"] = 3
     options = box_options(custom=[package], track_fill=True, itemsanity=True, hit_character=True,
                           item_box_count=5, progressive_boost="shared_global", accessibility="full")
     world, plan = plan_of(options)
+    frozen, = plan["packages"]
+    track = next(t for t in plan["tracks"] if t.get("package_id") == frozen["id"])
+    record = content_item_boxes.spot_sets(plan["item_boxes"])[track["id"]]
+    assert record["lev_sha256"] == DARK_RUINS_LEV and len(record["picked"]) == 5
+    assert all("spot" in c for c in boxes(plan, track["id"]))
+    assert content_item_boxes.free_fill_ranks(track, plan["item_boxes"], frozen) == [2] * 12
+    content_plan.validate(json.loads(json.dumps(plan)))
+
+
+def _usf_route_checks(world, plan):
     frozen, = plan["packages"]
     track = next(t for t in plan["tracks"] if t.get("package_id") == frozen["id"])
     assert content_item_boxes.free_fill_ranks(track, plan["item_boxes"], frozen) == [2] * 7

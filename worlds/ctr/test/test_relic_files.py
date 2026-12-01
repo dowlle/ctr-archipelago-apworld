@@ -246,19 +246,21 @@ class TestRelicFilesPlan(unittest.TestCase):
         relic_names = {c["display_name"] for c in checks_of(p_both, "relic")}
         self.assertEqual(relic_names, {"Toasty Terrace: Gold Time Trial", "Toasty Terrace: Platinum Time Trial"})
         self.assertEqual(checks_of(p_base, "relic"), [])
-        # Sanity stays on the main pair. Its authored boxes have no reviewed
-        # common spot on the relic pair, so shared checks cannot use them.
+        # Sanity stays on the main pair. BOXPORT1 reviews a common spot pool
+        # on the relic pair, so shared checks can use those spots.
         row = lambda plan: next(r for r in plan["sanity"]["tracks"] if r["track_id"] == TRACK)
         self.assertEqual(row(p_both), row(p_base))
         self.assertEqual(row(p_both)["counts"], [20, 4, 0])
         self.assertEqual(len(checks_of(p_base, "box")), 15)
         self.assertEqual(len(checks_of(p_ref, "box")), 15)
-        self.assertEqual(checks_of(p_both, "box"), [])
+        # BOXPORT1 reviews the relic LEV too, making the shared pool available.
+        self.assertEqual(len(checks_of(p_both, "box")), 15)
         spot_set = next(s for s in p_both["item_boxes"]["spot_sets"] if s["track_id"] == TRACK)
-        self.assertEqual((spot_set["pool"], spot_set["picked"]), (0, []))
+        self.assertEqual(spot_set["pool"], 35)
+        self.assertEqual(len(spot_set["picked"]), 15)
         for kind in ("weapon_crate", "wumpa_crate", "lap", "trophy", "ctr", "relic"):
             self.assertEqual(len(checks_of(p_both, kind)), len(checks_of(p_ref, kind)), kind)
-        self.assertEqual([c["display_name"] for c in checks_of(p_both)],
+        self.assertEqual([c["display_name"] for c in checks_of(p_both) if c["kind"] != "box"],
                          [c["display_name"] for c in checks_of(p_ref) if c["kind"] != "box"])
         self.assertEqual(p_both["tracks"], p_ref["tracks"])
         reference_boxes = copy.deepcopy(p_ref["item_boxes"])
@@ -266,5 +268,5 @@ class TestRelicFilesPlan(unittest.TestCase):
                                         for s in reference_boxes["spot_sets"]]
         self.assertEqual(p_both["item_boxes"], reference_boxes)
         self.assertEqual(p_both["sanity"], p_ref["sanity"])
-        self.assertEqual(p_both["checks"], [c for c in p_ref["checks"]
-                                           if not (c["owner"] == TRACK and c["kind"] == "box")])
+        self.assertEqual([c for c in p_both["checks"] if not (c["owner"] == TRACK and c["kind"] == "box")],
+                         [c for c in p_ref["checks"] if not (c["owner"] == TRACK and c["kind"] == "box")])

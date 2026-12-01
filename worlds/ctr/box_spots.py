@@ -18,6 +18,9 @@ apworld are ever read: there is no player-side override (ruled 2026-11-06).
     named block (ruled 2026-11-06: a generic `Custom Track N` keeps crate
     seating), pinned to the LEV digests it was measured on. A file whose pins
     do not list the seed's LEV is not used, and the track keeps crate seating.
+    BOXPORT1 (2026-12-01) added same-course LEVs on which a spot's collision,
+    ground map result, pickup reach and clearance were checked unchanged; a
+    spot that failed on one of them lists only its other pins (`lev_sha256`).
 
 NUMBERS ARE PERMANENT (ruled 2026-11-06). `<Track>: Item Box <n>` is always the
 same spot, n 1 to 50. Built-in retail spots keep 1 to 15; a reviewed community
