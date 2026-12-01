@@ -27,6 +27,7 @@ from .test_content_item_boxes import BTP_ID, LOOP_ID, before_cp1, box_options, b
 from .test_content_plan import make_world
 from .test_custom_packages import UNKNOWN
 from .test_green_hill_raceway import state_at
+from . import cross_version
 
 FIXTURES = "test/fixtures/"
 CRASH_COVE = 3
@@ -149,7 +150,7 @@ class TestConversion(unittest.TestCase):
         self.assertEqual(sorted(box_spots.RETAIL_FILES), list(range(18)))
         self.assertEqual(set(box_spots.CUSTOM_FILES),
                          {*COMMUNITY, *DOWLLE_CUSTOM, *RECOVERED_CUSTOM, *IM1, ARABIAN_DAY, "sunset-vista", TOASTY,
-                          "jungle-boogie-n-gage"})
+                          "jungle-boogie-n-gage", "sids-house"})
         for e in box_spots.RETAIL_FILES.values():
             self.assertTrue(all(s.get("source") in ("builtin", DOWLLE_2026_11_24) for s in e["doc"]["spots"]), e["path"])
             self.assertEqual(e["doc"]["retired"], [], e["path"])
@@ -158,13 +159,13 @@ class TestConversion(unittest.TestCase):
         for key, (block, lev, last, held) in RECOVERED_CUSTOM.items():
             with self.subTest(key=key):
                 doc = box_spots.CUSTOM_FILES[key]["doc"]
-                self.assertEqual(doc["track"]["lev_sha256"], [lev])
+                self.assertEqual(doc["track"]["lev_sha256"], cross_version.pins(key, [lev]))
                 self.assertEqual([s["number"] for s in doc["spots"]],
                                  [n for n in range(1, last + 1) if n not in held])
                 for spot in doc["spots"]:
                     n = spot["number"]
                     self.assertEqual(spot["source_family"], "ap_box")
-                    self.assertEqual(spot["provenance"][0], f"cp1-{key}")
+                    self.assertEqual(spot["provenance"][0], cross_version.record(key, f"cp1-{key}"))
                     self.assertEqual(CTR_LOCATION_IDS[f'{doc["track"]["name"]}: Item Box {n}'],
                                      35200000 + 200 * block + 19 + n)
 
@@ -400,8 +401,8 @@ class TestSourceChecks(unittest.TestCase):
         for key in ("chasqui-rally", "dark-ruins", "dreamy-heights", "neon-paradise"):
             doc = box_spots.CUSTOM_FILES[key]["doc"]
             pin = DOWLLE_CUSTOM[key][1]
-            self.assertEqual(doc["track"]["lev_sha256"], [pin])
-            track = dict(doc["track"], lev_sha256=[pin, "01" * 32])
+            self.assertEqual(doc["track"]["lev_sha256"], cross_version.pins(key, [pin]))
+            track = dict(doc["track"], lev_sha256=[*doc["track"]["lev_sha256"], "01" * 32])
             with self.subTest(track=key), self.assertRaisesRegex(box_spots.SpotFileError, "LEV pins"):
                 box_spots.check_file(dict(doc, track=track))
             package = dowlle_package(key)
@@ -620,7 +621,8 @@ class TestCommunitySpotFiles(unittest.TestCase):
         for key, (block, pin, needs) in COMMUNITY.items():
             doc = box_spots.CUSTOM_FILES[key]["doc"]
             self.assertEqual(destinations.named_track(key).block_index, block)
-            self.assertEqual(doc["track"]["lev_sha256"], [pin])
+            # before_cp1 keeps Country Speedway's restore-only 1.3.1 file (no BOXPORT1 pins).
+            self.assertEqual(doc["track"]["lev_sha256"], [pin] if key == "country-speedway" else cross_version.pins(key, [pin]))
             self.assertEqual([s["number"] for s in doc["spots"]], community_numbers(key))
             self.assertEqual(doc["retired"], [])
             for spot in doc["spots"]:
@@ -751,9 +753,9 @@ class TestCommunitySpotFiles(unittest.TestCase):
         self.assertTrue(lap.can_reach(state_at(world, 0)))
 
     def test_other_revisions_keep_crate_seating(self):
-        # The xdelta-import Ancient Lake LEV keeps its reviewed crate exclusion.
-        old = "256d1ed4597aacd081d2806130c28969681ce35df5a5ba53200545cbd1835eb8"
-        for key, digest in (("ancient-lake", old), ("dk-pass", "01" * 32)):
+        # BOXPORT1 shares Ancient Lake's spots to the xdelta-import LEV 256d1ed4
+        # (test_box_spot_cross_version); a LEV no file pins keeps crate seating.
+        for key, digest in (("ancient-lake", "02" * 32), ("dk-pass", "01" * 32)):
             plan = first_world(box_options(custom=[community_package(key, 8, digest)])).ctr_content_plan
             track_id = next(t["id"] for t in plan["tracks"] if t["origin"] == "custom")
             self.assertIsNone(spot_set(plan, track_id))
@@ -969,7 +971,8 @@ class TestDowlleCustomSpots(unittest.TestCase):
             doc = box_spots.CUSTOM_FILES[key]["doc"]
             self.assertEqual(destinations.named_track(key).block_index, block, key)
             # IM1b: Country Speedway's file covers the merged 1.3.1 and 1.3.0 pair.
-            self.assertEqual(doc["track"]["lev_sha256"], [pin, COUNTRY_130] if key == "country-speedway" else [pin], key)
+            self.assertEqual(doc["track"]["lev_sha256"],
+                             cross_version.pins(key, [pin, COUNTRY_130] if key == "country-speedway" else [pin]), key)
             new = [s for s in doc["spots"] if s.get("source") == DOWLLE_2026_11_24]
             self.assertEqual([s["number"] for s in new], list(range(first, first + count)), key)
             self.assertEqual(max(s["number"] for s in doc["spots"]), first + count - 1, key)
@@ -1042,18 +1045,21 @@ class TestToastyDeckSpots(unittest.TestCase):
     def test_file_keeps_source_order_rules_and_ids(self):
         entry = box_spots.CUSTOM_FILES[TOASTY]
         doc = entry["doc"]
-        self.assertEqual(doc["track"]["lev_sha256"], [TOASTY_LRG2_LEV, TOASTY_130_LEV])
+        self.assertEqual(doc["track"]["lev_sha256"], cross_version.pins(TOASTY, [TOASTY_LRG2_LEV, TOASTY_130_LEV]))
         self.assertEqual([s["number"] for s in doc["spots"]], TOASTY_NUMBERS)
-        rows = box_spots.SOURCE_RECORDS["tt1-toasty-terrace"]
+        rows = box_spots.SOURCE_RECORDS[cross_version.record(TOASTY, "tt1-toasty-terrace")]
         self.assertEqual(rows["sha256"], "050fb13ea09c0ab213d9177dcbf7a732c16f8e8ad8edd1536a730994f1a764c6")
         for spot in doc["spots"]:
             n = spot["number"]
-            self.assertEqual(spot["provenance"], ["tt1-toasty-terrace", n])
+            self.assertEqual(spot["provenance"], [cross_version.record(TOASTY, "tt1-toasty-terrace"), n])
             self.assertEqual(rows["rows"][n], [n, *spot["pos"], spot["rot_y"]])
             self.assertEqual(spot["needs"], "blue_fire" if n in TOASTY_BLUE_FIRE else "none")
             self.assertEqual(CTR_LOCATION_IDS[f"Toasty Terrace: Item Box {n}"], 35200000 + 200 * TOASTY_BLOCK + 19 + n)
-        self.assertEqual(box_spots.eligible(entry, 2), [n for n in TOASTY_NUMBERS if n not in TOASTY_BLUE_FIRE])
-        self.assertEqual(box_spots.eligible(entry, 0, blue_fire=True), TOASTY_NUMBERS)
+        for pin in (TOASTY_LRG2_LEV, TOASTY_130_LEV):
+            package = dict(files=[dict(role="lev", sha256=pin)])
+            self.assertEqual(box_spots.eligible(entry, 2, package=package),
+                             [n for n in TOASTY_NUMBERS if n not in TOASTY_BLUE_FIRE])
+            self.assertEqual(box_spots.eligible(entry, 0, blue_fire=True, package=package), TOASTY_NUMBERS)
 
     def test_boost_rule_spots_exist_only_with_blue_fire(self):
         from .test_toasty_terrace import TRACK

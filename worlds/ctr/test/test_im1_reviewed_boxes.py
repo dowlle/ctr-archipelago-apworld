@@ -19,6 +19,7 @@ from unittest import mock
 from Options import OptionError
 from .. import box_spots, content_plan, destinations, named_tracks, track_rulings
 from ..Locations import CTR_LOCATION_IDS
+from . import cross_version
 from .test_box_spots import spot_set
 from .test_content_item_boxes import box_options, boxes, btp, country_speedway_before_im1b, first_world
 from .test_content_plan import make_world
@@ -64,14 +65,15 @@ class TestIm1Files(unittest.TestCase):
             with self.subTest(key=key):
                 entry = box_spots.CUSTOM_FILES[key]
                 doc = entry["doc"]
-                self.assertEqual(doc["track"]["lev_sha256"], [pin])
+                self.assertEqual(doc["track"]["lev_sha256"], cross_version.pins(key, [pin]))
                 if block is not None:
                     self.assertEqual(destinations.named_track(key).block_index, block)
                 numbers = [n for n in range(first, first + rows) if n not in held] + LEDGE.get(key, [])
                 self.assertEqual([s["number"] for s in doc["spots"]], numbers)
                 self.assertEqual({s["number"]: s["needs"] for s in doc["spots"] if s["needs"] != "none"}, ranks)
                 self.assertTrue(all(s["source_family"] == "ap_box" and s["provenance"][0]
-                                    == ("tv2-tv-world-ledge" if s["number"] in LEDGE.get(key, ()) else f"im1-{key}")
+                                    == cross_version.record(key, "tv2-tv-world-ledge" if s["number"] in LEDGE.get(key, ())
+                                                            else f"im1-{key}")
                                     for s in doc["spots"]))
                 self.assertEqual(doc["retired"], list(range(1, 28)) if key == "arabian-heights-day" else [])
                 source = box_spots.SOURCE_RECORDS[f"im1-{key}"]
@@ -94,9 +96,9 @@ class TestIm1Files(unittest.TestCase):
     def test_country_speedway_covers_the_merged_pair(self):
         """IM1b: one file for the 1.3.1 Relic file and the 1.3.0 race file."""
         doc = box_spots.CUSTOM_FILES["country-speedway"]["doc"]
-        self.assertEqual(doc["track"]["lev_sha256"],
-                         ["504946fdd87d040cce6dfadcf158759b53962d2a08b41002ad97949051b3d996",
-                          "9fa73436daaf91434ede1d6fb036a8e6dff225c55533cc0be5723d229b5e53bd"])
+        self.assertEqual(doc["track"]["lev_sha256"], cross_version.pins("country-speedway", [
+            "504946fdd87d040cce6dfadcf158759b53962d2a08b41002ad97949051b3d996",
+            "9fa73436daaf91434ede1d6fb036a8e6dff225c55533cc0be5723d229b5e53bd"]))
         self.assertEqual((len(doc["spots"]), doc["retired"]), (48, [11]))
 
     def test_night_and_day_share_positions(self):
