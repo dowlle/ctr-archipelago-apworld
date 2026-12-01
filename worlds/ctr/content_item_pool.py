@@ -241,6 +241,14 @@ def player_label(world):
     return world.multiworld.get_player_name(world.player)
 
 
+class FromPoolPlandoName(str):
+    """AP passes this name to create_item only if it cannot take a pool copy."""
+
+
+class LinkReplacementName(str):
+    """An explicit item link replacement requested through AP's item factory."""
+
+
 def check_item_links(world):
     """Generation-time refusal: a link group's replacement item for this
     player must not be a selected (ledger) item. Each member would receive
@@ -255,10 +263,23 @@ def check_item_links(world):
                  "replacement_item. That item is in this content plan's item ledger, and every linked copy "
                  "can bring a replacement copy outside it. Use a filler item or leave replacement_item empty. "
                  "Your settings were not changed.")
+        if replacement is not None:
+            group["replacement_items"][world.player] = LinkReplacementName(replacement)
 
 
 def _block_names(world, block):
     return [name for name in block.items if name in world.item_name_to_id]
+
+
+def stage_start_items(world):
+    replacements = {id(filler): world.create_item(name) for filler, name in world.ctr_start_replacements}
+    if replacements:
+        for pool in (world.ctr_created_items, world.multiworld.itempool):
+            for index, item in enumerate(pool):
+                replacement = replacements.get(id(item))
+                if replacement is not None:
+                    pool[index] = replacement
+    world.ctr_start_replacements.clear()
 
 
 def prepare_pool_depletion(world):
@@ -279,46 +300,21 @@ def prepare_pool_depletion(world):
 
 
 def check_planned_blocks(world):
-    """Before plando (generate_basic, after Main.py parsed the blocks).
-
-    A `from_pool` block takes copies this world created; Fill.py silently
-    creates a new copy when one is missing, which would add an unselected
-    item. So the most copies any block could take must exist, counting every
-    block's worst case. This pass checks the supply before linking. The
-    pre-fill audit uses the actual link receipts to check what plando could take.
-    An explicit (`from_pool: false`) block may only add filler or traps,
-    which pre_fill then pays for with this world's own filler."""
+    """Track AP's actual from-pool choices and validate explicit additions."""
     blocks = getattr(world.multiworld, "plando_item_blocks", {}).get(world.player, ())
     if not blocks:
         return
-    created = Counter(item.name for item in world.ctr_created_items)
-    created["Wumpa Fruit"] += getattr(world, "ctr_pending_start_filler", 0)
     plain, traps = filler_family(world)
-    demand = Counter()
     for block in blocks:
-        names = _block_names(world, block)
-        most = block.count["max"] if isinstance(block.count, dict) else block.count
-        # Fill.py clamps the count to the block's locations when it names some
-        # and asks for no early/non-early set, so the worst case does too.
-        if block.resolved_locations and not {"early_locations", "non_early_locations"} & set(block.locations):
-            most = min(most, len(block.resolved_locations))
-        if not block.from_pool:
-            extra = sorted(set(names) - set(plain) - set(traps))
+        if block.from_pool:
+            block.items = [FromPoolPlandoName(name) for name in block.items]
+        else:
+            extra = sorted(set(_block_names(world, block)) - set(plain) - set(traps))
             if extra:
                 fail(f"plando_items of {player_label(world)} adds {', '.join(extra)} with from_pool: false. "
                      "On a content plan an explicit plando block may only add filler or traps, because "
                      "every other item is counted in the item ledger. Use from_pool: true. "
                      "Your settings were not changed.")
-            continue
-        for name, count in Counter(names).items():
-            demand[name] += min(count, most)
-    for name, need in sorted(demand.items()):
-        if need > created[name]:
-            fail(f"plando_items of {player_label(world)} may take {need} {name!r} from the pool, but this "
-                 f"content plan creates {created[name]}. Plando would create the missing copies itself, "
-                 "outside the item ledger. Lower the plando count or select more copies in item_pool. "
-                 "Your settings were not changed.")
-    world.ctr_plando_pool_demand = demand
 
 
 def settle_after_plando(world):
@@ -333,8 +329,16 @@ def settle_after_plando(world):
     mw, player = world.multiworld, world.player
     if getattr(world, "ctr_pending_start_filler", 0):
         fail(f"{player_label(world)} did not receive the expected filler replacements for from-pool starts.")
+    missing_plando = getattr(world, "ctr_missing_plando", {})
+    if missing_plando:
+        missing = ", ".join(f"{count} × {name!r}" for name, count in sorted(missing_plando.items()))
+        fail(f"plando_items of {player_label(world)} could not take {missing} from the pool. "
+             "Lower the plando count or check which copies were taken by starting inventory and item links.")
     created = world.ctr_created_items
     created_ids = {id(item) for item in created}
+    # AP may create more replacement candidates than a link needs. Only
+    # candidates present in the pool or placed on a location count as supply.
+    created_ids.update(id(item) for item in (getattr(world, "ctr_link_replacements", None) or ()))
     pool_ids = {id(item) for item in mw.itempool}
     # Fixed items sit on their own checks from the start; they are not created
     # pool copies and no plando placed them (content_fixed).
@@ -355,17 +359,6 @@ def settle_after_plando(world):
              f"a location ({', '.join(sorted(set(lost)))}). Nothing may remove them before the fill.")
     linked = [location for location in placed if location.address is None and location.player in mw.groups]
     link_counts = Counter(location.item.name for location in linked)
-    demand = getattr(world, "ctr_plando_pool_demand", {})
-    if demand and link_counts:
-        # AP 0.6.7 has no world hook between linking and plando. The receipt
-        # events show exactly which created copies AP transferred out of this
-        # slot. Reject a shortage before the main fill can use a synthetic copy.
-        available = Counter(item.name for item in created) - link_counts
-        for name, need in sorted(demand.items()):
-            if need > available[name]:
-                fail(f"plando_items of {player_label(world)} takes {name!r} from the pool, but an item link "
-                     f"of this player shares that item, leaving {available[name]} of {need} requested copies. "
-                     "Lower the plando count or remove that item from the link. Your settings were not changed.")
     names = ledger_names(world)
     invented = sorted({location.item.name for location in added if location.item.name in names})
     if invented:

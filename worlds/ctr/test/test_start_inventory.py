@@ -13,7 +13,7 @@ from Utils import output_path, restricted_loads
 from settings import get_settings
 from worlds.v6 import V6World
 
-from .. import ctrAPWorld, content_plan
+from .. import ctrAPWorld, content_item_pool, content_plan
 from ..content_fixed import GEM_CHECK
 from ..win_logic import WinLogicExportError
 
@@ -27,13 +27,13 @@ def generate(tmp_path, monkeypatch):
     monkeypatch.setattr(get_settings().generator, "panic_method", "swap")
     games = [(ctrAPWorld.game, "AppieCTR"), (V6World.game, "AppieCTR2")]
     before = Counter()
-    generate_basic = ctrAPWorld.generate_basic
+    prepare_pool_depletion = content_item_pool.prepare_pool_depletion
 
     def observe_pool(world):
         before.update(Counter(item.name for item in world.ctr_created_items))
-        generate_basic(world)
+        prepare_pool_depletion(world)
 
-    monkeypatch.setattr(ctrAPWorld, "generate_basic", observe_pool)
+    monkeypatch.setattr(content_item_pool, "prepare_pool_depletion", observe_pool)
 
     def run(**options):
         ctr_options = dict(

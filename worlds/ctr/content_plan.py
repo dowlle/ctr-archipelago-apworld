@@ -2895,10 +2895,13 @@ def create_items(world):
     available = [] if regenerated else list(itertools.islice(matched.elements(), replacements))
     names += traps.draw_trap_names(world, plan.trap_count)
     names += [wumpa_family.draw_filler_name(world) for _ in range(plain - len(pinned) - replacements)]
-    names += available if not regenerated else ["Wumpa Fruit"] * replacements
+    # AP expands plando's "all copies" before generate_basic. Let it see the
+    # post-start pool, then substitute the copies AP itself will deplete.
+    names += ["Wumpa Fruit"] * replacements
     # The created copies, so the framework phases after creation (plando and
     # item links, #133 PR 4f) can be audited against them.
     world.ctr_created_items = [world.create_item(name) for name in names]
+    world.ctr_start_replacements = list(zip(world.ctr_created_items[-len(available):], available)) if available else []
     world.multiworld.itempool.extend(world.ctr_created_items)
     # Fixed items (one generator row 4) go straight on their own checks.
     world.ctr_fixed_items = content_fixed.place(
