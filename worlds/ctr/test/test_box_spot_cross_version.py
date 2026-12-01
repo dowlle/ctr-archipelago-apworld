@@ -177,9 +177,7 @@ class TestGeneration(unittest.TestCase):
                 self.assertEqual(len(boxes(plan, tid)), seats)
                 self.assertTrue(all("spot" not in c for c in boxes(plan, tid)))
 
-    def test_merged_pair_picks_by_its_race_lev_as_before(self):
-        """Toasty Terrace 1.3.1 (the Relic file) is now pinned too; a merged
-        1.3.0 + 1.3.1 package still picks by its 1.3.0 race LEV, as on main."""
+    def test_merged_toasty_picks_all_reviewed_shared_spots(self):
         options = box_options(custom=[toasty_merged()], item_box_count=50, progressive_boost="shared_global",
                               progressive_boost_blue_fire=True)
         with cross_version.before():
@@ -191,6 +189,24 @@ class TestGeneration(unittest.TestCase):
         self.assertEqual(b["pool"], 48)
         self.assertEqual(len(b["picked"]), 48)
         self.assertEqual(len(boxes(new, tid)), 48)
+
+    def test_merged_toasty_restores_partial_relic_pool_with_mask_route(self):
+        merged = toasty_merged()
+        partial = "2afae9c7380253cbe60a649174883a87bbbe07172ef358df21bf733b74e1b5b1"
+        merged["relic_files"][0]["sha256"] = partial
+        opts = box_options(custom=[merged], item_box_count=50, progressive_boost="shared_global",
+                           progressive_boost_blue_fire=False)
+        slot = wire(first_world(opts))
+        plan = slot["content_plan"]
+        tid = next(t["id"] for t in plan["tracks"] if t["origin"] == "custom")
+        rows = boxes(plan, tid)
+        held = set(TRACKS["toasty-terrace"]["held"][partial])
+        self.assertTrue(held)
+        self.assertEqual(set(spot_set(plan, tid)["picked"]),
+                         set(range(1, 50)) - {4} - held)
+        self.assertEqual({r["spot"]["number"] for r in rows if r.get("boost_with_mask")},
+                         (set(range(32, 36)) | set(range(38, 47))) - held)
+        self.assertEqual(wire(make_world({}, passthrough=slot)), slot)
 
 
 class TestOlderRooms(unittest.TestCase):

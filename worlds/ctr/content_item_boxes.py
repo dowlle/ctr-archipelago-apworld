@@ -451,14 +451,16 @@ def check_spot_sets(record, tracks, packages, *, restoring=False, carried=False,
             error(f"item_boxes.spot_sets disagrees with this build's box spot files for {track_id}.")
         if track_id in sets:
             check_fill_seats(track, package, record)
+            # TT1 and pre-coverage TT2 rooms picked on the race pin alone.
+            # The current Toasty catalog identifies picks on both mode files.
+            current_catalog = sets[track_id]["file_sha256"] == toasty_entry.get("sha256")
+            use_shared_pool = not restoring or (toasty and current_catalog)
             try:
                 entry = box_spots.check_spot_set(track, package, record["shortcut_knowledge"],
                                                 {k: v for k, v in sets[track_id].items() if k != "track_id"},
                                                 spot_cap(track, package, record), compare_digest=not restoring,
                                                 blue_fire=blue_fire, logic_difficulty=logic_difficulty, boost_on=boost_on,
-                                                shared_relic="relic" in track.get("modes", ()) and (
-                                                    not restoring or toasty and sets[track_id]["file_sha256"]
-                                                    == toasty_entry["sha256"]))
+                                                shared_relic=use_shared_pool and "relic" in track.get("modes", ()))
             except box_spots.SpotFileError as exc:
                 error(str(exc))
             if toasty and entry["sha256"] != sets[track_id]["file_sha256"]:

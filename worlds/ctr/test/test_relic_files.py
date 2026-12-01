@@ -253,10 +253,10 @@ class TestRelicFilesPlan(unittest.TestCase):
         self.assertEqual(row(p_both)["counts"], [20, 4, 0])
         self.assertEqual(len(checks_of(p_base, "box")), 15)
         self.assertEqual(len(checks_of(p_ref, "box")), 15)
-        # BOXPORT1 reviews the relic LEV too, making the shared pool available.
         self.assertEqual(len(checks_of(p_both, "box")), 15)
         spot_set = next(s for s in p_both["item_boxes"]["spot_sets"] if s["track_id"] == TRACK)
-        self.assertEqual(spot_set["pool"], 35)
+        # All 13 ledges have a Mask route on this merged package.
+        self.assertEqual(spot_set["pool"], 48)
         self.assertEqual(len(spot_set["picked"]), 15)
         for kind in ("weapon_crate", "wumpa_crate", "lap", "trophy", "ctr", "relic"):
             self.assertEqual(len(checks_of(p_both, kind)), len(checks_of(p_ref, kind)), kind)
