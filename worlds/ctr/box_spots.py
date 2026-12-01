@@ -184,6 +184,26 @@ def lev_pin(package):
                  and pin.get("role") == "lev"), None)
 
 
+def relic_package(package):
+    """The physical relic build of a merged package, for per-pin spot rules."""
+    if not package or "relic_files" not in package:
+        return None
+    return dict(package, files=package["relic_files"])
+
+
+def shared_eligible(entry, knowledge, blue_fire, logic_difficulty, package, *, shared_relic=True, mask_boost=False):
+    """Numbers safe on both physical builds of one merged-mode check."""
+    race = eligible(entry, knowledge, blue_fire, logic_difficulty, package, mask_boost=mask_boost)
+    relic = relic_package(package) if shared_relic else None
+    if relic is None:
+        return race
+    relic_pin = lev_pin(relic)
+    if relic_pin not in entry["doc"]["track"]["lev_sha256"]:
+        return []
+    alternate = eligible(entry, knowledge, blue_fire, logic_difficulty, relic, mask_boost=mask_boost)
+    return sorted(set(race) & set(alternate))
+
+
 def file_for(track, package=None, file_sha256=None):
     """The spot file entry a plan track uses, or None. Retail by LevelID; a
     named custom track only when the package's LEV is one of the file's pins
@@ -204,13 +224,13 @@ def file_for(track, package=None, file_sha256=None):
 
 
 def spot_set(track, package, knowledge, seed, player, count=PICK, blue_fire=False, logic_difficulty=None, *,
-             boost_on=False):
+             boost_on=False, shared_relic=False):
     """The plan's `spot_sets` record of one track, or None without a file."""
     entry = file_for(track, package)
     if entry is None:
         return None
-    pool = eligible(entry, knowledge, blue_fire, logic_difficulty, package,
-                    mask_boost=boost_on and not MASK_MODES.isdisjoint(track["modes"]))
+    pool = shared_eligible(entry, knowledge, blue_fire, logic_difficulty, package,
+                           shared_relic=shared_relic, mask_boost=boost_on and not MASK_MODES.isdisjoint(track["modes"]))
     out = dict(file_sha256=entry["sha256"], pool=len(pool), picked=pick(pool, seed, player, track["id"], count))
     if track.get("origin") == "custom":
         out["lev_sha256"] = lev_pin(package)
@@ -218,7 +238,7 @@ def spot_set(track, package, knowledge, seed, player, count=PICK, blue_fire=Fals
 
 
 def check_spot_set(track, package, knowledge, record, count=PICK, *, compare_digest=True, blue_fire=False,
-                   logic_difficulty=None, boost_on=False):
+                   logic_difficulty=None, boost_on=False, shared_relic=False):
     """A plan's spot set against this build's file; returns the file entry.
     When restoring (no digest compare), a set that names a restore-only file
     of the track is checked against that file."""
@@ -233,8 +253,8 @@ def check_spot_set(track, package, knowledge, record, count=PICK, *, compare_dig
         raise SpotFileError(f"box spots for {track['id']}: the seed was built with a different spot file")
     if track.get("origin") == "custom" and record["lev_sha256"] != lev_pin(package):
         raise SpotFileError(f"box spots for {track['id']}: the LEV pin differs from the package")
-    pool = eligible(entry, knowledge, blue_fire, logic_difficulty, package,
-                    mask_boost=boost_on and not MASK_MODES.isdisjoint(track["modes"]))
+    pool = shared_eligible(entry, knowledge, blue_fire, logic_difficulty, package,
+                           shared_relic=shared_relic, mask_boost=boost_on and not MASK_MODES.isdisjoint(track["modes"]))
     picked = record["picked"]
     if (record["pool"] != len(pool) or not isinstance(picked, list) or picked != sorted(set(picked))
             or not set(picked) <= set(pool) or len(picked) != min(count, len(pool))):
