@@ -242,7 +242,8 @@ def add_spot_sets(record, tracks, package_by_id, seed, player, blue_fire=False, 
     for track in tracks:
         package = package_by_id.get(track.get("package_id"))
         found = box_spots.spot_set(track, package, record["shortcut_knowledge"], seed, player,
-                                   spot_cap(track, package, record), blue_fire, logic_difficulty)
+                                   spot_cap(track, package, record), blue_fire, logic_difficulty,
+                                   shared_relic="relic" in track.get("modes", ()))
         if found is not None:
             sets.append(dict(track_id=track["id"], **found))
     record[SPOT_KEY] = sets
@@ -446,7 +447,8 @@ def check_spot_sets(record, tracks, packages, *, restoring=False, carried=False,
                 box_spots.check_spot_set(track, package, record["shortcut_knowledge"],
                                          {k: v for k, v in sets[track_id].items() if k != "track_id"},
                                          spot_cap(track, package, record), compare_digest=not restoring,
-                                         blue_fire=blue_fire, logic_difficulty=logic_difficulty)
+                                         blue_fire=blue_fire, logic_difficulty=logic_difficulty,
+                                         shared_relic=not restoring and "relic" in track.get("modes", ()))
             except box_spots.SpotFileError as exc:
                 error(str(exc))
 
@@ -570,6 +572,10 @@ def box_terms(track, slot, capability, package=None, record=None):
         spot = box_spots.spots_by_number(found[1])[slot]
         rank = (box_spots.spot_rank(spot, package, bool(capability.get("boost_blue_fire")),
                                     capability.get("logic_difficulty", 2)) if boost_on else 0)
+        relic = box_spots.relic_package(package) if "relic" in track.get("modes", ()) else None
+        if boost_on and relic is not None:
+            rank = max(rank, box_spots.spot_rank(spot, relic, bool(capability.get("boost_blue_fire")),
+                                                 capability.get("logic_difficulty", 2)))
         if (rank and track_rulings.scoped_version() >= track_rulings.ARABIAN_BOOST_VERSION
                 and found[1]["doc"]["track"].get("track_key") == ARABIAN_DAY
                 and track_rulings.revision_ref(package) == ARABIAN_DAY_BOX_REVISION
