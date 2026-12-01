@@ -573,6 +573,25 @@ def _first_key_tight(world, state, items):
     return len(_room(world, probe)) - len(items) < bootstrap_target(world)
 
 
+def _strands_racer(world, after, chosen):
+    """Does the proposed Key path take the last legal opening check for a racer?
+
+    Shared pickups may be reachable through another route yet refuse a racer
+    whose lock is on their track. Counting the open checks misses that rule.
+    """
+    locks = set(world.ctr_racer_locks.values()) - set(world.options.non_local_items.value)
+    if not locks:
+        return False
+    taken = {location for _, location in chosen}
+    remaining = [loc for loc in _room(world, after) if loc not in taken]
+    for item in world.multiworld.itempool:
+        if item.name in locks and _own_item(world, item) and not after.has(item.name, world.player):
+            if (any(loc.can_fill(after, item, False) for loc in taken)
+                    and not any(loc.can_fill(after, item, False) for loc in remaining)):
+                return True
+    return False
+
+
 def _seat_first_key(world, state):
     """A fixed first Key waits behind its garage, and on a narrow start only a few
     checks stand in front of it. Left to the fill, other items take those checks
@@ -607,11 +626,14 @@ def _seat_first_key(world, state):
         # let the ordinary bootstrap seek one spare check after this path.
         needs_margin = initial < target and _spots < plan_opening(world, state, target, non_local)[1]
         tight = initial - len(items) < target
-    if not items or not _collect(world, state, items).has("Key", player) or not tight:
+    if not items or not tight:
+        return state
+    after = _collect(world, state, items)
+    if not after.has("Key", player):
         return state
     draw = world.random.getstate() if not fixed else None
     chosen = _reserve(world, state, items)
-    if chosen is None:
+    if chosen is None or (not fixed and _strands_racer(world, after, chosen)):
         if draw is not None:
             world.random.setstate(draw)
         return state
