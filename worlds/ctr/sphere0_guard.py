@@ -644,12 +644,27 @@ def _seat_first_key(world, state):
     return _collect(world, state, [])
 
 
+def _single_win_opener(world, state, opening, reached, non_local):
+    """Can one local pool item take this opening to another win?"""
+    seen = set()
+    for item in world.multiworld.itempool:
+        identity = (item.player, item.name)
+        if (identity in seen or not item.advancement or item.location is not None or item.name in non_local
+                or not _own_item(world, item)):
+            continue
+        seen.add(identity)
+        if any(loc.can_fill(state, item, False) for loc in opening) and reached(_collect(world, state, [item])):
+            return True
+    return False
+
+
 def _seat_first_win(world, state):
-    """An auxiliary-only wide start still needs a paid route to a real win.
+    """Reserve a paid route from an auxiliary or single Crystal arena opening.
 
     Held-position, Hit and Wumpa checks can fill the opening without making
-    a win reachable. Reserve a bounded, actually seatable winning prefix only
-    when it preserves the opening's free room after paying every copy.
+    a win reachable. One arena's challenge and its individual Crystals can
+    also appear wide while every other win still needs several items.
+    Keep the opening's free room after paying every copy.
     """
     from .content_plan import win_kinds
     plan = world.ctr_content_plan
@@ -657,15 +672,26 @@ def _seat_first_win(world, state):
         return state
     kinds = win_kinds(plan)
     wins = [loc for loc in world.multiworld.get_locations(world.player) if loc.address in kinds]
-    reached = lambda probe: any(loc.can_reach(probe) for loc in wins)
-    if not wins or reached(state):
+    first = next((loc for loc in wins if loc.can_reach(state)), None)
+    if first and (kinds[first.address] != "crystal" or "crystal_pickups_v1" not in plan["required_features"]):
         return state
-    initial = len(_room(world, state))
-    if not initial:
+    opening = _room(world, state)
+    if first:
+        arena = next(c["owner"] for c in plan["checks"] if c["location"] == first.address)
+        crystals = {c["location"] for c in plan["checks"]
+                    if c["owner"] == arena and c["kind"] in ("crystal", "crystal_pickup")}
+        if any(loc.address not in crystals for loc in opening):
+            return state
+        wins = [loc for loc in wins if loc.address not in crystals]
+    reached = lambda probe: any(loc.can_reach(probe) for loc in wins)
+    initial = len(opening)
+    if not initial or not wins or (first and reached(state)):
         return state
     target = max(initial, bootstrap_target(world))
-    items, room = plan_opening(world, state, target, set(world.options.non_local_items.value),
-                               condition=reached)
+    non_local = set(world.options.non_local_items.value)
+    if first and _single_win_opener(world, state, opening, reached, non_local):
+        return state
+    items, room = plan_opening(world, state, target, non_local, condition=reached)
     if not items or room < target or not reached(_collect(world, state, items)):
         return state
     draw = world.random.getstate()

@@ -720,6 +720,58 @@ class TestAuxiliaryOnlyOpening(unittest.TestCase):
         fixture = json.loads(path.read_text())
         return make_world(fixture["options"], seed=fixture["seed"], stop_before="pre_fill")
 
+    def crystal_start(self):
+        fixture = Path(__file__).parent / "fixtures" / "large_pool_crystal_start_291.json"
+        return make_world(json.loads(fixture.read_text()), seed=20866683, stop_before="pre_fill")
+
+    def test_single_crystal_arena_uses_real_pool_copies_to_open_another_win(self):
+        world = self.crystal_start()
+        mw = world.multiworld
+        start = sphere0_guard._base_state(world)
+        opening = sphere0_guard._room(world, start)
+        self.assertEqual(len(opening), 21)
+        self.assertTrue(all(loc.name.startswith("Rampage Ruins:") for loc in opening))
+        pool = list(mw.itempool)
+        call_all(mw, "pre_fill")
+        after = sphere0_guard._base_state(world)
+        self.assertEqual([name for name, _ in world._ctr_start_bootstrap], ["Progressive Boost"] * 2)
+        for _, name in world._ctr_start_bootstrap:
+            location = mw.get_location(name, world.player)
+            self.assertIn(location, opening)
+            self.assertTrue(location.locked and any(item is location.item for item in pool))
+        self.assertEqual(len(sphere0_guard._room(world, after)), 118)
+        self.assertTrue(any(loc not in opening and loc.can_reach(after) for loc in self.wins(world)))
+        self.assertFalse(mw.precollected_items[world.player])
+        distribute_items_restrictive(mw)
+        complete = CollectionState(mw)
+        complete.sweep_for_advancements()
+        self.assertTrue(mw.can_beat_game())
+        self.assertTrue(all(loc.item and loc.can_reach(complete) for loc in mw.get_locations(world.player)
+                            if loc.address is not None))
+
+    def test_arena_with_a_single_item_exit_keeps_the_fill_and_rng(self):
+        world = self.crystal_start()
+        start = sphere0_guard._base_state(world)
+        exit_win = next(loc for loc in self.wins(world) if not loc.can_reach(start))
+        before = self.snapshot(world)
+        # Another winning route opens with a single Key. The two-Boost path
+        # still has more free checks, but the normal fill can use this exit.
+        with mock.patch.object(exit_win, "can_reach", lambda state: state.has("Key", world.player)):
+            self.assertIs(sphere0_guard._seat_first_win(world, start), start)
+        self.assertEqual(self.snapshot(world), before)
+
+    def test_arena_respects_nonlocal_boost_when_no_local_exit_exists(self):
+        from worlds.generic.Rules import add_rule
+        world = self.crystal_start()
+        world.options.non_local_items.value.add("Progressive Boost")
+        state = sphere0_guard._base_state(world)
+        for loc in self.wins(world):
+            if not loc.can_reach(state):
+                add_rule(loc, lambda probe: probe.has("Progressive Boost", world.player, 2))
+        before = self.snapshot(world)
+        self.assertIs(sphere0_guard._seat_first_win(world, state), state)
+        self.assertEqual(self.snapshot(world), before)
+
     def wins(self, world):
         kinds = content_plan.win_kinds(world.ctr_content_plan)
         return [loc for loc in world.multiworld.get_locations(world.player) if loc.address in kinds]
