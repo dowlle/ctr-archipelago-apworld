@@ -1,0 +1,180 @@
+{
+  "progression_balancing": 20,
+  "custom_tracks": [
+    {
+      "id": "package/baby-t-park/1.0.2",
+      "content_id": "baby-t-park",
+      "uuid": "2c7c7846-2ead-5b8f-a218-beca5792106e",
+      "revision": "1.0.2",
+      "display_name": "Baby T Park",
+      "author": "Lockheart",
+      "laps": 7,
+      "capabilities": {
+        "time_trial": true,
+        "arcade": true,
+        "relic": false,
+        "ctr_tokens": true,
+        "wumpa": true,
+        "super_turbo_pads": true,
+        "weapon_crates": 8,
+        "checkpoints": 35,
+        "ai_nav": true
+      },
+      "files": [
+        {
+          "role": "lev",
+          "sha256": "be161e0b11aa03505c501b7db012d830405e69e171f84633c2e24ffe9cc3cbf8",
+          "bytes": 2558168,
+          "format": "ctr-lev",
+          "format_version": 1
+        },
+        {
+          "role": "vrm",
+          "sha256": "1a0ff56b51562292ecc30c14e7a2e6d315f641feaa00990d4242abe46434f692",
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1
+        }
+      ],
+      "evidence": []
+    },
+    {
+      "id": "package/fuzz-fixture-loop/1.0",
+      "content_id": "fuzz-fixture-loop",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-0504030201ff",
+      "revision": "1.0",
+      "display_name": "Fuzz Fixture Loop",
+      "author": "Fixture Author",
+      "laps": 3,
+      "capabilities": {
+        "time_trial": true,
+        "arcade": true,
+        "relic": true,
+        "ctr_tokens": false,
+        "wumpa": false,
+        "super_turbo_pads": true,
+        "weapon_crates": 12
+      },
+      "relic_targets": {
+        "sapphire": 96000,
+        "gold": 86400,
+        "platinum": 76800
+      },
+      "files": [
+        {
+          "role": "lev",
+          "sha256": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1
+        },
+        {
+          "role": "vrm",
+          "sha256": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1
+        }
+      ],
+      "evidence": []
+    }
+  ],
+  "cortex_vortex_track": 1,
+  "required_entries": [
+    "baby-t-park",
+    "fuzz-fixture-loop"
+  ],
+  "cup_custom_legs": 2,
+  "one_lap_cups": 0,
+  "crystal_arenas": [
+    "Nitro Court",
+    "Rampage Ruins",
+    "Rocky Road",
+    "Skull Rock"
+  ],
+  "boss_cups": 2,
+  "garage_requirement_level": 3,
+  "boss_track_shuffle": 1,
+  "boss_kit_shuffle": 1,
+  "boss_attack_intensity": 3,
+  "oxide_goal": 2,
+  "oxide_1_optional": 1,
+  "bosses_required_goal": 2,
+  "gems_required_goal": 5,
+  "goal_wumpa": 1994,
+  "oxide_final_challenge_relic_count": 4,
+  "race_mode_order": 2,
+  "adventure_structure": 1,
+  "warppad_unlock_requirements": 2,
+  "requirement_weights": {
+    "Trophy": 1,
+    "Red CTR Token": 1000,
+    "Green CTR Token": 1000,
+    "Blue CTR Token": 1000,
+    "Yellow CTR Token": 1000,
+    "Purple CTR Token": 1000,
+    "Sapphire Relic": 1000,
+    "Gold Relic": 1000,
+    "Platinum Relic": 1000
+  },
+  "racer_locked_pads": 25,
+  "shuffle_gems": 0,
+  "podium_rungs": [],
+  "cup_only_podium_rungs": 1,
+  "relic_perfect_checks": 1,
+  "lettersanity": 1,
+  "placed_track_letters": 1,
+  "letters_per_track": 2,
+  "cup_sweep_checks": 1,
+  "lap_completion_checks": 1,
+  "item_box_count": 50,
+  "itemboxsanity": 27,
+  "wumpasanity": 3,
+  "crystalsanity": 1,
+  "wumpa_check": 2,
+  "wumpa_shop_slots": 5,
+  "wumpa_shop_prices": 33,
+  "wumpa_shop_logic_scale": 386,
+  "wumpa_shop_hints": 0,
+  "item_pool": {
+    "base": {
+      "trophies": 64,
+      "tokens": {
+        "red": 16,
+        "green": 16,
+        "blue": 16,
+        "yellow": 16,
+        "purple": 16
+      },
+      "relics": {
+        "sapphire": 72,
+        "gold": 72,
+        "platinum": 0
+      }
+    }
+  },
+  "trap_fill_percentage": 5,
+  "reserve_top_up": 0,
+  "progressive_starting_wumpa": 2,
+  "turbo_grant": 1,
+  "starting_character": 2,
+  "starting_stat_class": 3,
+  "penta_stats": 1,
+  "progressive_stats": 1,
+  "progressive_boost": 1,
+  "progressive_boost_blue_fire": 1,
+  "shortcut_knowledge": 2,
+  "death_link": 3,
+  "death_link_send": [
+    "mask_grab",
+    "race_loss",
+    "weapon_hit"
+  ],
+  "ap_item_type_colors": 0,
+  "pad_approach_hints": 1,
+  "pad_hints_wait_for_spoiler": 0,
+  "pad_hints_progression_only": 0,
+  "trap_display": 2,
+  "shop_hints_progression_only": 1,
+  "race_type_selector": 0
+}
