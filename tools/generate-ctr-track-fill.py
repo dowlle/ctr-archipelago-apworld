@@ -4,8 +4,9 @@
 The geometry tools directory supplies BX1's analyze.py and its dependencies.
 The local LEV index and capability sheet are inputs and are never packaged.
 Run with --check to re-derive and compare the complete output directory.
-Authored (hand-placed, donorless) fill files already in the output directory
-are kept as they are.
+Authored donorless fills and reviewed LEV/VRM-pinned fills already in the
+output directory are retained. The geometry inputs do not describe the
+reviewed letter and Wumpa placements in the pinned fills.
 
 WF1 weapon crates: --weapon-targets names each target LEV, its donor, the
 package lap count (or null for the capability sheet's), the fit rule and the
@@ -74,7 +75,7 @@ def pins(registry):
                 yield track["track_key"], revision["revision"], lev
 
 
-def generate(args, fill_module, analyze, np):
+def generate(args, fill_module, analyze, np, pinned_targets):
     inventory = {row["sha"]: row for row in read_json(args.inventory)}
     paths = read_json(args.lev_paths)
     with args.pack_rows.open(encoding="utf-8", newline="") as source:
@@ -193,6 +194,9 @@ def generate(args, fill_module, analyze, np):
 
     output, report = {}, []
     for key, revision, target in registry_pins:
+        path = Path(key) / (target[:16] + ".json")
+        if (key, target) in pinned_targets:
+            continue
         record = inventory.get(target)
         if not record or not record["ok"] or not record["tt"] or record["time"]:
             continue
@@ -232,7 +236,6 @@ def generate(args, fill_module, analyze, np):
                            relic_targets=dict(targets, laps=laps))
             payload["fill_sha256"] = fill_module.payload_sha256(payload)
             fill_module.validate(payload, target, laps)
-            path = Path(key) / (target[:16] + ".json")
             if path in output and output[path]["lev_sha256"] != target:
                 raise ValueError(f"ambiguous LEV prefix in {path}")
             output[path] = payload
@@ -244,6 +247,9 @@ def generate(args, fill_module, analyze, np):
             entry["status"] = "incomplete crate set" if donors else "no same-road crate donor"
     for spec in read_json(args.weapon_targets)["targets"] if args.weapon_targets else ():
         key, target, donor = spec["track"], spec["target"], spec["donor"]
+        path = Path(key) / (target[:16] + ".json")
+        if (key, target) in pinned_targets:
+            continue
         laps = spec["laps"] or laps_for(target)
         entry = dict(track=key, family="weapon_crates", lev_sha256=target, donor=donor, fit=spec["fit"])
         report.append(entry)
@@ -284,7 +290,6 @@ def generate(args, fill_module, analyze, np):
         if not weapons:
             entry["status"] = "no crate passes the fit"
             continue
-        path = Path(key) / (target[:16] + ".json")
         payload = output.get(path) or dict(
             schema=1, lev_sha256=target, generator=dict(name="ctr-track-fill", version=1), donors=[],
             families=dict(fill_module.EMPTY_FAMILIES, grid=None, time_crates=[], weapon_crates=[]),
@@ -303,22 +308,23 @@ def generate(args, fill_module, analyze, np):
     return output, report
 
 
-def authored_fills(directory, fill_module):
-    """Hand-placed layouts (JB1) have no donor to derive them from. They are
-    kept as committed, revalidated against their catalogue pin and laps."""
+def retained_fills(directory, fill_module):
+    """Keep reviewed records that the geometry inputs cannot reproduce."""
     index = read_json(directory / "index.json") if (directory / "index.json").exists() else {}
     out = {}
     for path in sorted(directory.glob("*/*.json")):
         fill = read_json(path)
-        if fill.get("donors") != [] or "source" not in fill:
+        authored = fill.get("donors") == [] and "source" in fill
+        if not authored and "vrm_sha256" not in fill:
             continue
         pin = index.get(path.parent.name, {}).get(fill["lev_sha256"])
-        if not pin or pin["fill_sha256"] != fill["fill_sha256"]:
-            raise ValueError(f"authored fill {path} has no matching catalogue pin")
-        fill_module.validate(fill, fill["lev_sha256"], pin["laps"])
+        if (not pin or pin["fill_sha256"] != fill["fill_sha256"]
+                or pin.get("vrm_sha256") != fill.get("vrm_sha256")):
+            raise ValueError(f"retained fill {path} has no matching catalogue pin")
+        fill_module.validate(fill, fill["lev_sha256"], pin["laps"], pin.get("vrm_sha256"))
         filename = f"{fill['lev_sha256'][:16]}.json"
         if path.name != filename:
-            raise ValueError(f"authored fill {path} must be named {filename}")
+            raise ValueError(f"retained fill {path} must be named {filename}")
         out[path.relative_to(directory)] = (fill, pin["laps"])
     return out
 
@@ -336,12 +342,15 @@ def main():
     import numpy
 
     fill_module = load_fill_module()
-    output, report = generate(args, fill_module, analyze, numpy)
+    retained = retained_fills(args.output, fill_module)
+    pinned_targets = {(path.parent.name, fill["lev_sha256"])
+                      for path, (fill, _) in retained.items() if "vrm_sha256" in fill}
+    output, report = generate(args, fill_module, analyze, numpy, pinned_targets)
     catalogue = {}
     laps = {}
-    for path, (fill, fill_laps) in authored_fills(args.output, fill_module).items():
+    for path, (fill, fill_laps) in retained.items():
         if path in output:
-            raise ValueError(f"{path} is both generated and authored")
+            raise ValueError(f"{path} is both generated and retained")
         output[path] = fill
         laps[fill["lev_sha256"]] = fill_laps
     for entry in report:
@@ -349,7 +358,10 @@ def main():
             raise ValueError(f"time and weapon families disagree on laps for {entry['lev_sha256']}")
     for path, fill in sorted(output.items()):
         pin = fill["lev_sha256"]
-        catalogue.setdefault(path.parent.name, {})[pin] = {"laps": laps[pin], "fill_sha256": fill["fill_sha256"]}
+        entry = {"laps": laps[pin], "fill_sha256": fill["fill_sha256"]}
+        if "vrm_sha256" in fill:
+            entry["vrm_sha256"] = fill["vrm_sha256"]
+        catalogue.setdefault(path.parent.name, {})[pin] = entry
     if args.report:
         args.report.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     if args.check:

@@ -38,7 +38,13 @@ def has_letter_placements(package):
     return code == "CNK" and placement is not None and placement["vrm_sha256"] == files["vrm"]
 
 
+def has_filled_letters(package):
+    return bool((package or {}).get("fill", {}).get("families", {}).get("letters"))
+
+
 def letters_for_package(package, placed=False):
+    if has_filled_letters(package):
+        return DEFAULT
     row, code = _origin(package)
     lev = package["files"][0]["sha256"]
     if placed or row.get("own_letter_models", {}).get(lev) == code:
