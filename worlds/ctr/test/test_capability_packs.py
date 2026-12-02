@@ -497,15 +497,16 @@ class TestEarlyBoost(unittest.TestCase):
         self.assertEqual(mw.local_early_items[1], {"Progressive Boost (Tiny Tiger)": 2})
         self.assertEqual(world._ctr_early_second, "Progressive Boost (Tiny Tiger)")
         self.assertFalse(mw.precollected_items[1])
-        # Both early copies are seated, including when a paid pooled-Key
-        # path first reserves the Key before the boosts that support it.
+        # No win is open at the start, and the two marked copies are what
+        # opens one: the first-win step keeps both marks, locks nothing, and
+        # Archipelago's early pass seats both copies on the starting checks.
+        start = sphere0_guard._early_spots(world)
         call_all(mw, "pre_fill")
-        self.assertEqual(mw.local_early_items[1], {})
-        self.assertEqual([name for name, _ in world._ctr_start_bootstrap].count(
-            "Progressive Boost (Tiny Tiger)"), 2)
-        reached = sphere0_guard._base_state(world)
-        self.assertEqual(reached.count("Progressive Boost (Tiny Tiger)", 1), 2)
+        self.assertEqual(world._ctr_first_win_early, ("Progressive Boost (Tiny Tiger)", 2))
+        self.assertEqual(mw.local_early_items[1], {"Progressive Boost (Tiny Tiger)": 2})
+        self.assertIsNone(getattr(world, "_ctr_start_bootstrap", None))
         distribute_items_restrictive(mw)
+        self.assertEqual(sum(loc.locked and loc.item.name == "Progressive Boost (Tiny Tiger)" for loc in start), 2)
         self.assertTrue(mw.can_beat_game())
 
 

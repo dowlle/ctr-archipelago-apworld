@@ -724,30 +724,50 @@ class TestAuxiliaryOnlyOpening(unittest.TestCase):
         fixture = Path(__file__).parent / "fixtures" / "large_pool_crystal_start_291.json"
         return make_world(json.loads(fixture.read_text()), seed=20866683, stop_before="pre_fill")
 
-    def test_single_crystal_arena_uses_real_pool_copies_to_open_another_win(self):
-        world = self.crystal_start()
-        mw = world.multiworld
-        start = sphere0_guard._base_state(world)
-        opening = sphere0_guard._room(world, start)
-        self.assertEqual(len(opening), 21)
-        self.assertTrue(all(loc.name.startswith("Rampage Ruins:") for loc in opening))
-        pool = list(mw.itempool)
+    def assert_first_win_from_early_items(self, world, name, count):
+        """pre_fill marks `count` copies of `name` as local early items and locks,
+        removes and precollects nothing; AP's own fill then seats exactly those
+        copies on checks open at the start, a win opens with them, and the
+        slot fills completely."""
+        mw, player = world.multiworld, world.player
+        wins, _arena = sphere0_guard._unreached_wins(world, sphere0_guard._base_state(world))
+        self.assertTrue(wins)
+        start = sphere0_guard._early_spots(world)
+        filled = [(loc, loc.item) for loc in mw.get_filled_locations(player)]
+        pool = [id(item) for item in mw.itempool]
         call_all(mw, "pre_fill")
-        after = sphere0_guard._base_state(world)
-        self.assertEqual([name for name, _ in world._ctr_start_bootstrap], ["Progressive Boost"] * 2)
-        for _, name in world._ctr_start_bootstrap:
-            location = mw.get_location(name, world.player)
-            self.assertIn(location, opening)
-            self.assertTrue(location.locked and any(item is location.item for item in pool))
-        self.assertEqual(len(sphere0_guard._room(world, after)), 118)
-        self.assertTrue(any(loc not in opening and loc.can_reach(after) for loc in self.wins(world)))
-        self.assertFalse(mw.precollected_items[world.player])
+        self.assertEqual(world._ctr_first_win_early, (name, count))
+        self.assertEqual(mw.local_early_items[player][name], count)
+        self.assertIsNone(getattr(world, "_ctr_start_bootstrap", None))
+        self.assertEqual([(loc, loc.item) for loc in mw.get_filled_locations(player)], filled)
+        self.assertEqual([id(item) for item in mw.itempool], pool)
+        self.assertFalse(mw.precollected_items[player])
         distribute_items_restrictive(mw)
+        seated = [loc for loc in start if loc.locked and loc.item.name == name and loc.item.player == player]
+        self.assertEqual(len(seated), count)
+        events = [loc for loc in mw.get_locations() if loc.address is None and loc.item is not None]
+        opening = CollectionState(mw)
+        opening.sweep_for_advancements(locations=events)
+        for loc in seated:
+            opening.collect(loc.item, True)
+        opening.sweep_for_advancements(locations=events)
+        self.assertTrue(any(loc.can_reach(opening) for loc in wins))
         complete = CollectionState(mw)
         complete.sweep_for_advancements()
         self.assertTrue(mw.can_beat_game())
-        self.assertTrue(all(loc.item and loc.can_reach(complete) for loc in mw.get_locations(world.player)
+        self.assertTrue(all(loc.item and loc.can_reach(complete) for loc in mw.get_locations(player)
                             if loc.address is not None))
+        return seated
+
+    def test_single_crystal_arena_opens_another_win_through_early_items(self):
+        # #323, case 291, seed 20866683: all 21 starting checks are Rampage
+        # Ruins; every other win needs two Boosts.
+        world = self.crystal_start()
+        opening = sphere0_guard._room(world, sphere0_guard._base_state(world))
+        self.assertEqual(len(opening), 21)
+        self.assertTrue(all(loc.name.startswith("Rampage Ruins:") for loc in opening))
+        seated = self.assert_first_win_from_early_items(world, "Progressive Boost", 2)
+        self.assertTrue(all(loc in opening for loc in seated))
 
     def test_arena_with_a_single_item_exit_keeps_the_fill_and_rng(self):
         world = self.crystal_start()
@@ -772,6 +792,57 @@ class TestAuxiliaryOnlyOpening(unittest.TestCase):
         self.assertIs(sphere0_guard._seat_first_win(world, state), state)
         self.assertEqual(self.snapshot(world), before)
 
+    def test_itemsanity_start_337034747_opens_a_win_through_early_items(self):
+        # 132-track tracker arm, seed 337034747. The start is two Wumpa checks.
+        # On main the bootstrap's weapons opened twelve Itemsanity checks and no
+        # win, backwards fill put Relics on them and failed with 79 items left.
+        # Every exit needs two Boosts or three Keys.
+        fixture = Path(__file__).parent / "fixtures" / "itemsanity_start_337034747.json"
+        world = make_world(json.loads(fixture.read_text()), seed=337034747, stop_before="pre_fill")
+        start = sphere0_guard._early_spots(world)
+        self.assertEqual(sorted(loc.name for loc in start),
+                         ["Custom Track 108: Reach 10 Wumpa", "Custom Track 127: Reach 10 Wumpa"])
+        self.assert_first_win_from_early_items(world, "Progressive Boost", 2)
+
+    def test_pickup_start_187121806_opens_a_win_through_early_items(self):
+        # Same arm, seed 187121806. On main two Sapphire Relics on the two
+        # starting Wumpa checks opened thirteen Cortex Castle pickups and no
+        # win, and the fill failed with 111 items left. The exit needs two Boosts.
+        fixture = Path(__file__).parent / "fixtures" / "pickup_start_187121806.json"
+        world = make_world(json.loads(fixture.read_text()), seed=187121806, stop_before="pre_fill")
+        self.assertEqual(len(sphere0_guard._early_spots(world)), 2)
+        self.assert_first_win_from_early_items(world, "Progressive Boost", 2)
+
+    def test_first_win_never_marks_or_locks_more_than_two_copies(self):
+        # Every win in reach of the start's tracks needs three Trophies: the
+        # early pass is not asked for them and the fixed-Key reservation does
+        # not lock them. With the limit raised the same start would ask for
+        # three, so the limit is what refuses.
+        world = self.world()
+        mw, player = world.multiworld, world.player
+        state = sphere0_guard._base_state(world)
+        for loc in self.wins(world):
+            if loc.parent_region.can_reach(state):
+                loc.access_rule = lambda probe: probe.has("Trophy", player, 3)
+        self.assertEqual(sphere0_guard.FIRST_WIN_MAX_COPIES, 2)
+        before = self.snapshot(world)
+        marks = (dict(mw.local_early_items[player]), dict(mw.early_items[player]))
+        self.assertIsNone(sphere0_guard.mark_first_win_early(world))
+        self.assertIs(sphere0_guard._seat_first_win(world, state), state)
+        self.assertEqual((dict(mw.local_early_items[player]), dict(mw.early_items[player])), marks)
+        self.assertEqual(self.snapshot(world), before)
+        with mock.patch.object(sphere0_guard, "FIRST_WIN_MAX_COPIES", 3):
+            self.assertEqual(sphere0_guard.mark_first_win_early(world), ("Trophy", 3))
+
+    def test_fixed_key_plans_keep_the_reservation(self):
+        world = self.world()
+        world.ctr_content_plan.setdefault("fixed_items", {})["keys"] = True
+        with mock.patch.object(sphere0_guard, "_seat_first_win") as seat:
+            self.assertIsNone(sphere0_guard.mark_first_win_early(world))
+            sphere0_guard.bootstrap_start(world)
+        seat.assert_called_once()
+        self.assertIsNone(getattr(world, "_ctr_first_win_early", None))
+
     def wins(self, world):
         kinds = content_plan.win_kinds(world.ctr_content_plan)
         return [loc for loc in world.multiworld.get_locations(world.player) if loc.address in kinds]
@@ -782,43 +853,13 @@ class TestAuxiliaryOnlyOpening(unittest.TestCase):
                 [(id(loc), id(loc.item), loc.locked) for loc in mw.get_filled_locations()],
                 [id(item) for item in mw.precollected_items[world.player]])
 
-    def test_real_wide_auxiliary_start_pays_two_actual_boost_copies_then_fills(self):
+    def test_real_wide_auxiliary_start_asks_for_both_boost_copies_early(self):
         world = self.world()
-        mw, player = world.multiworld, world.player
         state = sphere0_guard._base_state(world)
         self.assertEqual(len(sphere0_guard._room(world, state)), 27)
         self.assertFalse(any(loc.can_reach(state) for loc in self.wins(world)))
-        pool = list(mw.itempool)
-        starts = list(mw.precollected_items[player])
-        self.assertEqual(sum(item.name == "Progressive Boost" for item in pool), 2)
-        call_all(mw, "pre_fill")
-        placed = world._ctr_start_bootstrap
-        self.assertEqual([name for name, _loc in placed], ["Progressive Boost"] * 2)
-        self.assertEqual(len(pool)-len(mw.itempool), 2)
-        self.assertEqual([id(item) for item in pool if item.location is None],
-                         [id(item) for item in mw.itempool])
-        self.assertEqual(mw.precollected_items[player], starts)
-        events = [loc for loc in mw.get_locations(player) if loc.address is None and loc.item is not None]
-        prefix = CollectionState(mw)
-        prefix.sweep_for_advancements(locations=events)
-        seated = []
-        for index, (_name, name) in enumerate(placed):
-            location = mw.get_location(name, player)
-            self.assertTrue(location.locked)
-            self.assertTrue(location.can_reach(prefix))
-            self.assertTrue(any(location.item is item for item in pool))
-            seated.append(location)
-            prefix.sweep_for_advancements(locations=events+seated)
-            self.assertEqual(prefix.count("Progressive Boost", player), index+1)
-            if index == 0:
-                self.assertFalse(any(loc.can_reach(prefix) for loc in self.wins(world)))
-        actual = sphere0_guard._base_state(world)
-        self.assertTrue(any(loc.can_reach(actual) for loc in self.wins(world)))
-        self.assertGreaterEqual(len(sphere0_guard._room(world, actual)), 27)
-        self.assertFalse(actual.has("Key", player))
-        distribute_items_restrictive(mw)
-        self.assertFalse(mw.get_unfilled_locations())
-        self.assertTrue(mw.can_beat_game())
+        self.assertEqual(sum(item.name == "Progressive Boost" for item in world.multiworld.itempool), 2)
+        self.assert_first_win_from_early_items(world, "Progressive Boost", 2)
 
     def test_productive_wide_start_keeps_pool_placements_and_rng(self):
         world = make_world(dict(box_locations=True, progressive_boost="off", racer_locked_pads=0),
