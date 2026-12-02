@@ -803,6 +803,31 @@ class TestAuxiliaryOnlyOpening(unittest.TestCase):
         self.assertTrue(all(loc.item and loc.can_reach(complete) for loc in mw.get_locations(player)
                             if loc.address is not None))
 
+    def test_bootstrap_widened_by_track_pickups_only_still_opens_a_win(self):
+        # Same arm, seed 187121806. Two Sapphire Relics on the two starting
+        # Wumpa checks open thirteen Cortex Castle pickups and no win; the exit
+        # needs two Boosts. Backwards fill failed with 111 items left.
+        fixture = Path(__file__).parent / "fixtures" / "pickup_start_187121806.json"
+        world = make_world(json.loads(fixture.read_text()), seed=187121806, stop_before="pre_fill")
+        mw, player = world.multiworld, world.player
+        pool = list(mw.itempool)
+        call_all(mw, "pre_fill")
+        placed = world._ctr_start_bootstrap
+        self.assertEqual([name for name, _ in placed], ["Sapphire Relic"] * 2 + ["Progressive Boost"] * 2)
+        for _, name in placed[2:]:
+            location = mw.get_location(name, player)
+            self.assertTrue(name.startswith("Cortex Castle: "))
+            self.assertTrue(location.locked and any(item is location.item for item in pool))
+        after = sphere0_guard._base_state(world)
+        self.assertTrue(any(loc.can_reach(after) for loc in self.wins(world)))
+        self.assertFalse(mw.precollected_items[player])
+        distribute_items_restrictive(mw)
+        complete = CollectionState(mw)
+        complete.sweep_for_advancements()
+        self.assertTrue(mw.can_beat_game())
+        self.assertTrue(all(loc.item and loc.can_reach(complete) for loc in mw.get_locations(player)
+                            if loc.address is not None))
+
     def wins(self, world):
         kinds = content_plan.win_kinds(world.ctr_content_plan)
         return [loc for loc in world.multiworld.get_locations(world.player) if loc.address in kinds]
