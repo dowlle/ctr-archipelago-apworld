@@ -8,7 +8,6 @@ Crash Team Racing:
   lettersanity: locations_and_items
   letters_per_track: 3
   track_origin_letters: true
-  placed_track_letters: true
   track_modes: {default: [trophy, ctr, relic], inferno-island: [trophy, ctr], assembly-lane-n-gage: [trophy, ctr]}
   custom_tracks:
     - id: package/baby-t-park/1.0.2

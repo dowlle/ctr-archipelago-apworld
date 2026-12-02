@@ -42,6 +42,10 @@ def has_filled_letters(package):
     return bool((package or {}).get("fill", {}).get("families", {}).get("letters"))
 
 
+def uses_placed_letters(package):
+    return has_filled_letters(package) or has_letter_placements(package)
+
+
 def letters_for_package(package, placed=False):
     if has_filled_letters(package):
         return DEFAULT

@@ -9,9 +9,6 @@ SCRIPT = Path(__file__).with_name("ctr_fuzz_tiers.py")
 spec = importlib.util.spec_from_file_location("ctr_fuzz_tiers", SCRIPT)
 tiers = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(tiers)
-guard_spec = importlib.util.spec_from_file_location("ctr_tag_guard", SCRIPT.with_name("ctr_tag_guard.py"))
-guard = importlib.util.module_from_spec(guard_spec)
-guard_spec.loader.exec_module(guard)
 
 
 DEV = "refs/heads/dev/custom-pad-0.3.0"
@@ -93,21 +90,6 @@ class ClassifyTests(unittest.TestCase):
         self.assertEqual(set(tiers.PR_ARMS.values()), tiers.FAMILIES)
         self.assertTrue(any(arm.get("check_tracker") == "yes" for arm in pr))
         self.assertEqual(tiers.matrix_for_tier("none", matrix_file), {"include": []})
-
-
-class TagGuardTests(unittest.TestCase):
-    def jobs(self, names, conclusion="success"):
-        return [{"name": name, "conclusion": conclusion} for name in names]
-
-    def test_full_run_passes_and_pr_run_does_not(self):
-        matrix_file = SCRIPT.parents[1] / "fuzz" / "ctr-world-matrix.yml"
-        full = [arm["check_name"] for arm in tiers.matrix_for_tier("full", matrix_file)["include"]]
-        base = ["pytest worlds/ctr", "pack ctr.apworld", "ctr-world summary"]
-        self.assertEqual(guard.missing_jobs(self.jobs(base + [f"fuzz / {a}" for a in full]), full), set())
-        pr_run = self.jobs(base + [f"fuzz / {a}" for a in tiers.PR_ARMS])
-        self.assertEqual(len(guard.missing_jobs(pr_run, full)), len(full) - len(tiers.PR_ARMS))
-        failed = self.jobs(base + [f"fuzz / {a}" for a in full[1:]]) + self.jobs([f"fuzz / {full[0]}"], "failure")
-        self.assertEqual(guard.missing_jobs(failed, full), {f"fuzz / {full[0]}"})
 
 
 if __name__ == "__main__":

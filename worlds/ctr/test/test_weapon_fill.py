@@ -90,8 +90,8 @@ def test_day_gets_ctr_relic_and_wumpa_from_the_frozen_fill():
     package = day_package()
     package["capabilities"].update(ctr_tokens=False, relic=False, wumpa=False, fruit_crates=0, loose_fruit=0)
     package.pop("relic_targets", None)
-    off, = content_plan.resolve_packages([package])
-    filled, = content_plan.resolve_packages([package], use_fill=True)
+    off, = content_plan.resolve_packages([package], historical=True)
+    filled, = content_plan.resolve_packages([package])
     assert content_plan.supported_modes("custom", off) == ["trophy"]
     assert not off["capabilities"]["wumpa"]
     assert set(content_plan.supported_modes("custom", filled, placed_letters=True)) == {"trophy", "ctr", "relic"}
@@ -105,17 +105,17 @@ def test_day_gets_ctr_relic_and_wumpa_from_the_frozen_fill():
     assert all("rot" in crate for crate in families["time_crates"])
     del package["capabilities"]["fruit_crates"]
     del package["capabilities"]["loose_fruit"]
-    exported_off, = content_plan.resolve_packages([package])
+    exported_off, = content_plan.resolve_packages([package], historical=True)
     assert "fruit_crates" not in exported_off["capabilities"]
-    exported_on, = content_plan.resolve_packages([package], use_fill=True)
+    exported_on, = content_plan.resolve_packages([package])
     assert exported_on["capabilities"]["fruit_crates"] == 0 and exported_on["capabilities"]["wumpa"]
     assert exported_on["fill"] == filled["fill"]
     package["capabilities"]["fruit_crates"] = 1
-    has_baked_crates, = content_plan.resolve_packages([package], use_fill=True)
+    has_baked_crates, = content_plan.resolve_packages([package])
     assert not has_baked_crates["fill"]["families"]["fruit_crates"]
     del package["capabilities"]["fruit_crates"]
     package["files"][1]["sha256"] = "f" * 64
-    wrong_pair, = content_plan.resolve_packages([package], use_fill=True)
+    wrong_pair, = content_plan.resolve_packages([package])
     assert "fill" not in wrong_pair
     with pytest.raises(ValueError, match="VRM hash"):
         track_fill.validate(filled["fill"], DAY_LEV, 3, "f" * 64)
@@ -183,13 +183,13 @@ def test_weapon_rows_are_closed(change):
         track_fill.validate(fill, DAY_LEV, 3)
 
 
-def test_switch_off_keeps_todays_day_room():
-    off = make_world(day_options(), seed=6).fill_slot_data()
+def test_legacy_off_uses_automatic_day_content():
+    automatic = make_world(day_options(), seed=6).fill_slot_data()
     explicit_off = make_world(day_options(track_fill=False), seed=6).fill_slot_data()
-    assert off == explicit_off
-    assert off["schema_version"] == 18
-    package, = off["content_plan"]["packages"]
-    assert "fill" not in package and package["capabilities"]["weapon_crates"] == 0
+    assert automatic == explicit_off
+    assert automatic["schema_version"] == 19
+    package, = automatic["content_plan"]["packages"]
+    assert len(track_fill.package_weapons(package)) == 27
 
 
 @pytest.mark.parametrize("count", [15, 50])
@@ -292,6 +292,7 @@ def crateless_package(key, lev, name):
     package.update(content_id=key, display_name=name, id=f"package/{key}/1.0.0", revision="1.0.0",
                    evidence=[], laps=3, uuid="11111111-2222-4333-8444-000000000777")
     package["files"][0]["sha256"] = lev
+    package["files"][1]["sha256"] = track_fill._reviewed_pairs()[key][lev]
     package["capabilities"].update(weapon_crates=0, fruit_crates=0, loose_fruit=0)
     return package
 
@@ -460,9 +461,9 @@ def _day_only_generates(count, published):
     assert world.multiworld.fulfills_accessibility(CollectionState(world.multiworld))
 
 
-def test_switch_off_day_only_pool_with_itemsanity_still_refuses():
+def test_wrong_day_pair_with_itemsanity_still_refuses():
     options = day_only()
-    options["track_fill"] = False
+    options["content_pool"]["tracks"]["custom"][0]["files"][1]["sha256"] = "f" * 64
     with pytest.raises(OptionError, match="itemsanity needs at least one Trophy Race"):
         make_world(options, seed=0)
 
@@ -536,7 +537,8 @@ def test_missing_fruit_counts_still_give_weapon_crate_checks():
     content_plan.validate(json.loads(json.dumps(plan)))
     distribute_items_restrictive(world.multiworld)
     assert world.multiworld.fulfills_accessibility(CollectionState(world.multiworld))
-    # Without the fill the same descriptor has no sanity inventory.
+    # A different VRM has no reviewed fill or sanity inventory.
+    package["files"][1]["sha256"] = "f" * 64
     _, plan = plan_of(box_options(custom=[package], itemboxsanity=50, item_box_count=5,
                                   progressive_boost="shared_global"))
     assert not [r for r in (plan.get("sanity") or {}).get("tracks", ()) if r["track_id"] == track["id"]]

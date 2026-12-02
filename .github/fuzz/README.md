@@ -10,7 +10,7 @@
 | pr | the 19 arms in `PR_ARMS` | every other pull request, every push to `main`, and every push to `dev/**` |
 | full | every arm in `ctr-world-matrix.yml` | pushes to `release/**` and `ci/**`, the nightly run, manual runs (including the run before a tag), and pull requests with the `full-fuzz` label |
 
-A draft gets its fuzz arms when it is marked ready for review; a `full-fuzz` label on a draft still selects the full tier. A newer push to a pull request or to `main` cancels the older run. The fuzz job runs at most 12 arms at once, because the account's 20 hosted runners are shared with native CI. Full coverage of `main` comes from the nightly run and from the manual full run required before every tag (below).
+A draft gets its fuzz arms when it is marked ready for review. A `full-fuzz` label on a draft still selects the full tier. A newer push to a pull request or to `main` cancels the older run. The fuzz job runs at most 12 arms at once, because the account's 20 hosted runners are shared with native CI. Full release verification can run locally or on GitHub Actions.
 
 Safe paths are `worlds/ctr/tools/solo/` (and the previous `worlds/ctr/solo/` path for renames), `worlds/ctr/docs/`, `worlds/ctr/test/`, any `.md` file, and the version files `worlds/ctr/version.py`, `worlds/ctr/archipelago.json` and `worlds/ctr/datapackage_manifest.json`. A pull request is classified on its whole file list, so one generation file anywhere in it selects the pr tier. A push is never tier none.
 
@@ -42,9 +42,9 @@ The workflow runs only for changes under `worlds/ctr/`, `.github/fuzz/`, `.githu
 
 - The schedule (03:17 UTC, on `main`) only dispatches a full run on `main`. GitHub runs schedules from the default branch.
 - A failed nightly run opens one issue titled "Nightly CTR fuzz failure", with the failing arms and, for each failed generation, its run number, YAML file and error line (the pinned fuzzer draws a random Archipelago seed and does not log it); later failures add a comment to that issue while it is open. The failing YAMLs are in the run's `fuzz-failure-<arm>` artifacts.
-- Before tagging, run the CTR world workflow by hand (Run workflow, or `gh workflow run ctr-world.yml --ref <branch>`) on the commit to tag, and use that run's id as `apworld_run_id` in the native `release-prepare` workflow.
-- `.github/workflows/ctr-tag-guard.yml` checks a pushed `v*` tag: it fails unless the tagged commit has a CTR world run in which pytest, pack and every matrix arm passed. A pr-tier run never counts. Run it by hand on a branch to check that branch's head before tagging. The guard reports after a tag is pushed; it cannot stop the push.
+- Before tagging, run pytest, pack the exact apworld commit once, and pass every full-tier arm in `ctr-world-matrix.yml` using the inputs, run counts, hooks and acceptance checks in `ctr-world.yml`. Use Linux for the determinism arm. Keep the Git commit and tree IDs, packed SHA-256, input revisions and per-arm verdicts with the release receipt. Each arm starts from that archive. The box-count arms derive their fixtures from it as specified in the workflow.
+- For local release preparation, give that same archive to the native assembler and verify the assembled pair as described in the native release checklist. If using the optional hosted `release-prepare` workflow, supply the matching full-tier GitHub Actions run ID as `apworld_run_id`.
 
 ## Required check
 
-`ctr-world summary` passes only when every job its tier needs passed. Neither repository has branch protection today; if it is turned on, require only `ctr-world summary` from this workflow, not the per-arm checks, because pr-tier and none-tier runs skip arms.
+`ctr-world summary` passes only when every job its tier needs passed. Use this summary for branch protection rules that require a check from this workflow. The pr and none tiers skip individual arms.

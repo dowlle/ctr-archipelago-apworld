@@ -18,6 +18,7 @@ def fill_options():
     descriptor.update(id="package/tv-world/1.0.0", revision="1.0.0", laps=3)
     path = Path(__file__).resolve().parents[1] / "data/track_fill/tv-world/e55a14baab68d763.json"
     descriptor["files"][0]["sha256"] = json.loads(path.read_text())["lev_sha256"]
+    descriptor["files"][1]["sha256"] = "0a28cedd46647efee53be25baa6b4b09caf322200f45773254db873b0e35387c"
     options = options_with([descriptor])
     options["content_pool"]["tracks"]["modes"] = ["trophy", "relic"]
     return options
@@ -37,18 +38,30 @@ def test_bundled_fills_match_pins_and_hashes():
         assert track_fill.bundled("ancient-lake", "a" * 64, 3) is None
 
 
-def test_acid_lake_requires_verified_laps_and_catalogue_digest():
+def test_acid_lake_requires_verified_pair_laps_and_catalogue_digest():
     key = "acid-lake"
     sha = "e2a9e1daaf89ebd499d657462d19ae9c0be488f18c04d1e391d4abb6e5e791a6"
-    fill = track_fill.bundled(key, sha, 3)
+    vrm = "0d75e1e0da02092c09728b3c38aef8eff0d5170fb626b7db48fa7a885a9429af"
+    fill = track_fill.bundled(key, sha, 3, vrm)
     assert fill["counts"]["time_crates"] == 29
-    assert track_fill.bundled(key, sha, 7) is None
+    assert track_fill.bundled(key, sha, 7, vrm) is None
+    assert track_fill.bundled(key, sha, 3, "a" * 64) is None
     fill["families"]["time_crates"].pop()
     fill["counts"]["time_crates"] -= 1
     fill["fill_sha256"] = track_fill.payload_sha256(fill)
     with patch.object(track_fill.pkgutil, "get_data", return_value=track_fill.canonical_bytes(fill)):
         with pytest.raises(ValueError, match="generated catalogue pin"):
-            track_fill.bundled(key, sha, 3)
+            track_fill.bundled(key, sha, 3, vrm)
+
+
+def test_automatic_catalogue_rejects_mismatched_and_unreviewed_pairs():
+    tv_lev = fill_options()["content_pool"]["tracks"]["custom"][0]["files"][0]["sha256"]
+    assert track_fill.bundled("tv-world", tv_lev, 3)
+    assert track_fill.for_new_room("tv-world", tv_lev, 3, "a" * 64) is None
+    pin, = track_fill._catalogue()["coco-park-2025"]
+    assert track_fill.bundled("coco-park-2025", pin, 3)
+    assert track_fill.for_new_room("coco-park-2025", pin, 3,
+                                   "51432674bde7fe932e777a7760aefb0c52f02cb3c58263b1b18bee280ecdea44") is None
 
 
 @pytest.mark.parametrize("modes,laps", [(["trophy"], 3), (["trophy", "relic"], 7)])
@@ -63,19 +76,22 @@ def test_unused_fill_preserves_schema_18_slot_data(modes, laps):
 
 
 def test_fill_room_is_frozen_and_schema_bump_is_conditional():
-    wire = make_world(dict(fill_options(), track_fill=True)).fill_slot_data()
+    wire = make_world(fill_options()).fill_slot_data()
     assert wire["schema_version"] == wire["ctr_options"]["schema_version"] == 19
     package, = wire["content_plan"]["packages"]
     assert package["capabilities"]["relic"]
     assert wire["content_plan"]["required_features"][-1] == track_fill.FEATURE
     assert len(package["fill"]["families"]["time_crates"]) == 66
-    ordinary = make_world(fill_options()).fill_slot_data()
+    with patch.object(track_fill, "for_new_room", return_value=None):
+        ordinary = make_world(fill_options()).fill_slot_data()
     assert ordinary["schema_version"] == ordinary["ctr_options"]["schema_version"] == 18
     assert "fill" not in ordinary["content_plan"]["packages"][0]
     assert track_fill.FEATURE not in ordinary["content_plan"]["required_features"]
-    with patch.object(track_fill, "bundled", side_effect=AssertionError("room must use its frozen fill")):
+    with patch.object(track_fill, "for_new_room", side_effect=AssertionError("room must use its frozen content")):
         restored = make_world(fill_options(), passthrough=wire)
+        restored_ordinary = make_world(fill_options(), passthrough=ordinary)
     assert restored.ctr_content_plan["packages"][0] == package
+    assert restored_ordinary.fill_slot_data() == ordinary
 
     changed = copy.deepcopy(wire)
     changed_plan = changed["content_plan"]

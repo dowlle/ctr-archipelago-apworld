@@ -540,10 +540,14 @@ class TrackOriginLetters(DefaultOnToggle):
     visibility = Visibility.all & ~Visibility.spoiler
 
 
-class PlacedTrackLetters(Toggle):
-    """Enable CTR Challenges using client-placed letters on supported custom track revisions."""
-    display_name = "Placed Track Letters"
-    visibility = Visibility.all & ~Visibility.spoiler
+class LegacyTrackContent(Toggle):
+    """Consume retired YAML keys without rolling them or changing gameplay."""
+    visibility = Visibility.none
+    supports_weighting = False
+
+    @classmethod
+    def from_any(cls, value):
+        return cls(0)
 
 
 class Lettersanity(Choice):
@@ -1562,15 +1566,6 @@ def _normalized_track_entry(entry):
         return entry
 
 
-class TrackFill(Toggle):
-    """Experimental. Give eligible custom track revisions a Relic Race using
-    same-road time crate placements and verified targets, and real weapon
-    crates where a pinned revision has none (Arabian Heights Day gets
-    Arabian Heights Night's 27). Off by default. A room that uses a fill
-    requires a client launched with CTR_TRACK_FILL=1."""
-    display_name = "Track Fill"
-
-
 class CortexVortexTrack(Choice):
     """Choose whether Cortex Vortex can appear as a track. It has a Trophy Race,
     CTR Challenge and Relic Race, no item boxes, and you need Ultimate Sacred
@@ -1853,7 +1848,7 @@ class ctrAPOptions(PerGameCommonOptions):
     retail_tracks: RetailTracks
     track_modes: TrackModes
     custom_tracks: CustomTracks
-    track_fill: TrackFill
+    track_fill: LegacyTrackContent
     cortex_vortex_track: CortexVortexTrack
     required_entries: RequiredEntries
     # content: cups and arenas
@@ -1906,7 +1901,7 @@ class ctrAPOptions(PerGameCommonOptions):
     relic_perfect_checks: RelicPerfectChecks
     lettersanity: Lettersanity
     track_origin_letters: TrackOriginLetters
-    placed_track_letters: PlacedTrackLetters
+    placed_track_letters: LegacyTrackContent
     letters_per_track: LettersPerTrack
     cup_sweep_checks: CupSweepChecks
     lap_completion_checks: LapCompletionChecks
@@ -1971,7 +1966,7 @@ ap_ctr_option_groups: Dict[str, List[Any]] = {
     # it, how it opens, what pays out, then items, racers, boost and cosmetics.
     # Every option must appear in exactly one group. Anything left out lands in
     # an unlabelled bucket at the bottom of the web page.
-    "Tracks": [RetailTracks, TrackModes, CustomTracks, TrackFill, CortexVortexTrack, RequiredEntries],
+    "Tracks": [RetailTracks, TrackModes, CustomTracks, CortexVortexTrack, RequiredEntries],
     "Cups and Arenas": [CupCount, CupTracks, CupCustomLegs, OneLapCups, CrystalChallengeCount, CrystalArenas],
     "Bosses": [BossGarages, BossCups, GarageRequirementLevel, BossTrackShuffle, BossTrackPool, BossOpponentShuffle,
                BossCharacterPool, BossTrackAssignment, BossKitShuffle, BossAttackAssignment, BossAttackIntensity,
@@ -1981,7 +1976,7 @@ ap_ctr_option_groups: Dict[str, List[Any]] = {
     "Pads and Requirements": [PadPlacement, RaceModeOrder, AdventureStructure, WarpPadUnlockRequirements,
                               RequirementWeights, TwoStageDensity, WarpPadRules, RacerLockedPads, ShuffleKeys,
                               ShuffleGems],
-    "Checks": [PodiumRungs, CupOnlyPodiumRungs, RelicPerfectChecks, Lettersanity, TrackOriginLetters, PlacedTrackLetters, LettersPerTrack, CupSweepChecks,
+    "Checks": [PodiumRungs, CupOnlyPodiumRungs, RelicPerfectChecks, Lettersanity, TrackOriginLetters, LettersPerTrack, CupSweepChecks,
                LapCompletionChecks, ItemBoxCount, Itemboxsanity, Wumpasanity, Itemsanity, Crystalsanity, WumpaCheck, HitCharacter],
     "Wumpa Shop": [WumpaShopSlots, WumpaShopPrices, WumpaShopLogicScale, WumpaShopProgression, WumpaShopHints,
                     ShopHintsProgressionOnly, ShopTrapItems],

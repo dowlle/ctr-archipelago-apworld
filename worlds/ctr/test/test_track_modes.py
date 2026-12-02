@@ -80,7 +80,7 @@ class TestModesByCapability(unittest.TestCase):
                                  "custom/fixture-loop/2.1": ["trophy", "relic"],
                                  "custom/relic-loop/1": ["relic"]})
 
-    def test_placed_letters_require_opt_in_and_both_file_pins(self):
+    def test_placed_letters_are_automatic_with_both_file_pins(self):
         package = copy.deepcopy(UNKNOWN)
         package.update(id="package/assembly-lane-n-gage/2.1",
                        content_id="assembly-lane-n-gage", display_name="Assembly Lane N-Gage",
@@ -100,7 +100,7 @@ class TestModesByCapability(unittest.TestCase):
                 world = make_world(dict(options, placed_track_letters=placed, track_origin_letters=origin))
                 plan = world.ctr_content_plan
                 track = next(t for t in plan["tracks"] if t["origin"] == "custom")
-                active = placed and matches
+                active = matches
                 self.assertEqual(track["modes"], ["trophy", "ctr"] if active else ["trophy"])
                 self.assertEqual("placed_track_letters_v1" in plan["required_features"], active)
                 self.assertEqual(track.get("letters"), "CNK" if active and origin else None)
