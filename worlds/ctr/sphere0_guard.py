@@ -644,6 +644,116 @@ def _seat_first_key(world, state):
     return _collect(world, state, [])
 
 
+# First win (#323, 2026-12-01; Archipelago's early items since 2026-12-02).
+# A start can hold checks and still no win: Held-position, Hit, Wumpa and
+# Itemsanity checks open without one, and one Crystal arena's challenge and
+# its own Crystals can look wide while every other win needs several items.
+# Backwards fill then spends those checks on items that open nothing and runs
+# out of room (seeds 20866683, 337034747 and 187121806).
+#
+# The opening is Archipelago's job: mark_first_win_early names the fewest
+# copies of one item that make a win reachable and marks them as local early
+# items, so Fill.distribute_early_items puts them on checks open from the
+# start. CTR code locks nothing for this. Never more than FIRST_WIN_MAX_COPIES
+# copies (project ruling 2026-12-02: an opening holds at most two); a start
+# that would need more gets no first-win help and is left to AP's fill.
+#
+# AP's early pass only sweeps events, never placed items. Plans with fixed
+# Keys lock Keys on checks and seat their first Key path before the fill
+# (_seat_first_key), so the checks and wins the early pass sees are not the
+# ones the slot has. Those plans keep the older reservation, _seat_first_win,
+# under the same copy limit.
+FIRST_WIN_MAX_COPIES = 2
+
+
+def _unreached_wins(world, state):
+    """(wins the start still has to open, whether the opening is one Crystal
+    arena's own Crystals); no wins when the start already reaches one."""
+    from .content_plan import win_kinds
+    plan = world.ctr_content_plan
+    if not plan.get("checks"):
+        return [], False
+    kinds = win_kinds(plan)
+    wins = [loc for loc in world.multiworld.get_locations(world.player) if loc.address in kinds]
+    reachable = {loc.address for loc in wins if loc.can_reach(state)}
+    if not reachable:
+        return wins, False
+    if ("crystal_pickups_v1" not in plan["required_features"]
+            or any(kinds[address] != "crystal" for address in reachable)):
+        return [], False
+    owners = {c["owner"] for c in plan["checks"] if c["location"] in reachable}
+    if len(owners) != 1:
+        return [], False
+    crystals = {c["location"] for c in plan["checks"]
+                if c["owner"] in owners and c["kind"] in ("crystal", "crystal_pickup")}
+    if any(loc.address not in crystals for loc in _room(world, state)):
+        return [], False
+    return [loc for loc in wins if loc.address not in crystals], True
+
+
+def _early_spots(world):
+    """The checks Archipelago's early pass (Fill.distribute_early_items) can use
+    for this slot: unfilled, not excluded, and reachable with only events swept."""
+    from BaseClasses import CollectionState, LocationProgressType
+    mw = world.multiworld
+    base = mw.state.copy() if mw.state is not None else CollectionState(mw)
+    base.sweep_for_advancements(locations=[loc for loc in mw.get_filled_locations() if loc.address is None])
+    return [loc for loc in mw.get_unfilled_locations(world.player)
+            if loc.progress_type != LocationProgressType.EXCLUDED and loc.can_reach(base)]
+
+
+def mark_first_win_early(world):
+    """When no win is reachable from the start, mark the fewest copies of one
+    item that reach a win (at most FIRST_WIN_MAX_COPIES) as local early items
+    and let AP's early pass place them. Returns (name, copies), or None when it
+    marked nothing. Takes no random draw: AP's fill chooses the checks."""
+    mw, player = world.multiworld, world.player
+    if world.ctr_content_plan.get("fixed_items", {}).get("keys"):
+        return None
+    state = _base_state(world)
+    wins, _arena = _unreached_wins(world, state)
+    if not wins:
+        return None
+    spots = _early_spots(world)
+    non_local = set(world.options.non_local_items.value)
+    pool = {}
+    for item in mw.itempool:
+        # Early marks name this slot's own items; an item link group's copy is
+        # another player's item to AP's early pass.
+        if item.player == player and item.advancement and item.location is None and item.name not in non_local:
+            pool.setdefault(item.name, []).append(item)
+    best = None
+    for name in sorted(pool):
+        copies = pool[name]
+        fits = sum(1 for loc in spots if loc.can_fill(state, copies[0], False))
+        for count in range(1, min(len(copies), fits, FIRST_WIN_MAX_COPIES) + 1):
+            probe = _collect(world, state, copies[:count])
+            if any(loc.can_reach(probe) for loc in wins):
+                room = len(_room(world, probe))
+                if best is None or (count, -room) < (best[1], -best[2]):
+                    best = (name, count, room)
+                break
+    if best is None:
+        return None
+    name, count, _room_after = best
+    # The first win owns the start: other early marks that would compete for
+    # the same checks give way, as the bootstrap already does for Itemsanity's
+    # weapon. Marks that fit stay.
+    # A mark the narrow-start rulings already set for the same item (the
+    # second racer boost, ruling 2026-10-18) is kept, never lowered.
+    local = mw.local_early_items.setdefault(player, {})
+    early = mw.early_items.setdefault(player, {})
+    count = max(count, local.get(name, 0))
+    others = sum(n for item_name, n in local.items() if item_name != name) + sum(early.values())
+    if others > len(spots) - count:
+        for item_name in [n for n in local if n != name]:
+            del local[item_name]
+        early.clear()
+    local[name] = count
+    world._ctr_first_win_early = (name, count)
+    return name, count
+
+
 def _single_win_opener(world, state, opening, reached, non_local):
     """Can one local pool item take this opening to another win?"""
     seen = set()
@@ -659,40 +769,25 @@ def _single_win_opener(world, state, opening, reached, non_local):
 
 
 def _seat_first_win(world, state):
-    """Reserve a paid route from an auxiliary or single Crystal arena opening.
-
-    Held-position, Hit and Wumpa checks can fill the opening without making
-    a win reachable. One arena's challenge and its individual Crystals can
-    also appear wide while every other win still needs several items.
-    Keep the opening's free room after paying every copy.
-    """
-    from .content_plan import win_kinds
-    plan = world.ctr_content_plan
-    if not plan.get("checks"):
-        return state
-    kinds = win_kinds(plan)
-    wins = [loc for loc in world.multiworld.get_locations(world.player) if loc.address in kinds]
-    first = next((loc for loc in wins if loc.can_reach(state)), None)
-    if first and (kinds[first.address] != "crystal" or "crystal_pickups_v1" not in plan["required_features"]):
-        return state
+    """Plans with fixed Keys only (see above): reserve a paid route from an
+    auxiliary or single Crystal arena opening, keeping the opening's free room
+    after paying every copy. A route with more than FIRST_WIN_MAX_COPIES copies
+    of one item is not seated."""
+    wins, arena = _unreached_wins(world, state)
     opening = _room(world, state)
-    if first:
-        arena = next(c["owner"] for c in plan["checks"] if c["location"] == first.address)
-        crystals = {c["location"] for c in plan["checks"]
-                    if c["owner"] == arena and c["kind"] in ("crystal", "crystal_pickup")}
-        if any(loc.address not in crystals for loc in opening):
-            return state
-        wins = [loc for loc in wins if loc.address not in crystals]
     reached = lambda probe: any(loc.can_reach(probe) for loc in wins)
     initial = len(opening)
-    if not initial or not wins or (first and reached(state)):
+    if not initial or not wins:
         return state
     target = max(initial, bootstrap_target(world))
     non_local = set(world.options.non_local_items.value)
-    if first and _single_win_opener(world, state, opening, reached, non_local):
+    if arena and _single_win_opener(world, state, opening, reached, non_local):
         return state
     items, room = plan_opening(world, state, target, non_local, condition=reached)
     if not items or room < target or not reached(_collect(world, state, items)):
+        return state
+    names = [item.name for item in items]
+    if max(names.count(name) for name in names) > FIRST_WIN_MAX_COPIES:
         return state
     draw = world.random.getstate()
     chosen = _reserve(world, state, items)
@@ -828,6 +923,10 @@ def bootstrap_start(world) -> None:
     pre_fill, after plando and item links. Draws only when it places."""
     from BaseClasses import CollectionState
     mw, player = world.multiworld, world.player
+    # A start with no win gets its first win from AP's early items; nothing
+    # below runs then, so CTR code locks nothing in this slot's start.
+    if mark_first_win_early(world):
+        return
     target = bootstrap_target(world)
     state = _seat_first_key(world, _base_state(world))
     # A narrow paid Key path may land exactly on the stop threshold. Seed 445
@@ -842,7 +941,8 @@ def bootstrap_start(world) -> None:
         locations=[loc for loc in mw.get_locations(player)
                    if loc.item is not None and loc.address is None])
     if len(_open_empty(world, state)) >= target:
-        _seat_first_win(world, state)
+        if world.ctr_content_plan.get("fixed_items", {}).get("keys"):
+            _seat_first_win(world, state)
         return
     # A player's non_local_items stay out of their own start.
     non_local = set(world.options.non_local_items.value)
