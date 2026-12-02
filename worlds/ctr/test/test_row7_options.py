@@ -3,7 +3,7 @@ default that makes every YAML a plan."""
 import logging
 import unittest
 
-from Options import OptionError
+from Options import OptionError, Visibility
 
 from .. import content_fixed, content_requirements
 from ..Options import ctrAPOptions, CustomTracks, CupTracks, CortexVortexTrack, ap_ctr_option_groups
@@ -65,13 +65,14 @@ class TestOptionSet(unittest.TestCase):
     def test_every_retired_name_is_gone(self):
         self.assertFalse(own_options() & set(RETIRED))
 
-    def test_every_option_has_one_group(self):
+    def test_every_visible_option_has_one_group(self):
         grouped = [cls for classes in ap_ctr_option_groups.values() for cls in classes]
         self.assertEqual(len(grouped), len(set(grouped)))
         hints = ctrAPOptions.type_hints
-        self.assertEqual({cls for name, cls in hints.items() if name in SECTION_2} -
-                         {hints["start_inventory_from_pool"], hints["box_locations"], hints["character_looks"]},
-                         set(grouped))
+        custom_visible = {cls for name, cls in hints.items()
+                          if name in SECTION_2 and name != "start_inventory_from_pool"
+                          and cls.visibility != Visibility.none}
+        self.assertEqual(custom_visible, set(grouped))
 
     def test_defaults_are_the_plan_table(self):
         for name, value in DEFAULTS.items():
