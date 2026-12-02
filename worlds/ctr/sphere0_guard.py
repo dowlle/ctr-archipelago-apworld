@@ -661,8 +661,8 @@ def _single_win_opener(world, state, opening, reached, non_local):
 def _seat_first_win(world, state):
     """Reserve a paid route from an auxiliary or single Crystal arena opening.
 
-    Held-position, Hit and Wumpa checks can fill the opening without making
-    a win reachable. One arena's challenge and its individual Crystals can
+    Held-position, Hit, Wumpa and Itemsanity checks can fill the opening
+    without making a win reachable. One arena's challenge and its individual Crystals can
     also appear wide while every other win still needs several items.
     Keep the opening's free room after paying every copy.
     """
@@ -879,3 +879,10 @@ def bootstrap_start(world) -> None:
             placed = [(item.name, location.name) for item, location in chosen]
     if placed:
         world._ctr_start_bootstrap = getattr(world, "_ctr_start_bootstrap", []) + placed
+        # The openers above can widen the start with auxiliary checks only: on
+        # seed 337034747 (132-track tracker arm) the weapons open twelve
+        # Itemsanity checks, and every exit beyond them needs two Boosts or
+        # three Keys. Backwards fill put Relics on all twelve. The wide start
+        # gets the same paid route to a win as one that was wide before the
+        # bootstrap. It draws only when it seats that route.
+        _seat_first_win(world, _base_state(world))

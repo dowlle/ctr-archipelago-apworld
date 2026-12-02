@@ -772,6 +772,37 @@ class TestAuxiliaryOnlyOpening(unittest.TestCase):
         self.assertIs(sphere0_guard._seat_first_win(world, state), state)
         self.assertEqual(self.snapshot(world), before)
 
+    def test_bootstrap_widened_by_itemsanity_only_still_opens_a_win(self):
+        # 132-track tracker arm, seed 337034747. The start is two Wumpa checks.
+        # The weapons the bootstrap seats open twelve Itemsanity checks and no
+        # win; every exit needs two Boosts or three Keys. Backwards fill put
+        # Relics on all twelve and failed with 79 items left.
+        fixture = Path(__file__).parent / "fixtures" / "itemsanity_start_337034747.json"
+        world = make_world(json.loads(fixture.read_text()), seed=337034747, stop_before="pre_fill")
+        mw, player = world.multiworld, world.player
+        start = sphere0_guard._room(world, sphere0_guard._base_state(world))
+        self.assertEqual(sorted(loc.name for loc in start),
+                         ["Custom Track 108: Reach 10 Wumpa", "Custom Track 127: Reach 10 Wumpa"])
+        pool = list(mw.itempool)
+        call_all(mw, "pre_fill")
+        placed = world._ctr_start_bootstrap
+        self.assertEqual([name for name, _ in placed[-3:]], ["Key"] * 3)
+        self.assertNotIn("Key", [name for name, _ in placed[:-3]])
+        for _, name in placed[-3:]:
+            location = mw.get_location(name, player)
+            self.assertTrue(name.startswith("Itemsanity: "))
+            self.assertTrue(location.locked and any(item is location.item for item in pool))
+        after = sphere0_guard._base_state(world)
+        self.assertTrue(any(loc.can_reach(after) for loc in self.wins(world)))
+        self.assertEqual(len(sphere0_guard._room(world, after)), 151)
+        self.assertFalse(mw.precollected_items[player])
+        distribute_items_restrictive(mw)
+        complete = CollectionState(mw)
+        complete.sweep_for_advancements()
+        self.assertTrue(mw.can_beat_game())
+        self.assertTrue(all(loc.item and loc.can_reach(complete) for loc in mw.get_locations(player)
+                            if loc.address is not None))
+
     def wins(self, world):
         kinds = content_plan.win_kinds(world.ctr_content_plan)
         return [loc for loc in world.multiworld.get_locations(world.player) if loc.address in kinds]

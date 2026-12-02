@@ -1,0 +1,4647 @@
+{
+  "adventure_structure": "trophy_ctr_combined",
+  "boss_loss_easing": 0,
+  "boss_track_assignment": "independent_track",
+  "boss_track_shuffle": 1,
+  "bosses_required_goal": 4,
+  "character_unlocks": 0,
+  "crystal_arenas": [
+    "Nitro Court",
+    "Rampage Ruins",
+    "Rocky Road",
+    "Skull Rock"
+  ],
+  "cup_custom_legs": 2,
+  "cup_sweep_checks": 1,
+  "cup_tracks": "random_repeats",
+  "custom_tracks": [
+    {
+      "author": "Lockheart",
+      "capabilities": {
+        "ai_nav": true,
+        "arcade": true,
+        "checkpoints": 35,
+        "ctr_tokens": true,
+        "relic": false,
+        "super_turbo_pads": true,
+        "time_trial": true,
+        "weapon_crates": 8,
+        "wumpa": true
+      },
+      "content_id": "baby-t-park",
+      "display_name": "Baby T Park",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 2558168,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "be161e0b11aa03505c501b7db012d830405e69e171f84633c2e24ffe9cc3cbf8"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "1a0ff56b51562292ecc30c14e7a2e6d315f641feaa00990d4242abe46434f692"
+        }
+      ],
+      "id": "package/baby-t-park/1.0.2",
+      "laps": 7,
+      "revision": "1.0.2",
+      "uuid": "2c7c7846-2ead-5b8f-a218-beca5792106e"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": true,
+        "super_turbo_pads": true,
+        "time_trial": true,
+        "weapon_crates": 12,
+        "wumpa": false
+      },
+      "content_id": "fuzz-fixture-loop",
+      "display_name": "Fuzz Fixture Loop",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+        }
+      ],
+      "id": "package/fuzz-fixture-loop/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-0504030201ff"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-001",
+      "display_name": "Fuzz Track 001",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a001"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b001"
+        }
+      ],
+      "id": "package/fuzz-001/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000001"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-002",
+      "display_name": "Fuzz Track 002",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a002"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b002"
+        }
+      ],
+      "id": "package/fuzz-002/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000002"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-003",
+      "display_name": "Fuzz Track 003",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a003"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b003"
+        }
+      ],
+      "id": "package/fuzz-003/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000003"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-004",
+      "display_name": "Fuzz Track 004",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a004"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b004"
+        }
+      ],
+      "id": "package/fuzz-004/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000004"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": false
+      },
+      "content_id": "fuzz-005",
+      "display_name": "Fuzz Track 005",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a005"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b005"
+        }
+      ],
+      "id": "package/fuzz-005/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000005"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-006",
+      "display_name": "Fuzz Track 006",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a006"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b006"
+        }
+      ],
+      "id": "package/fuzz-006/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000006"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-007",
+      "display_name": "Fuzz Track 007",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a007"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b007"
+        }
+      ],
+      "id": "package/fuzz-007/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000007"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-008",
+      "display_name": "Fuzz Track 008",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a008"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b008"
+        }
+      ],
+      "id": "package/fuzz-008/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000008"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-009",
+      "display_name": "Fuzz Track 009",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a009"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b009"
+        }
+      ],
+      "id": "package/fuzz-009/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000009"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": false
+      },
+      "content_id": "fuzz-010",
+      "display_name": "Fuzz Track 010",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a00a"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b00a"
+        }
+      ],
+      "id": "package/fuzz-010/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000000a"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-011",
+      "display_name": "Fuzz Track 011",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a00b"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b00b"
+        }
+      ],
+      "id": "package/fuzz-011/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000000b"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-012",
+      "display_name": "Fuzz Track 012",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a00c"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b00c"
+        }
+      ],
+      "id": "package/fuzz-012/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000000c"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-013",
+      "display_name": "Fuzz Track 013",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a00d"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b00d"
+        }
+      ],
+      "id": "package/fuzz-013/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000000d"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-014",
+      "display_name": "Fuzz Track 014",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a00e"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b00e"
+        }
+      ],
+      "id": "package/fuzz-014/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000000e"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": false
+      },
+      "content_id": "fuzz-015",
+      "display_name": "Fuzz Track 015",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a00f"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b00f"
+        }
+      ],
+      "id": "package/fuzz-015/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000000f"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-016",
+      "display_name": "Fuzz Track 016",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a010"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b010"
+        }
+      ],
+      "id": "package/fuzz-016/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000010"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-017",
+      "display_name": "Fuzz Track 017",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a011"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b011"
+        }
+      ],
+      "id": "package/fuzz-017/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000011"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-018",
+      "display_name": "Fuzz Track 018",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a012"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b012"
+        }
+      ],
+      "id": "package/fuzz-018/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000012"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-019",
+      "display_name": "Fuzz Track 019",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a013"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b013"
+        }
+      ],
+      "id": "package/fuzz-019/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000013"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": false
+      },
+      "content_id": "fuzz-020",
+      "display_name": "Fuzz Track 020",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a014"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b014"
+        }
+      ],
+      "id": "package/fuzz-020/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000014"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-021",
+      "display_name": "Fuzz Track 021",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a015"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b015"
+        }
+      ],
+      "id": "package/fuzz-021/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000015"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-022",
+      "display_name": "Fuzz Track 022",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a016"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b016"
+        }
+      ],
+      "id": "package/fuzz-022/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000016"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-023",
+      "display_name": "Fuzz Track 023",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a017"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b017"
+        }
+      ],
+      "id": "package/fuzz-023/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000017"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-024",
+      "display_name": "Fuzz Track 024",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a018"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b018"
+        }
+      ],
+      "id": "package/fuzz-024/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000018"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": false
+      },
+      "content_id": "fuzz-025",
+      "display_name": "Fuzz Track 025",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a019"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b019"
+        }
+      ],
+      "id": "package/fuzz-025/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000019"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-026",
+      "display_name": "Fuzz Track 026",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a01a"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b01a"
+        }
+      ],
+      "id": "package/fuzz-026/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000001a"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-027",
+      "display_name": "Fuzz Track 027",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a01b"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b01b"
+        }
+      ],
+      "id": "package/fuzz-027/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000001b"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-028",
+      "display_name": "Fuzz Track 028",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a01c"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b01c"
+        }
+      ],
+      "id": "package/fuzz-028/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000001c"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-029",
+      "display_name": "Fuzz Track 029",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a01d"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b01d"
+        }
+      ],
+      "id": "package/fuzz-029/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000001d"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": false
+      },
+      "content_id": "fuzz-030",
+      "display_name": "Fuzz Track 030",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a01e"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b01e"
+        }
+      ],
+      "id": "package/fuzz-030/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000001e"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-031",
+      "display_name": "Fuzz Track 031",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a01f"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b01f"
+        }
+      ],
+      "id": "package/fuzz-031/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000001f"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-032",
+      "display_name": "Fuzz Track 032",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a020"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b020"
+        }
+      ],
+      "id": "package/fuzz-032/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000020"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-033",
+      "display_name": "Fuzz Track 033",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a021"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b021"
+        }
+      ],
+      "id": "package/fuzz-033/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000021"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-034",
+      "display_name": "Fuzz Track 034",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a022"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b022"
+        }
+      ],
+      "id": "package/fuzz-034/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000022"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": false
+      },
+      "content_id": "fuzz-035",
+      "display_name": "Fuzz Track 035",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a023"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b023"
+        }
+      ],
+      "id": "package/fuzz-035/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000023"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-036",
+      "display_name": "Fuzz Track 036",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a024"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b024"
+        }
+      ],
+      "id": "package/fuzz-036/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000024"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-037",
+      "display_name": "Fuzz Track 037",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a025"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b025"
+        }
+      ],
+      "id": "package/fuzz-037/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000025"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-038",
+      "display_name": "Fuzz Track 038",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a026"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b026"
+        }
+      ],
+      "id": "package/fuzz-038/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000026"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-039",
+      "display_name": "Fuzz Track 039",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a027"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b027"
+        }
+      ],
+      "id": "package/fuzz-039/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000027"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": false
+      },
+      "content_id": "fuzz-040",
+      "display_name": "Fuzz Track 040",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a028"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b028"
+        }
+      ],
+      "id": "package/fuzz-040/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000028"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-041",
+      "display_name": "Fuzz Track 041",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a029"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b029"
+        }
+      ],
+      "id": "package/fuzz-041/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000029"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-042",
+      "display_name": "Fuzz Track 042",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a02a"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b02a"
+        }
+      ],
+      "id": "package/fuzz-042/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000002a"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-043",
+      "display_name": "Fuzz Track 043",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a02b"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b02b"
+        }
+      ],
+      "id": "package/fuzz-043/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000002b"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-044",
+      "display_name": "Fuzz Track 044",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a02c"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b02c"
+        }
+      ],
+      "id": "package/fuzz-044/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000002c"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": false
+      },
+      "content_id": "fuzz-045",
+      "display_name": "Fuzz Track 045",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a02d"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b02d"
+        }
+      ],
+      "id": "package/fuzz-045/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000002d"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-046",
+      "display_name": "Fuzz Track 046",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a02e"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b02e"
+        }
+      ],
+      "id": "package/fuzz-046/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000002e"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-047",
+      "display_name": "Fuzz Track 047",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a02f"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b02f"
+        }
+      ],
+      "id": "package/fuzz-047/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000002f"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-048",
+      "display_name": "Fuzz Track 048",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a030"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b030"
+        }
+      ],
+      "id": "package/fuzz-048/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000030"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-049",
+      "display_name": "Fuzz Track 049",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a031"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b031"
+        }
+      ],
+      "id": "package/fuzz-049/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000031"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": false
+      },
+      "content_id": "fuzz-050",
+      "display_name": "Fuzz Track 050",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a032"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b032"
+        }
+      ],
+      "id": "package/fuzz-050/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000032"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-051",
+      "display_name": "Fuzz Track 051",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a033"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b033"
+        }
+      ],
+      "id": "package/fuzz-051/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000033"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-052",
+      "display_name": "Fuzz Track 052",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a034"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b034"
+        }
+      ],
+      "id": "package/fuzz-052/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000034"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-053",
+      "display_name": "Fuzz Track 053",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a035"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b035"
+        }
+      ],
+      "id": "package/fuzz-053/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000035"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-054",
+      "display_name": "Fuzz Track 054",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a036"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b036"
+        }
+      ],
+      "id": "package/fuzz-054/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000036"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": false
+      },
+      "content_id": "fuzz-055",
+      "display_name": "Fuzz Track 055",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a037"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b037"
+        }
+      ],
+      "id": "package/fuzz-055/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000037"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-056",
+      "display_name": "Fuzz Track 056",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a038"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b038"
+        }
+      ],
+      "id": "package/fuzz-056/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000038"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-057",
+      "display_name": "Fuzz Track 057",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a039"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b039"
+        }
+      ],
+      "id": "package/fuzz-057/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000039"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-058",
+      "display_name": "Fuzz Track 058",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a03a"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b03a"
+        }
+      ],
+      "id": "package/fuzz-058/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000003a"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-059",
+      "display_name": "Fuzz Track 059",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a03b"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b03b"
+        }
+      ],
+      "id": "package/fuzz-059/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000003b"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": false
+      },
+      "content_id": "fuzz-060",
+      "display_name": "Fuzz Track 060",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a03c"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b03c"
+        }
+      ],
+      "id": "package/fuzz-060/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000003c"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-061",
+      "display_name": "Fuzz Track 061",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a03d"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b03d"
+        }
+      ],
+      "id": "package/fuzz-061/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000003d"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-062",
+      "display_name": "Fuzz Track 062",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a03e"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b03e"
+        }
+      ],
+      "id": "package/fuzz-062/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000003e"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-063",
+      "display_name": "Fuzz Track 063",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a03f"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b03f"
+        }
+      ],
+      "id": "package/fuzz-063/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000003f"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-064",
+      "display_name": "Fuzz Track 064",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a040"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b040"
+        }
+      ],
+      "id": "package/fuzz-064/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000040"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": false
+      },
+      "content_id": "fuzz-065",
+      "display_name": "Fuzz Track 065",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a041"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b041"
+        }
+      ],
+      "id": "package/fuzz-065/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000041"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-066",
+      "display_name": "Fuzz Track 066",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a042"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b042"
+        }
+      ],
+      "id": "package/fuzz-066/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000042"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-067",
+      "display_name": "Fuzz Track 067",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a043"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b043"
+        }
+      ],
+      "id": "package/fuzz-067/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000043"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-068",
+      "display_name": "Fuzz Track 068",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a044"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b044"
+        }
+      ],
+      "id": "package/fuzz-068/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000044"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-069",
+      "display_name": "Fuzz Track 069",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a045"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b045"
+        }
+      ],
+      "id": "package/fuzz-069/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000045"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": false
+      },
+      "content_id": "fuzz-070",
+      "display_name": "Fuzz Track 070",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a046"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b046"
+        }
+      ],
+      "id": "package/fuzz-070/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000046"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-071",
+      "display_name": "Fuzz Track 071",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a047"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b047"
+        }
+      ],
+      "id": "package/fuzz-071/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000047"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-072",
+      "display_name": "Fuzz Track 072",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a048"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b048"
+        }
+      ],
+      "id": "package/fuzz-072/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000048"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-073",
+      "display_name": "Fuzz Track 073",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a049"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b049"
+        }
+      ],
+      "id": "package/fuzz-073/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000049"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-074",
+      "display_name": "Fuzz Track 074",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a04a"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b04a"
+        }
+      ],
+      "id": "package/fuzz-074/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000004a"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": false
+      },
+      "content_id": "fuzz-075",
+      "display_name": "Fuzz Track 075",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a04b"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b04b"
+        }
+      ],
+      "id": "package/fuzz-075/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000004b"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-076",
+      "display_name": "Fuzz Track 076",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a04c"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b04c"
+        }
+      ],
+      "id": "package/fuzz-076/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000004c"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-077",
+      "display_name": "Fuzz Track 077",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a04d"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b04d"
+        }
+      ],
+      "id": "package/fuzz-077/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000004d"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-078",
+      "display_name": "Fuzz Track 078",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a04e"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b04e"
+        }
+      ],
+      "id": "package/fuzz-078/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000004e"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-079",
+      "display_name": "Fuzz Track 079",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a04f"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b04f"
+        }
+      ],
+      "id": "package/fuzz-079/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000004f"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": false
+      },
+      "content_id": "fuzz-080",
+      "display_name": "Fuzz Track 080",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a050"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b050"
+        }
+      ],
+      "id": "package/fuzz-080/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000050"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-081",
+      "display_name": "Fuzz Track 081",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a051"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b051"
+        }
+      ],
+      "id": "package/fuzz-081/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000051"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-082",
+      "display_name": "Fuzz Track 082",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a052"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b052"
+        }
+      ],
+      "id": "package/fuzz-082/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000052"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-083",
+      "display_name": "Fuzz Track 083",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a053"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b053"
+        }
+      ],
+      "id": "package/fuzz-083/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000053"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-084",
+      "display_name": "Fuzz Track 084",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a054"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b054"
+        }
+      ],
+      "id": "package/fuzz-084/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000054"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": false
+      },
+      "content_id": "fuzz-085",
+      "display_name": "Fuzz Track 085",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a055"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b055"
+        }
+      ],
+      "id": "package/fuzz-085/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000055"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-086",
+      "display_name": "Fuzz Track 086",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a056"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b056"
+        }
+      ],
+      "id": "package/fuzz-086/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000056"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-087",
+      "display_name": "Fuzz Track 087",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a057"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b057"
+        }
+      ],
+      "id": "package/fuzz-087/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000057"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-088",
+      "display_name": "Fuzz Track 088",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a058"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b058"
+        }
+      ],
+      "id": "package/fuzz-088/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000058"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-089",
+      "display_name": "Fuzz Track 089",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a059"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b059"
+        }
+      ],
+      "id": "package/fuzz-089/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000059"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": false
+      },
+      "content_id": "fuzz-090",
+      "display_name": "Fuzz Track 090",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a05a"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b05a"
+        }
+      ],
+      "id": "package/fuzz-090/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000005a"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-091",
+      "display_name": "Fuzz Track 091",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a05b"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b05b"
+        }
+      ],
+      "id": "package/fuzz-091/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000005b"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-092",
+      "display_name": "Fuzz Track 092",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a05c"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b05c"
+        }
+      ],
+      "id": "package/fuzz-092/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000005c"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-093",
+      "display_name": "Fuzz Track 093",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a05d"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b05d"
+        }
+      ],
+      "id": "package/fuzz-093/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000005d"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-094",
+      "display_name": "Fuzz Track 094",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a05e"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b05e"
+        }
+      ],
+      "id": "package/fuzz-094/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000005e"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": false
+      },
+      "content_id": "fuzz-095",
+      "display_name": "Fuzz Track 095",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a05f"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b05f"
+        }
+      ],
+      "id": "package/fuzz-095/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000005f"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-096",
+      "display_name": "Fuzz Track 096",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a060"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b060"
+        }
+      ],
+      "id": "package/fuzz-096/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000060"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-097",
+      "display_name": "Fuzz Track 097",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a061"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b061"
+        }
+      ],
+      "id": "package/fuzz-097/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000061"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-098",
+      "display_name": "Fuzz Track 098",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a062"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b062"
+        }
+      ],
+      "id": "package/fuzz-098/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000062"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-099",
+      "display_name": "Fuzz Track 099",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a063"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b063"
+        }
+      ],
+      "id": "package/fuzz-099/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000063"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": false
+      },
+      "content_id": "fuzz-100",
+      "display_name": "Fuzz Track 100",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a064"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b064"
+        }
+      ],
+      "id": "package/fuzz-100/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000064"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-101",
+      "display_name": "Fuzz Track 101",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a065"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b065"
+        }
+      ],
+      "id": "package/fuzz-101/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000065"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-102",
+      "display_name": "Fuzz Track 102",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a066"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b066"
+        }
+      ],
+      "id": "package/fuzz-102/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000066"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-103",
+      "display_name": "Fuzz Track 103",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a067"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b067"
+        }
+      ],
+      "id": "package/fuzz-103/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000067"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-104",
+      "display_name": "Fuzz Track 104",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a068"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b068"
+        }
+      ],
+      "id": "package/fuzz-104/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000068"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": false
+      },
+      "content_id": "fuzz-105",
+      "display_name": "Fuzz Track 105",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a069"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b069"
+        }
+      ],
+      "id": "package/fuzz-105/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000069"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-106",
+      "display_name": "Fuzz Track 106",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a06a"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b06a"
+        }
+      ],
+      "id": "package/fuzz-106/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000006a"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-107",
+      "display_name": "Fuzz Track 107",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a06b"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b06b"
+        }
+      ],
+      "id": "package/fuzz-107/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000006b"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-108",
+      "display_name": "Fuzz Track 108",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a06c"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b06c"
+        }
+      ],
+      "id": "package/fuzz-108/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000006c"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-109",
+      "display_name": "Fuzz Track 109",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a06d"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b06d"
+        }
+      ],
+      "id": "package/fuzz-109/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000006d"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": false
+      },
+      "content_id": "fuzz-110",
+      "display_name": "Fuzz Track 110",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a06e"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b06e"
+        }
+      ],
+      "id": "package/fuzz-110/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000006e"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-111",
+      "display_name": "Fuzz Track 111",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a06f"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b06f"
+        }
+      ],
+      "id": "package/fuzz-111/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000006f"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-112",
+      "display_name": "Fuzz Track 112",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a070"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b070"
+        }
+      ],
+      "id": "package/fuzz-112/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000070"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-113",
+      "display_name": "Fuzz Track 113",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a071"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b071"
+        }
+      ],
+      "id": "package/fuzz-113/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000071"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-114",
+      "display_name": "Fuzz Track 114",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a072"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b072"
+        }
+      ],
+      "id": "package/fuzz-114/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000072"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": false
+      },
+      "content_id": "fuzz-115",
+      "display_name": "Fuzz Track 115",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a073"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b073"
+        }
+      ],
+      "id": "package/fuzz-115/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000073"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-116",
+      "display_name": "Fuzz Track 116",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a074"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b074"
+        }
+      ],
+      "id": "package/fuzz-116/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000074"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-117",
+      "display_name": "Fuzz Track 117",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a075"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b075"
+        }
+      ],
+      "id": "package/fuzz-117/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000075"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-118",
+      "display_name": "Fuzz Track 118",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a076"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b076"
+        }
+      ],
+      "id": "package/fuzz-118/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000076"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-119",
+      "display_name": "Fuzz Track 119",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a077"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b077"
+        }
+      ],
+      "id": "package/fuzz-119/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000077"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": false
+      },
+      "content_id": "fuzz-120",
+      "display_name": "Fuzz Track 120",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a078"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b078"
+        }
+      ],
+      "id": "package/fuzz-120/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000078"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-121",
+      "display_name": "Fuzz Track 121",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a079"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b079"
+        }
+      ],
+      "id": "package/fuzz-121/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000079"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-122",
+      "display_name": "Fuzz Track 122",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a07a"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b07a"
+        }
+      ],
+      "id": "package/fuzz-122/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000007a"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-123",
+      "display_name": "Fuzz Track 123",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a07b"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b07b"
+        }
+      ],
+      "id": "package/fuzz-123/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000007b"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-124",
+      "display_name": "Fuzz Track 124",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a07c"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b07c"
+        }
+      ],
+      "id": "package/fuzz-124/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000007c"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": false
+      },
+      "content_id": "fuzz-125",
+      "display_name": "Fuzz Track 125",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a07d"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b07d"
+        }
+      ],
+      "id": "package/fuzz-125/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000007d"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-126",
+      "display_name": "Fuzz Track 126",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a07e"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b07e"
+        }
+      ],
+      "id": "package/fuzz-126/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000007e"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-127",
+      "display_name": "Fuzz Track 127",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a07f"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b07f"
+        }
+      ],
+      "id": "package/fuzz-127/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-00000000007f"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-128",
+      "display_name": "Fuzz Track 128",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a080"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b080"
+        }
+      ],
+      "id": "package/fuzz-128/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000080"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": true,
+        "relic": true,
+        "time_trial": true,
+        "wumpa": true
+      },
+      "content_id": "fuzz-129",
+      "display_name": "Fuzz Track 129",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a081"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b081"
+        }
+      ],
+      "id": "package/fuzz-129/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000081"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": false,
+        "time_trial": true,
+        "wumpa": false
+      },
+      "content_id": "fuzz-130",
+      "display_name": "Fuzz Track 130",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000a082"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000b082"
+        }
+      ],
+      "id": "package/fuzz-130/1.0",
+      "laps": 3,
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-000000000082"
+    }
+  ],
+  "death_link_send": [],
+  "deathlink_amnesty": 3,
+  "garage_requirement_level": "very_high",
+  "goal_wumpa": 4784,
+  "item_box_count": 19,
+  "itemboxsanity": 29,
+  "itemsanity": 1,
+  "lap_completion_checks": 1,
+  "letters_per_track": 1,
+  "logic_difficulty": "hard",
+  "one_lap_cups": 0,
+  "oxide_1_optional": "optional",
+  "oxide_final_track": "oxide_station",
+  "pad_hints_progression_only": 0,
+  "penta_stats": "pal",
+  "podium_rungs": [
+    "finish_any",
+    "finish_on_podium"
+  ],
+  "progression_balancing": 22,
+  "progressive_boost": "shared_global",
+  "progressive_starting_wumpa": 2,
+  "progressive_stats": "shared_global",
+  "racer_locked_pads": 6,
+  "relic_perfect_checks": 1,
+  "required_entries": [
+    "baby-t-park",
+    "fuzz-040",
+    "fuzz-090",
+    "fuzz-130"
+  ],
+  "shop_trap_items": "fake_names",
+  "shortcut_knowledge": "hard",
+  "shuffle_gems": 0,
+  "spoiler_items": 1,
+  "tracker_pad_launch": 0,
+  "trap_display": "as_progression",
+  "trap_fill_percentage": 66,
+  "turbo_grant": 1,
+  "warp_pad_item_display": "by_reward_type",
+  "warppad_unlock_requirements": "random_without_4_keys",
+  "wumpa_check": "per_track",
+  "wumpa_shop_logic_scale": 84,
+  "wumpa_shop_prices": 167,
+  "wumpa_shop_slots": 13,
+  "wumpasanity": "both"
+}
