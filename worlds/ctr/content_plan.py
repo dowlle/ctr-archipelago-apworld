@@ -300,45 +300,47 @@ def canonical(value):
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
 
 
-def resolve_packages(raw, where="custom_tracks", *, historical=False, dropped=None, use_fill=False):
+def apply_track_fill(package):
+    """Resolve the bundled families for one admitted, new-room descriptor."""
+    caps = package["capabilities"]
+    if "relic_files" in package or "fill" in package:
+        return package
+    key = destinations.canonical_track_key(package["content_id"])
+    lev, vrm = package["files"]
+    fill = track_fill.for_new_room(key, lev["sha256"], package["laps"], vrm["sha256"])
+    if not fill:
+        return package
+    # Older descriptors can omit the fruit count. A record pinned to both
+    # bytes with fruit placements already verifies the absence of that family.
+    fruit_count = caps.get("fruit_crates")
+    verified_no_crates = "vrm_sha256" in fill and bool(fill["families"]["fruit_crates"])
+    fill = track_fill.select_families(
+        fill, time=caps["time_trial"] and not caps["relic"],
+        weapons=caps.get("weapon_crates") == 0,
+        letters=caps["arcade"] and not caps["ctr_tokens"],
+        fruit=fruit_count == 0 or (fruit_count is None and verified_no_crates))
+    if not fill:
+        return package
+    caps = dict(caps)
+    resolved = dict(package, capabilities=caps, fill=fill)
+    if track_fill.time_crates(fill):
+        caps["relic"] = True
+        resolved["relic_targets"] = {tier: fill["relic_targets"][tier] for tier in track_fill.TIERS}
+    fruit_crates = len(fill["families"]["fruit_crates"])
+    if fruit_crates:
+        caps["fruit_crates"] = 0
+        if fruit_crates >= 2:
+            caps["wumpa"] = True
+    return resolved
+
+
+def resolve_packages(raw, where="custom_tracks", *, historical=False, dropped=None):
     """Admit any complete descriptor (#133 PR 2); bytes are checked by native."""
     try:
         packages = custom_packages.admit_all(raw, where, yaml_input=where == "custom_tracks",
                                              historical=historical, dropped=dropped)
-        if where == "custom_tracks" and not historical and use_fill:
-            for package in packages:
-                caps = package["capabilities"]
-                if "relic_files" in package:
-                    continue
-                key = destinations.canonical_track_key(package["content_id"])
-                fill = track_fill.bundled(key, package["files"][0]["sha256"], package["laps"],
-                                          package["files"][1]["sha256"])
-                if not fill:
-                    continue
-                # Every family the room uses must be absent on the measured
-                # LEV; a copy never stands beside the track's own objects. Each
-                # family is chosen on its own, so a descriptor without a
-                # measured weapon count still keeps its time crates.
-                # Older YAML exports omit the fruit count. A catalogued fruit
-                # fill for the exact LEV and VRM pair already verifies zero.
-                fruit_count = caps.get("fruit_crates")
-                verified_no_crates = ("vrm_sha256" in fill and bool(fill["families"]["fruit_crates"]))
-                fill = track_fill.select_families(
-                    fill, time=caps["time_trial"] and not caps["relic"],
-                    weapons=caps.get("weapon_crates") == 0,
-                    letters=caps["arcade"] and not caps["ctr_tokens"],
-                    fruit=fruit_count == 0 or (fruit_count is None and verified_no_crates))
-                if not fill:
-                    continue
-                if track_fill.time_crates(fill):
-                    caps["relic"] = True
-                    package["relic_targets"] = {tier: fill["relic_targets"][tier] for tier in track_fill.TIERS}
-                fruit_crates = len(fill["families"]["fruit_crates"])
-                if fruit_crates:
-                    caps["fruit_crates"] = 0
-                    if fruit_crates >= 2:
-                        caps["wumpa"] = True
-                package["fill"] = fill
+        if where == "custom_tracks" and not historical:
+            packages = [apply_track_fill(package) for package in packages]
         return packages
     except custom_packages.PackageError as exc:
         if where == "custom_tracks":
@@ -1540,7 +1542,7 @@ def draw_plan(world, key_estimate=True):
     # the character options. They take no draw.
     forced_options.raise_if_starting_as_removed_oxide(world)
     forced_options.warn_racer_locked_pads_boolean_normalized(world)
-    packages = resolve_packages(list(o.custom_tracks.value), use_fill=bool(o.track_fill.value))
+    packages = resolve_packages(list(o.custom_tracks.value))
     # New rooms carry measured turbo metadata for this exact LEV. Persisted
     # rooms keep their descriptor, including the historical missing-field floor.
     from . import country_speedway, toasty_terrace
@@ -1583,9 +1585,7 @@ def draw_plan(world, key_estimate=True):
         error(f"track_modes names {', '.join(unknown)}, which is not a track of this seed.")
     candidates = []
     for track, package, addressing in pool:
-        placed = "named_block" in addressing and (
-            track_origins.has_filled_letters(package)
-            or o.placed_track_letters.value and track_origins.has_letter_placements(package))
+        placed = "named_block" in addressing and track_origins.uses_placed_letters(package)
         supported = supported_modes(track["origin"], package, placed)
         wanted = next((overrides[name] for name in track_names(track, package, reserved) if name in overrides), None)
         if wanted is None:
@@ -1796,8 +1796,7 @@ def draw_plan(world, key_estimate=True):
     for track in chosen:
         if "named_block" in track and "ctr" in track["modes"]:
             package = package_by_id[track["package_id"]]
-            placed = (track_origins.has_filled_letters(package)
-                      or o.placed_track_letters.value and track_origins.has_letter_placements(package))
+            placed = track_origins.uses_placed_letters(package)
             if placed:
                 track["placed_letters"] = True
             if o.track_origin_letters.value:
@@ -2344,18 +2343,16 @@ def draw_plan(world, key_estimate=True):
         error("Gem goal exceeds the selected distinct base Gem colours.")
     requirements += boss_requirements
     entries += boss_entries
-    if o.track_fill.value:
-        relic_tracks = {entry["track_id"] for entry in entries
-                        if entry["kind"] == "track" and "relic" in entry["modes"]}
-        for package in packages:
-            fill = package.get("fill")
-            if not fill or package_track_id(package) in relic_tracks:
-                continue
-            # Only discard time-only fill. Other families can serve Trophy
-            # and CTR Challenge even when the pad has no scheduled Relic Race.
-            if not any(fill["families"][name] for name in ("weapon_crates", "letters", "fruit_crates")):
-                del package["fill"], package["relic_targets"]
-                package["capabilities"]["relic"] = False
+    relic_tracks = {entry["track_id"] for entry in entries
+                    if entry["kind"] == "track" and "relic" in entry["modes"]}
+    for package in packages:
+        fill = package.get("fill")
+        if not track_fill.time_crates(fill) or package_track_id(package) in relic_tracks:
+            continue
+        # Other families can serve Trophy and CTR Challenge without Relic Race.
+        if not any(fill["families"][name] for name in ("weapon_crates", "letters", "fruit_crates")):
+            del package["fill"], package["relic_targets"]
+            package["capabilities"]["relic"] = False
     pad_record = dict(mode=content_requirements.MODES[unlock_mode])
     plan = dict(version=1, packages=[p for p in packages if any(t.get("package_id") == p["id"] for t in plan_tracks)],
                 tracks=plan_tracks, entries=entries, pads=pads, encounters=encounters, requirements=requirements,

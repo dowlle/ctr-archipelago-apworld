@@ -60,7 +60,8 @@ class PackageEnvironmentTests(unittest.TestCase):
         prefix = "ctr/data/track_fill/"
         source = WORLD / "data" / "track_fill"
         index = json.loads((source / "index.json").read_bytes())
-        files = {"index.json", *(f"{key}/{sha[:16]}.json" for key, pins in index.items() for sha in pins)}
+        files = {"index.json", "reviewed_pairs.json",
+                 *(f"{key}/{sha[:16]}.json" for key, pins in index.items() for sha in pins)}
         with zipfile.ZipFile(self.archive) as packed:
             self.assertEqual({name.removeprefix(prefix) for name in packed.namelist()
                               if name.startswith(prefix)}, files)

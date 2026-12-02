@@ -208,8 +208,9 @@ class TestDescribe(SoloTestCase):
         result = last(events)
         self.assertEqual(result["event"], "result")
         names = [o["name"] for o in result["options"]]
-        self.assertNotIn("character_looks", names)
-        self.assertEqual(set(names), set(ctrAPOptions.type_hints) - {"character_looks"})
+        hidden = {"character_looks", "track_fill", "placed_track_letters"}
+        self.assertFalse(hidden & set(names))
+        self.assertEqual(set(names), set(ctrAPOptions.type_hints) - hidden)
         overlay = result["overlay"]
         overlay_names = [n for g in overlay["groups"] for n in g["options"]]
         self.assertFalse(set(overlay_names) - set(names), "overlay names an option the world does not have")
@@ -236,8 +237,9 @@ class TestDescribe(SoloTestCase):
         left_out = overlay["left_out"]
         self.assertEqual(len(shown), len(set(shown)), "an option sits in two groups")
         self.assertFalse(set(shown) & set(left_out), "an option is both shown and left out")
-        self.assertNotIn("character_looks", set(shown) | set(left_out))
-        self.assertEqual(set(shown) | set(left_out), set(ctrAPOptions.type_hints) - {"character_looks"},
+        hidden = {"character_looks", "track_fill", "placed_track_letters"}
+        self.assertFalse(hidden & (set(shown) | set(left_out)))
+        self.assertEqual(set(shown) | set(left_out), set(ctrAPOptions.type_hints) - hidden,
                          "place every new option in a group or give it a left_out reason")
         for name, reason in left_out.items():
             self.assertTrue(reason.strip(), name)

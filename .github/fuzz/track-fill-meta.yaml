@@ -5,7 +5,6 @@
 # the filled crates no AP box takes over, so both vary too.
 Crash Team Racing:
   accessibility: full
-  track_fill: true
   race_mode_order: {fixed: 1, per_pad: 1}
   relic_perfect_checks: true
   item_box_count: {0: 1, 15: 2, 50: 1}

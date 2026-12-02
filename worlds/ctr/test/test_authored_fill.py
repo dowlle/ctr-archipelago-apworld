@@ -28,6 +28,7 @@ def jb_package(weapon_crates=0):
     package.update(content_id=JB, display_name="N-Gage Jungle Boogie", id=f"package/{JB}/1.0.0",
                    revision="1.0.0", evidence=[], laps=3)
     package["files"][0]["sha256"] = JB_LEV
+    package["files"][1]["sha256"] = "73095c1261541884f9046104134c5c0ff2d95b917cfd847cad2cef687b138e0f"
     return package
 
 
@@ -119,12 +120,12 @@ def test_no_fill_without_a_measured_crateless_lev(weapon_crates):
     assert "fill" not in world.ctr_content_plan["packages"][0]
 
 
-def test_switch_off_keeps_todays_room():
+def test_legacy_off_uses_automatic_jungle_boogie_content():
     options = box_options(custom=[jb_package()])
     off = make_world(options, seed=3).fill_slot_data()
     assert make_world(dict(options, track_fill=False), seed=3).fill_slot_data() == off
-    assert "fill" not in off["content_plan"]["packages"][0]
-    assert off["schema_version"] == 18
+    assert "fill" in off["content_plan"]["packages"][0]
+    assert off["schema_version"] == 19
 
 
 def test_generator_keeps_authored_files(tmp_path):

@@ -234,3 +234,15 @@ def bundled(key, lev_sha, laps, vrm_sha=None):
     if fill["fill_sha256"] != pin["fill_sha256"] or fill.get("vrm_sha256") != pin.get("vrm_sha256"):
         raise ValueError("bundled track fill differs from its generated catalogue pin")
     return fill
+
+
+@lru_cache(maxsize=1)
+def _reviewed_pairs():
+    return json.loads(pkgutil.get_data(__package__, "data/track_fill/reviewed_pairs.json"))
+
+
+def for_new_room(key, lev_sha, laps, vrm_sha):
+    """Only exact pairs cleared by the revision audit get automatic fill."""
+    if not vrm_sha or _reviewed_pairs().get(key, {}).get(lev_sha) != vrm_sha:
+        return None
+    return bundled(key, lev_sha, laps, vrm_sha)

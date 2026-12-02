@@ -2,7 +2,8 @@
   "acid-lake": {
     "e2a9e1daaf89ebd499d657462d19ae9c0be488f18c04d1e391d4abb6e5e791a6": {
       "laps": 3,
-      "fill_sha256": "9d17023b09b690afca6cb0c67bfcfc250ed06a4c3cd2b89eb8634b43193c908f"
+      "fill_sha256": "2593e2ed697053870b3cc10543f02524231424631580d9c36db8f50eda05935e",
+      "vrm_sha256": "0d75e1e0da02092c09728b3c38aef8eff0d5170fb626b7db48fa7a885a9429af"
     }
   },
   "ancient-lake": {

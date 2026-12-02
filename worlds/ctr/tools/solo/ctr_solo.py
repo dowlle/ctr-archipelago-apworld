@@ -501,7 +501,7 @@ def describe(paths: Paths, yaml_path: str | None = None) -> dict:
     cls = world_class()
     options = [describe_option(name, option)
                for name, option in cls.options_dataclass.type_hints.items()
-               if name != "character_looks"]
+               if name not in ("character_looks", "track_fill", "placed_track_letters")]
     overlay = load_overlay(paths)
     doc = read_player_yaml(yaml_path) if yaml_path else {}
     from worlds.ctr.legacy_yaml import migrate_box_count
@@ -818,6 +818,8 @@ def prepare_yaml(paths: Paths, source: str, name: str | None, settings: list[str
 
 def _prepare_document(paths, original, source, name, settings, stamp, tracks):
     doc = apply_overrides(original, name, settings)
+    for key in ("track_fill", "placed_track_letters"):
+        doc[GAME].pop(key, None)
     if tracks:
         doc = apply_tracks(paths, doc, tracks["assets"], tracks["picked"], tracks["guaranteed"], tracks["page"])
     doc[GAME].update(json.loads(json.dumps(SOLO_FORCED)))
@@ -1439,7 +1441,8 @@ def _relic_only_pins(paths: Paths) -> set:
 def installed_tracks(paths: Paths, assets: str, listed=()) -> list:
     """Admitted revisions resolved from the shared store or legacy room folders."""
     admit = _world_module("custom_packages").admit
-    supported = _world_module("content_plan").supported_modes
+    plan = _world_module("content_plan")
+    origins = _world_module("track_origins")
     destinations = _world_module("destinations")
     tizi_madness = _world_module("tizi_madness")
     tracks_root = os.path.join(assets, "tracks")
@@ -1478,14 +1481,21 @@ def installed_tracks(paths: Paths, assets: str, listed=()) -> list:
             continue
         seen.add(identity)
         descriptor = _with_installed_relic_revision(tracks_root, descriptor)
-        modes = supported("custom", descriptor)
+        effective = plan.apply_track_fill(descriptor)
+        placed = destinations.named_track(key) and origins.uses_placed_letters(effective)
+        modes = plan.supported_modes("custom", effective, placed)
+        missing = []
+        if "relic" not in modes and effective["capabilities"]["time_trial"]:
+            missing.append("Relic Race needs verified crates, targets and a start for this edition.")
+        if "ctr" not in modes and "trophy" in modes:
+            missing.append("CTR Challenge needs verified letters for this edition.")
         row = {"id": descriptor["id"], "track_id": f"custom/{key}/{revision}", "content_id": key,
                "revision": revision, "display_name": descriptor["display_name"],
                "author": descriptor["author"], "laps": descriptor["laps"],
-               "modes": modes, "race_modes": modes + (["time_trial"] if descriptor["capabilities"]["time_trial"] else []),
-               "time_trial": descriptor["capabilities"]["time_trial"], "seed_usable": bool(modes),
+               "modes": modes, "race_modes": modes + (["time_trial"] if effective["capabilities"]["time_trial"] else []),
+               "time_trial": effective["capabilities"]["time_trial"], "seed_usable": bool(modes),
                "source": source, "build": _build_tag(descriptor), "origin": _build_origin(shared, descriptor),
-               "descriptor": descriptor, "_folder": shared}
+               "descriptor": descriptor, "mode_reason": " ".join(missing), "_folder": shared}
         result.append(row)
     # Cuts of one package (one package uuid and version, other files) are one
     # track, as the client's store scan folds them (A3-29): the newest
