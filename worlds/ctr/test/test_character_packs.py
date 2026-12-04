@@ -336,7 +336,7 @@ class TestTrackerAndFill(unittest.TestCase):
             with self.subTest(seed=seed):
                 distribute_items_restrictive(mw)
                 self.assertTrue(mw.can_beat_game())
-                characters.verify_room_no_self_lock(mw)
+                self.assertTrue(mw.fulfills_accessibility())
                 locks = world.ctr_racer_locks
                 by_code = {c["location"]: c for c in world.ctr_content_plan["checks"]}
                 for loc in mw.get_filled_locations(1):

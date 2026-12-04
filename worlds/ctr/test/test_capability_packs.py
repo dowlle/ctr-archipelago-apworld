@@ -808,7 +808,6 @@ class TestTrackerAndFill(unittest.TestCase):
 
     def test_seeds_fill_and_beat(self):
         from Fill import distribute_items_restrictive
-        from .. import characters
         modes = ("shared_global", "per_character")
         filled = 0
         for seed in range(8):
@@ -826,7 +825,7 @@ class TestTrackerAndFill(unittest.TestCase):
             with self.subTest(seed=seed):
                 distribute_items_restrictive(mw)
                 self.assertTrue(mw.can_beat_game())
-                characters.verify_room_no_self_lock(mw)
+                self.assertTrue(mw.fulfills_accessibility())
                 filled += 1
         self.assertGreaterEqual(filled, 6)
 
