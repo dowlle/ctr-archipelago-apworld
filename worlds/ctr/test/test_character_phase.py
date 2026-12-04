@@ -345,10 +345,7 @@ class TestAlpha6BooleanCompatibility(unittest.TestCase):
 
 
 class TestSelfLockInvariant(CTRTestBase):
-    """Issue #209's named hazard: a fill that places racer X's unlock item
-    behind a pad requiring racer X. `verify_no_self_lock` re-derives the
-    invariant from the FILLED multiworld; these drive a real fill so the check
-    runs against real placements rather than a constructed example."""
+    """Run the standard AP world checks with racer locks enabled (#209)."""
 
     options = {"racer_locked_pads": True}
 
@@ -364,10 +361,7 @@ class TestRacerLockedSeedsFill(unittest.TestCase):
             with self.subTest(seed=seed):
                 mw = _build(seed, racer_locked_pads=True, accessibility="full")
                 distribute_items_restrictive(mw)
-                state = mw.get_all_state(False)
-                unreachable = [loc.name for loc in mw.get_locations()
-                               if not loc.can_reach(state)]
-                self.assertEqual(unreachable, [])
+                self.assertTrue(mw.fulfills_accessibility())
 
 
 # ---------------------------------------------------------------------------

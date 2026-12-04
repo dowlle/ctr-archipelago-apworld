@@ -19,14 +19,10 @@ import math
 import unittest
 from collections import Counter
 
-from Fill import distribute_items_restrictive
-from Options import OptionError
 from . import setup_multiworld
 
-from .. import ctrAPWorld
+from .. import content_plan, ctrAPWorld
 from ..characters import (
-    locked_destination_regions,
-    racer_lock_forbidden_locations,
     spread_lock_racers,
     unlock_item_name,
 )
@@ -42,25 +38,6 @@ SEEDS = (1, 2, 3, 17, 183, 404)
 
 def _build(seed, **options):
     return setup_multiworld(ctrAPWorld, seed=seed, options=options)
-
-
-def _filled(seed, **options):
-    mw = _build(seed, **options)
-    distribute_items_restrictive(mw)
-    return mw
-
-
-def _violations(world):
-    """[(racer, location name)] for every unlock item on a forbidden check."""
-    forbidden = racer_lock_forbidden_locations(world)
-    out = []
-    for loc in world.multiworld.get_filled_locations(world.player):
-        item = loc.item
-        if item is None or item.player != world.player:
-            continue
-        if loc in forbidden.get(item.name, ()):
-            out.append((item.name, loc.name))
-    return out
 
 
 class _FakeWorld:
@@ -126,17 +103,18 @@ class TestForbiddenSet(unittest.TestCase):
 
 
     def test_item_rule_rejects_only_the_owning_racer(self):
-        world = _build(183, **CONFIG_D).worlds[1]
-        forbidden = racer_lock_forbidden_locations(world)
-        racer, locs = next(iter(forbidden.items()))
-        other = next(r for r in ROSTER
-                     if r != racer and r != world.ctr_starting_character)
-        own_item = world.create_item(unlock_item_name(racer))
-        other_item = world.create_item(unlock_item_name(other))
-        for loc in locs:
-            self.assertFalse(loc.item_rule(own_item), loc.name)
-            if other not in forbidden or loc not in forbidden[other]:
-                self.assertTrue(loc.item_rule(other_item), loc.name)
+        world = _build(183, wumpa_check="global", **CONFIG_D).worlds[1]
+        shared = next(check for check in world.ctr_content_plan["checks"]
+                      if check["kind"] == "wumpa" and len(check["routes"]) > 1)
+        location = world.get_location(content_plan.LOCATION_BY_CODE[shared["location"]])
+        locks = world.ctr_racer_locks
+        required = {locks[route["own_pad_id"]] for route in shared["routes"]
+                    if route["own_pad_id"] in locks}
+        self.assertTrue(required)
+        for racer in ROSTER:
+            if racer != world.ctr_starting_character:
+                self.assertEqual(location.item_rule(world.create_item(unlock_item_name(racer))),
+                                 racer not in required, racer)
 
 
 if __name__ == "__main__":

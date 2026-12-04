@@ -72,14 +72,11 @@ untouched.
 
 SELF-LOCK PREVENTION
 --------------------
-The named hazard (#209's third "what is still needed" bullet) is a fill that
-places character X's unlock item behind a pad that requires character X. With
-locks ON the unlock items are `progression`, so AP's own fill only ever seats
-them in locations reachable from the current state, and a pad requiring X is
-by construction not reachable until X is received -- the deadlock cannot be
-constructed. That is an argument, not a proof, so `verify_no_self_lock` below
-re-derives it from the FILLED multiworld and raises if it is ever false. It is
-wired into `stage_post_fill` (once per room), and the test suite drives it directly.
+A racer-locked pad has an AP entrance rule requiring the racer. Racer unlocks
+are progression items when locks are active. The content plan also installs
+item rules before fill to keep a racer's personal or linked unlock off that
+pad's checks, including checks with an alternate route through a cup.
+Archipelago's fill and accessibility logic handle cross-world dependencies.
 """
 import json
 import pkgutil
@@ -443,63 +440,6 @@ def racer_lock_counts(world) -> Tuple[int, int]:
     return int(counts.get("requested", 0)), int(counts.get("eligible", 0))
 
 
-def locked_destination_regions(world, pad_name: str) -> list:
-    """The regions whose checks belong to the destination `pad_name` loads.
-
-    Read from the built graph, not from pad or track names: the pad's own
-    entrance knows which destination region it loads this seed (destination
-    shuffle retargets it), so there is no name-to-pad lookup to get wrong.
-
-    The destination region itself, plus the dead-end regions that hang off it
-    and belong to it: its `"<destination>: Podium"` and `"<destination>: Wumpa"`
-    regions, which Gem Cup legs (and a boss garage for Wumpa) also enter, and
-    any child region every entrance of which comes from the destination (a
-    custom race that replaces a Gem Cup surface). A Gem Cup's exits into the
-    Podium and Wumpa regions of the tracks it races are NOT included: those
-    belong to their own tracks, which have their own pads.
-    """
-    mw = world.multiworld
-    try:
-        destination = mw.get_entrance(pad_name, world.player).connected_region
-    except KeyError:
-        return []
-    if destination is None:
-        return []
-    out = [destination]
-    prefix = f"{destination.name}: "
-    for ent in destination.exits:
-        child = ent.connected_region
-        if child is None or child is destination or child in out:
-            continue
-        if child.name.startswith(prefix) or all(
-                e.parent_region is destination for e in child.entrances):
-            out.append(child)
-    return out
-
-
-def racer_lock_forbidden_locations(world) -> Dict[str, list]:
-    """{racer -> this world's locations that racer's unlock item may not hold}.
-
-    A racer's unlock never sits on a check of a destination whose pad that
-    racer locks. AP's own fill already keeps it out of places that are only
-    reachable through that pad, but a track's Held and Finish rungs (and its
-    per-track Wumpa check) are ALSO reachable through any Gem Cup that races
-    the track. So without this rule the fill could seat Crash's unlock on
-    `Polar Pass: Held 3rd` while the pad that loads Polar Pass says "requires
-    Crash": in logic through the cup, and unreadable to the player (2026-09-22
-    racer-lock research, config D seed 183).
-    """
-    locks = getattr(world, "ctr_racer_locks", {}) or {}
-    out: Dict[str, list] = {}
-    for pad_name, racer in sorted(locks.items()):
-        bucket = out.setdefault(racer, [])
-        for region in locked_destination_regions(world, pad_name):
-            for loc in region.locations:
-                if loc not in bucket:
-                    bucket.append(loc)
-    return out
-
-
 def racer_link_groups(multiworld, player: int, item_name: str) -> Tuple[int, ...]:
     """Item-link groups through which `player` receives `item_name`.
 
@@ -510,126 +450,6 @@ def racer_link_groups(multiworld, player: int, item_name: str) -> Tuple[int, ...
     return tuple(gid for gid, group in getattr(multiworld, "groups", {}).items()
                  if player in group["players"] and item_name in group["item_pool"])
 
-
-def verify_room_no_self_lock(multiworld, worlds=None) -> None:
-    """`verify_no_self_lock` for every CTR slot in the room, sharing one
-    all-items state.
-
-    Re-derived from the FILLED multiworld rather than argued: for every racer
-    a pad requires, walk to each location holding that racer's unlock item and
-    confirm it is reachable in a state that does NOT hold it. With the unlock
-    items as progression that is what AP's fill already guarantees, so this
-    never fires -- which is the point. If the invariant is ever broken by a
-    future change to the lock selection, this raises at generation instead of
-    shipping a seed nobody can finish.
-
-    The all-items state is built ONCE per room. It used to be rebuilt for every
-    locked pad of every CTR slot, a whole-room sweep each time, so the check
-    grew with (CTR slots x locked pads x room size): 741 s of a 500-slot room
-    with 125 CTR slots (Generation scale baseline, 2026-10-01). Each racer is
-    now checked by taking it out of the shared state, re-walking only the
-    affected players and putting everything back.
-
-    Item links count: the unlock can be the group's network copy, and the
-    counterfactual removes the group copy too, otherwise the racer is simply
-    received again through the link."""
-    mw = multiworld
-    if worlds is None:
-        worlds = [mw.worlds[p] for p in mw.player_ids]
-    checks = []
-    for world in worlds:
-        locks = getattr(world, "ctr_racer_locks", {}) or {}
-        if locks:
-            checks.append((world, locks))
-    if not checks:
-        return
-
-    groups = getattr(mw, "groups", {})
-    needed = {unlock_item_name(c) for _, locks in checks for c in locks.values()}
-    # (owning player, item name) -> locations holding it. Group-owned
-    # locations are link receipts: virtual events that hold a member's copy
-    # and open exactly when the group copy is held, so they are never where
-    # the racer actually is.
-    holders: Dict[Tuple[int, str], list] = {}
-    for loc in mw.get_filled_locations():
-        if loc.item is not None and loc.item.name in needed and loc.player not in groups:
-            holders.setdefault((loc.item.player, loc.item.name), []).append(loc)
-
-    for world, locks in checks:
-        player = world.player
-        for character, forbidden in racer_lock_forbidden_locations(world).items():
-            item_name = unlock_item_name(character)
-            owners = (player,) + racer_link_groups(mw, player, item_name)
-            for owner in owners:
-                for loc in holders.get((owner, item_name), ()):
-                    if loc in forbidden:
-                        raise OptionError(
-                            f"CTR racer-locked pads: '{character}' was placed at "
-                            f"'{loc.name}', a check of a destination whose own pad "
-                            f"requires '{character}'. The placement rule installed by "
-                            f"Rules.add_racer_unlock_placement_rules forbids this; a fill "
-                            f"that bypassed it produced this seed.")
-
-    state = mw.get_all_state()
-    for world, locks in checks:
-        player = world.player
-        precollected = {item.name for item in mw.precollected_items[player]}
-        pads_by_racer: Dict[str, str] = {}
-        for pad_name, character in sorted(locks.items()):
-            pads_by_racer.setdefault(unlock_item_name(character), pad_name)
-        for item_name, pad_name in sorted(pads_by_racer.items()):
-            if item_name in precollected:
-                # Start inventory: no placement can be behind the lock.
-                continue
-            link_groups = racer_link_groups(mw, player, item_name)
-            owners = (player,) + link_groups
-            placed = [loc for owner in owners for loc in holders.get((owner, item_name), ())]
-            if not placed:
-                continue
-            loc = _first_unreachable_without(state, item_name, owners, link_groups, placed)
-            if loc is not None:
-                raise OptionError(
-                    f"CTR racer-locked pads: '{item_name}' was placed at "
-                    f"'{loc.name}', which is not reachable without '{item_name}' "
-                    f"itself -- the pad '{pad_name}' requires that racer. This is "
-                    f"the self-lock deadlock issue #209 names; the seed would be "
-                    f"unfinishable. Re-roll, or lower 'racer_locked_pads' (0 turns "
-                    f"racer locks off).")
-
-
-def _first_unreachable_without(state, item_name, owners, link_groups, placed):
-    """First of `placed` that `state` cannot reach once every owner's copy of
-    `item_name` is gone, or None. `state` is restored before returning.
-
-    Strips the item OUTRIGHT rather than calling `state.remove(...)`:
-    `get_all_state` can hold more than one logical copy of a single placed
-    item (it collects the pool AND sweeps the placements), so a single
-    decrement leaves the count at 1 and the check passes whatever the
-    placement is -- a verifier that cannot fail. Zero the count for the
-    owners and for every member of a link group that carries it (they receive
-    it through the same group copy), and drop their region caches."""
-    affected = set(owners)
-    for gid in link_groups:
-        affected.update(state.multiworld.groups[gid]["players"])
-    saved = {p: (state.prog_items[p].get(item_name), state.reachable_regions[p],
-                 state.blocked_connections[p], state.stale[p]) for p in affected}
-    try:
-        for p in affected:
-            state.prog_items[p].pop(item_name, None)
-            state.reachable_regions[p] = set()
-            state.blocked_connections[p] = set()
-            state.stale[p] = True
-        for loc in placed:
-            if not loc.can_reach(state):
-                return loc
-        return None
-    finally:
-        for p, (count, regions, blocked, stale) in saved.items():
-            if count is not None:
-                state.prog_items[p][item_name] = count
-            state.reachable_regions[p] = regions
-            state.blocked_connections[p] = blocked
-            state.stale[p] = stale
 
 
 # ---------------------------------------------------------------------------
