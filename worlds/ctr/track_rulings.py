@@ -17,7 +17,8 @@ BASE_RULING_VERSION = 4
 ARABIAN_BOOST_VERSION = 5
 DECK_FINISH_VERSION = 6
 YOSHI_FINISH_VERSION = 7
-RULING_VERSION = YOSHI_FINISH_VERSION
+NORTH_POLE_CRATE_VERSION = 8
+RULING_VERSION = NORTH_POLE_CRATE_VERSION
 # The two exact patch copies can arrive under the shared registry key.
 # Keep their pickup measurements independent of the downloadable release.
 COCO_PATCH_PINS = {
@@ -241,16 +242,23 @@ def wire_sources(plan):
 
 
 def room_version(plan):
-    """Use a new finish catalog only when the room has the corresponding Boost rules."""
-    from . import content_capability
+    """Use a newer catalog only when the room has the rules it added: finish
+    rows with Boost rules on, object rows with pickup checks on."""
+    from . import content_capability, object_rulings
 
-    if RULING_VERSION not in (DECK_FINISH_VERSION, YOSHI_FINISH_VERSION):
+    if RULING_VERSION not in (DECK_FINISH_VERSION, YOSHI_FINISH_VERSION, NORTH_POLE_CRATE_VERSION):
         return RULING_VERSION
-    if not plan.get("capability", {}).get("boost_mode"):
-        return BASE_RULING_VERSION
     contents = {package["content_id"] for package in plan["packages"]}
-    return max((row[-1] for row in content_capability.USF_FINISH_RULINGS
-                if len(row) == 4 and row[0] in contents), default=BASE_RULING_VERSION)
+    added = []
+    if plan.get("capability", {}).get("boost_mode"):
+        added += [row[-1] for row in content_capability.USF_FINISH_RULINGS if len(row) == 4 and row[0] in contents]
+    for package in plan["packages"] if plan.get("sanity") else ():
+        # Only rows this package's own revision or review history can select.
+        keys = {package["content_id"], canonical_track_key(package["content_id"])}
+        refs = {revision_ref(package), *reviewed(package)}
+        added += [row[-1] for row in object_rulings.RULINGS
+                  if len(row) > 3 and row[0] in keys and row[-3:-1] in refs and row[-1] <= RULING_VERSION]
+    return max(added, default=BASE_RULING_VERSION)
 
 
 def requires_pinned_lookup(plan):
@@ -264,7 +272,9 @@ def requires_pinned_lookup(plan):
     if not contents:
         return False
     roads = contents | {canonical_track_key(key) for key in contents}
-    families = [(contents, content_capability.LETTER_BOOST_RULINGS, 2), (roads, object_rulings.RULINGS, 3)]
+    families = [(contents, content_capability.LETTER_BOOST_RULINGS, 2)]
+    if plan.get("sanity"):
+        families.append((roads, object_rulings.RULINGS, 3))
     if boost:
         families.append((contents, content_capability.USF_FINISH_RULINGS, 3))
     for keys, rulings, base_size in families:
