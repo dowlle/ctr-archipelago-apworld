@@ -28,6 +28,22 @@ def options(difficulty="easy", blue=False, boost="shared_global", wumpa="crates"
                 progressive_stats="off", character_unlocks=False, wumpa_shop_slots=0)
     return opts
 
+NP = "custom/north-pole/1.1.0"
+NP_PIN = "17eafea4884285d2d1b6e684519081955347b96196783d06d984f06d72105e3c"
+NP_KEY = ("north-pole", "wumpa_crate", 2, "1.1.0", NP_PIN, track_rulings.NORTH_POLE_CRATE_VERSION)
+
+
+def north_pole_options(difficulty="easy", blue=False, boost="shared_global"):
+    opts = options(difficulty, blue, boost)
+    package = opts["content_pool"]["tracks"]["custom"][0]
+    package.update(id="package/north-pole/1.1.0", content_id="north-pole", revision="1.1.0",
+                   uuid="bc229cd7-954d-5a56-b27d-414f77a301ce", display_name="North Pole", laps=3)
+    package["files"][0]["sha256"] = NP_PIN
+    package["files"][1]["sha256"] = "fd5741d2b23843b1a868fc85799f5331c407b93c6f05e1529ae5e2f075bd67ea"
+    package["capabilities"].update(weapon_crates=29, fruit_crates=3, loose_fruit=0)
+    opts["content_pool"]["required_entries"] = [NP]
+    return opts
+
 
 class TestObjectRulings(unittest.TestCase):
     # The fallback seats on TV World 1.1.0 (BP1) are what rooms generated
@@ -157,7 +173,7 @@ class TestObjectRulings(unittest.TestCase):
 
     def test_loader_refuses_invalid_rows(self):
         good = next(iter(object_rulings.RULINGS.values()))
-        self.assertEqual(len(object_rulings.RULINGS), 4)
+        self.assertEqual(len(object_rulings.RULINGS), 5)
         for rows in ([good, good], [dict(good, ordinal=True)], [dict(good, hard_rank=3)],
                      [dict(good, blue_fire_rank=2)], [dict(good, ruling="undated")], [dict(good, kind="letter")]):
             with mock.patch.object(object_rulings.pkgutil, "get_data", return_value=json.dumps(
@@ -297,3 +313,64 @@ class TestObjectRulings(unittest.TestCase):
             del forged["sanity"][key]
             with self.subTest(missing=key), self.assertRaises(OptionError):
                 content_plan.validate(forged)
+
+
+class TestNorthPoleLakeCrate(unittest.TestCase):
+    """Project ruling 2026-12-06: North Pole 1.1.0 Wumpa Crate 2 sits on the
+    frozen lake; scoped to catalog version 8 so earlier rooms keep their wire."""
+
+    def test_all_settings_rank_or_remove_only_crate_2(self):
+        self.assertEqual(object_rulings.RULINGS[NP_KEY]["hard_rank"], 2)
+        self.assertEqual(object_rulings.RULINGS[NP_KEY]["blue_fire_rank"], 3)
+        for difficulty in ("easy", "medium", "hard"):
+            for blue in (False, True):
+                for boost in ("off", "shared_global", "per_character"):
+                    with self.subTest(difficulty=difficulty, blue=blue, boost=boost):
+                        world = make_world(north_pole_options(difficulty, blue, boost), seed=52,
+                                           stop_before="pre_fill")
+                        plan = world.ctr_content_plan
+                        row = next(r for r in plan["sanity"]["tracks"] if r["track_id"] == NP)
+                        removed = difficulty != "hard" and not (blue and boost != "off")
+                        self.assertEqual(row["wumpa_crate"], [1, 3] if removed else [1, 2, 3])
+                        self.assertEqual(plan["track_ruling_sources"]["version"],
+                                         track_rulings.NORTH_POLE_CRATE_VERSION)
+                        crates = {c["display_name"]: c for c in plan["checks"]
+                                  if c["owner"] == NP and c["kind"] == "wumpa_crate"}
+                        rank = 0 if boost == "off" else 2 if difficulty == "hard" else 3
+                        self.assertEqual(crates.get("North Pole: Wumpa Crate 2", {}).get("boost", 0),
+                                         0 if removed else rank)
+                        for n in (1, 3):
+                            self.assertNotIn("boost", crates[f"North Pole: Wumpa Crate {n}"])
+                        self.assertTrue(content_plan.validate(plan))
+                        wire = json.loads(json.dumps(world.fill_slot_data()))
+                        restored = make_world({}, passthrough=copy.deepcopy(wire), stop_before="pre_fill")
+                        self.assertEqual(json.loads(json.dumps(restored.fill_slot_data())), wire)
+
+    def test_other_objects_and_copies_are_unaffected(self):
+        track = {"origin": "custom"}
+        package = north_pole_options()["content_pool"]["tracks"]["custom"][0]
+        lockbox = dict(package, id="package/lockbox-adventure-track-4/1.0.0",
+                       content_id="lockbox-adventure-track-4", revision="1.0.0",
+                       files=[dict(role="lev", sha256=track_rulings.REVIEWS["lockbox-adventure-track-4"][0][0])])
+        for difficulty in range(3):
+            for blue in (False, True):
+                cap = dict(logic_difficulty=difficulty, boost_blue_fire=blue)
+                rank = track_rulings.generation(lambda args: object_rulings.rank(*args))
+                self.assertEqual(rank((track, package, "wumpa_crate", 2, cap)),
+                                 2 if difficulty == 2 else 3 if blue else None)
+                for kind, n in (("wumpa_crate", 1), ("wumpa_crate", 3), ("weapon_crate", 2), ("wumpa_fruit", 2)):
+                    self.assertEqual(rank((track, package, kind, n, cap)), 0)
+                self.assertEqual(rank((track, lockbox, "wumpa_crate", 2, cap)), 0)
+
+    def test_room_generated_before_the_ruling_keeps_its_wire(self):
+        for difficulty, boost in (("easy", "shared_global"), ("hard", "shared_global"), ("easy", "off")):
+            with self.subTest(difficulty=difficulty, boost=boost):
+                opts = north_pole_options(difficulty, False, boost)
+                with (mock.patch.dict(object_rulings.RULINGS),
+                      mock.patch.object(track_rulings, "RULING_VERSION", track_rulings.YOSHI_FINISH_VERSION)):
+                    del object_rulings.RULINGS[NP_KEY]
+                    wire = json.loads(json.dumps(make_world(opts, seed=52, stop_before="pre_fill").fill_slot_data()))
+                row = next(r for r in wire["content_plan"]["sanity"]["tracks"] if r["track_id"] == NP)
+                self.assertEqual(row["wumpa_crate"], [1, 2, 3])
+                restored = make_world({}, passthrough=copy.deepcopy(wire), seed=99, stop_before="pre_fill")
+                self.assertEqual(json.loads(json.dumps(restored.fill_slot_data())), wire)
