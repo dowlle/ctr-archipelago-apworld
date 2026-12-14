@@ -2,6 +2,12 @@
 
 `.github/workflows/ctr-world.yml` runs `pytest worlds/ctr`, packs `ctr.apworld` and fuzzes the packed file. The fuzz arms are defined once, in `ctr-world-matrix.yml`. `.github/scripts/ctr_fuzz_tiers.py` picks how many of them a run gets.
 
+## Canonical default
+
+The `canonical-default` arm runs this repository's `check_ctr_default.py` from the clean Archipelago checkout. It requires the registered CTR world to come from `custom_worlds/ctr.apworld`, writes Archipelago's generated default template as the only player and runs `Generate.py` with seed 0 and `--skip_output`. Failures retain the report in `canonical_output`, along with the player YAML and generation log when available.
+
+When updating the publication gate, compare both checks using the same AP version and packed world. Set `PYTHONHASHSEED=0` for the comparison so set-valued defaults have the same ordering. Compare the generated YAML, archive source, generation exit status and `canonical-smoke.json`. Both checks must reject an unpacked world shadowing the archive.
+
 ## Fuzz tiers
 
 | Tier | Arms | When |
