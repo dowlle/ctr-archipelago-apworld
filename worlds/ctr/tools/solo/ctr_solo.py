@@ -1051,9 +1051,13 @@ def install_room(paths: Paths, room_file: str, origin: str, apworld_sha: str, pl
 
 def generate(paths: Paths, source: str, name: str | None, settings: list[str], stamp: bool,
              seed: int | None, preset: str | None, apworld_sha: str, tracks: dict | None = None,
-             players_file: str | None = None) -> dict:
+             players_file: str | None = None, *, saved_sha: str | None = None) -> dict:
     with prepared_players(paths, source, name, settings, stamp, tracks, players_file) as (docs, tmp, names), \
             tempfile.TemporaryDirectory(prefix="generate-", dir=paths.tmp) as work:
+        if saved_sha is not None:
+            if len(docs) != 1 or sha256_file(tmp) != saved_sha:
+                raise SoloError("room", "These settings changed. Import the YAML to review them.")
+            _check_saved_tracks(paths, tracks["assets"], docs[0])
         room = _run_generation(tmp, work, seed, stop_after_options=False, spoiler=2, names=names)
         spoilers = [os.path.join(work, n) for n in os.listdir(work) if n.endswith("_Spoiler.txt")]
         if not spoilers:
@@ -1075,9 +1079,9 @@ def generate(paths: Paths, source: str, name: str | None, settings: list[str], s
 
 def regeneration_problem(room: str, meta: dict) -> str:
     if meta.get("origin") != "generated":
-        return "Imported rooms have no saved settings. Start from the original YAML."
+        return "Imported room. Start from the original YAML."
     if len(room_players(meta)) != 1:
-        return "New seeds from saved settings require a single-player room."
+        return "Only single-player rooms can reuse settings."
     source = os.path.join(room, "player.yaml")
     if os.path.islink(source) or not os.path.isfile(source):
         return "This room has no saved player YAML."
@@ -1098,15 +1102,18 @@ def regenerate(paths: Paths, room_id: str, apworld_sha: str, assets: str) -> dic
     room_file_path(room, meta)
     source = os.path.join(room, "player.yaml")
     # Older installs saved the effective YAML but did not record its hash.
-    if meta.get("player_yaml_sha256") and sha256_file(source) != meta["player_yaml_sha256"]:
+    saved_sha = sha256_file(source)
+    if meta.get("player_yaml_sha256", saved_sha) != saved_sha:
         raise SoloError("room", "The saved settings have changed. Import the edited YAML as a new seed.")
     tracks = {"assets": assets, "picked": [], "guaranteed": [], "page": False}
-    original = _single_player_document(_load_yaml_documents(source), source)
-    doc = _prepare_document(paths, original, source, None, [], False, tracks)
-    if doc != original:
-        raise SoloError("room", "This client would change the saved settings. Import the YAML to review them.")
+    return generate(paths, source, None, [], False, None, meta.get("preset"), apworld_sha, tracks, saved_sha=saved_sha)
+
+
+def _check_saved_tracks(paths: Paths, assets: str, doc: dict) -> None:
     listed = _custom_tracks(doc)
     if listed:
+        if any(not isinstance(track, dict) for track in listed):
+            raise SoloError("track", "This room contains an invalid custom track.")
         candidates = [row["descriptor"] for row in installed_tracks(paths, assets, listed)]
         root = os.path.join(assets, "tracks")
         index = _store_index(root)
@@ -1118,7 +1125,6 @@ def regenerate(paths: Paths, room_id: str, apworld_sha: str, assets: str) -> dic
                 raise SoloError("track", f"Install the Relic files for {track['display_name']} first.")
     if _cortex_pick(_section(doc)) and not _cortex_installed(assets):
         raise SoloError("track", "Restore the bundled Cortex Vortex files first.")
-    return generate(paths, source, None, [], False, None, meta.get("preset"), apworld_sha, tracks)
 
 
 def import_room(paths: Paths, source: str, apworld_sha: str) -> dict:
