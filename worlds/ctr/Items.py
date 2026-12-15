@@ -101,8 +101,7 @@ def create_item(world, name: str) -> "ctrAPItem":
     # #109 box slots are the second reader: boost-gated slots exist in
     # every box seed, and the hard-knowledge slots additionally read the
     # three stat chains (the hard-tier general rule), so those chains
-    # upgrade too -- but ONLY at hard, because no easier tier creates a
-    # stats-reading slot.
+    # upgrade too. Ranked Relics also read stats on all difficulties.
     # The USF finish gate (usf_finish.py, ruled 2026-08-12) is the
     # third reader and the one that makes the boost upgrade UNCONDITIONAL:
     # Hot Air Skyway's Trophy Race is a static location present in every
@@ -110,8 +109,7 @@ def create_item(world, name: str) -> "ctrAPItem":
     # itemsanity and box locations are set to. Left `useful`, that track's
     # finish -- and its time trials, token challenge and finish rungs --
     # would sit permanently outside logic, the same FillError class the
-    # #145 upgrade was written for. The stat chains keep their narrower
-    # condition: no rule outside the hard box tier reads them.
+    # #145 upgrade was written for.
     _boost_mode = int(world.options.progressive_boost.value)
     _boost_names = ({progressive_capability.BOOST_CHAIN} if _boost_mode == 1
                     else {progressive_capability.boost_item_name(c)
@@ -127,8 +125,9 @@ def create_item(world, name: str) -> "ctrAPItem":
                     for chain in progressive_capability.STAT_CHAINS}
                    if _stats_mode == 2 else set())
     if (name in _stat_names
-            and ITEM_BOX_CLASS.is_enabled(world.options)
-            and int(world.options.shortcut_knowledge.value) == item_boxes.SK_HARD):
+            and (progressive_capability.relic_stats(world) or
+                 (ITEM_BOX_CLASS.is_enabled(world.options)
+                  and int(world.options.shortcut_knowledge.value) == item_boxes.SK_HARD))):
         classification = ItemClassification.progression
     # Honest per-seed CHARACTER classification (R17), the same lever again.
     # data/items.json freezes all 16 racers as `useful`; a racer-locked seed

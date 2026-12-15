@@ -1,7 +1,7 @@
 {
   "game": "Crash Team Racing",
   "world_version": "0.3.0",
-  "checksum": "72a7aa2c70b09e48868039d814fd47f041983a87",
+  "checksum": "05a3616140dd527bfcf5ec17fe06601a26294eae",
   "item_name_to_id": {
     "AP Box Colours": 35010205,
     "Always Jumping": 35010208,
@@ -994,6 +994,7 @@
     "Progressive Boost (Ripper Roo)": 35010055,
     "Progressive Boost (Tiny Tiger)": 35010075,
     "Progressive Starting Wumpa": 35010122,
+    "Progressive Time Crates": 35010216,
     "Progressive Top Speed": 35010028,
     "Progressive Top Speed (Coco Bandicoot)": 35010036,
     "Progressive Top Speed (Crash Bandicoot)": 35010032,
@@ -26977,6 +26978,7 @@
       "Progressive Boost (Ripper Roo)",
       "Progressive Boost (Tiny Tiger)",
       "Progressive Starting Wumpa",
+      "Progressive Time Crates",
       "Progressive Top Speed",
       "Progressive Top Speed (Coco Bandicoot)",
       "Progressive Top Speed (Crash Bandicoot)",

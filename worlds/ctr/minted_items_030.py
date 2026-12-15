@@ -50,6 +50,7 @@ MINTED_ITEMS_030: Tuple[Tuple[str, int, ItemClassification], ...] = (
     ("Wumpa Leak", 35010214, ItemClassification.trap),
     # Reserved character look. New rooms cannot create it.
     ("Joe Mama", 35010215, ItemClassification.filler),
+    ("Progressive Time Crates", 35010216, ItemClassification.useful),
 )
 #: Stable `trap_weights` keys the trap feature PRs will register.
 MINTED_TRAP_KEYS = {"Clocked Out": "clocked_out", "Reverse Camera": "reverse_camera",

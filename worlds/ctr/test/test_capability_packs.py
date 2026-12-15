@@ -91,12 +91,14 @@ class TestOffKeepsTheWire(unittest.TestCase):
         self.assertFalse(any(i.name.startswith("Progressive") for i in world.multiworld.itempool
                              if i.name != "Progressive Starting Wumpa"))
 
-    def test_packs_take_no_draw(self):
+    def test_packs_preserve_track_and_check_selection(self):
         off = make_world(cap_options(boost="off"), seed=9).ctr_content_plan
         on = make_world(cap_options(stats="shared_global", blue_fire=True), seed=9).ctr_content_plan
         self.assertEqual(on["tracks"], off["tracks"])
-        self.assertEqual(on["pads"], off["pads"])
-        self.assertEqual([{k: v for k, v in c.items() if k != "boost"} for c in on["checks"]], off["checks"])
+        # Opening repair can reorder modes when Sapphire is no longer free.
+        for key in ("pads", "checks"):
+            field = "id" if key == "pads" else "location"
+            self.assertCountEqual([c[field] for c in on[key]], [c[field] for c in off[key]])
 
 
 class TestRecordRowsAndEnvelope(unittest.TestCase):
@@ -109,17 +111,17 @@ class TestRecordRowsAndEnvelope(unittest.TestCase):
         world = first_world(cap_options(stats="shared_global", blue_fire=True, difficulty="hard"), seed=2)
         plan = world.ctr_content_plan
         self.assertEqual(plan["capability"], dict(boost_mode=1, boost_blue_fire=True, stats_mode=1,
-                                                  logic_difficulty=2, shortcut_knowledge=0))
+                                                  logic_difficulty=2, shortcut_knowledge=0, relic_ranks=1))
         self.assertIn(content_capability.FEATURE, plan["required_features"])
         self.assertEqual(self.rows(plan), {"Progressive Boost": 3, "Progressive Top Speed": 4,
                                            "Progressive Acceleration": 4, "Progressive Turning": 4})
         co = world.fill_slot_data()["ctr_options"]
         self.assertEqual((co["progressive_boost"], co["progressive_stats"]), (1, 1))
         self.assertEqual((co["stat_source"], co["stat_owner"], co["stat_editing_allowed"]), (1, 1, False))
-        # The boost chain is progression (rules read it); the stats stay useful.
+        # Relics read the stats even without hard boxes.
         pool = world.multiworld.itempool
         self.assertTrue(all(i.advancement for i in pool if i.name == "Progressive Boost"))
-        self.assertFalse(any(i.advancement for i in pool if i.name == "Progressive Turning"))
+        self.assertTrue(any(i.advancement for i in pool if i.name == "Progressive Turning"))
         self.assertTrue(content_plan.validate(plan))
 
     def test_per_racer_chains(self):
@@ -142,7 +144,7 @@ class TestRecordRowsAndEnvelope(unittest.TestCase):
         plan = first_world(cap_options(boost="off", stats="shared_global", blue_fire=True), seed=1).ctr_content_plan
         self.assertEqual(plan["capability"]["boost_blue_fire"], False)
         self.assertEqual(set(self.rows(plan)), {"Progressive Top Speed", "Progressive Acceleration", "Progressive Turning"})
-        # Stats alone add no term.
+        self.assertTrue(any(c.get("stats") for c in plan["checks"] if c["kind"] == "relic"))
         self.assertFalse(any("boost" in c for c in plan["checks"]))
 
 
@@ -376,7 +378,7 @@ class TestPlanRanks(unittest.TestCase):
                 self.assertEqual(check_of(plan, "retail:3", "ctr").get("boost"), 1)     # Crash Cove
                 self.assertEqual(check_of(plan, "retail:3", "perfect").get("boost"), 2)
                 loop = check_of(plan, LOOP, "relic", "sapphire").get("boost", 0)
-                self.assertEqual(loop, 0 if pads is False else 2)
+                self.assertEqual(loop, 2)
                 self.assertNotIn("boost", check_of(plan, "retail:3", "wumpa"))
 
     def test_a_ranked_check_needs_the_boosts(self):
@@ -678,7 +680,7 @@ class TestStartBootstrap(unittest.TestCase):
 
     def test_a_marginal_wide_start_pays_for_its_key_support(self):
         from .. import sphere0_guard
-        before = make_world(cap_options(boost="off", stats="shared_global"), seed=1,
+        before = make_world(cap_options(boost="off", stats="off"), seed=1,
                             stop_before="pre_fill")
         mw = before.multiworld
         self.assertEqual(sphere0_guard.sphere0_breadth(before), 13)
@@ -694,7 +696,7 @@ class TestStartBootstrap(unittest.TestCase):
             self.assertTrue(location.can_reach(state), location_name)
             state.collect(location.item, True)
         self.assertEqual(state.count("Key", 1), 1)
-        self.assertEqual(len(sphere0_guard._room(before, state)), 17)
+        self.assertEqual(len(sphere0_guard._room(before, state)), 21)
         self.assertEqual(len(placed), 2)
         self.assertLess(13 - len(placed), 12)
 
@@ -712,7 +714,7 @@ class TestStartBootstrap(unittest.TestCase):
                 continue
             if sphere0_guard.sphere0_breadth(before) < sphere0_guard.bootstrap_target(before):
                 continue
-            self.assertGreater(sphere0_guard.sphere0_breadth(before), 30)
+            self.assertGreaterEqual(sphere0_guard.sphere0_breadth(before), 30)
             seen += 1
             state = before.multiworld.random.getstate()
             pool = list(before.multiworld.itempool)

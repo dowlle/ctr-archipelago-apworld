@@ -9,7 +9,7 @@ from types import SimpleNamespace
 from Options import OptionError
 
 from .. import content_bosses, content_cups, content_item_pool, content_plan, cup_checks
-from ..Options import CupCount, CupCustomLegs, CupTracks
+from ..Options import CupCount, CupCustomLegs, CupTracks, CupTrackVariety
 from .test_content_plan import make_world, profile_options
 from .test_track_modes import mode_pool
 
@@ -130,7 +130,8 @@ class TestGemCups(unittest.TestCase):
 
 
 def flat_cups(tracks):
-    return SimpleNamespace(cup_count=CupCount(1), cup_tracks=CupTracks.from_any(tracks), cup_custom_legs=CupCustomLegs(4))
+    return SimpleNamespace(cup_count=CupCount(1), cup_tracks=CupTracks.from_any(tracks),
+                           cup_track_variety=CupTrackVariety(0), cup_custom_legs=CupCustomLegs(4))
 
 
 class TestCupTracks(unittest.TestCase):

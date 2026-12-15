@@ -1,9 +1,9 @@
 from typing import List, Dict, Any
 from dataclasses import dataclass
-from Options import (Choice, OptionError, OptionGroup, OptionDict, OptionList, OptionSet, DefaultOnToggle,
+from Options import (Choice, FreeText, OptionError, OptionGroup, OptionDict, OptionList, OptionSet, DefaultOnToggle,
                      Toggle, NamedRange, Range, StartInventoryPool, Visibility)
 
-from . import characters, custom_packages, legacy_yaml
+from . import characters, custom_packages, legacy_yaml, relic_boxes
 from .content_playthrough import DEFAULT_REQUIREMENT_WEIGHTS
 from .traps import (DEFAULT_TRAP_WEIGHTS, TRAP_WEIGHT_KEYS,
                     validate_trap_weights)
@@ -522,6 +522,93 @@ class HitCharacter(Toggle):
     their own boss race. If that race is not in your seed, they join another
     way; the spoiler log lists the racers that need Keys."""
     display_name = "Hit Character Checks"
+
+
+class ProgressiveTimeCrates(Range):
+    """Copies of Progressive Time Crates in seeds with Relic Races.
+    Levels 1, 2 and 3 improve 25%, 50% and all crates by one second.
+    Levels 4 and 5 give a second bonus to 25% and 50%. Includes penalties.
+    The percentages are per crate. Upgrades apply on your next attempt.
+    """
+    display_name = "Progressive Time Crates"
+    range_start = 0
+    range_end = 5
+    default = 0
+
+
+class RelicBoxPreset(Choice):
+    """Choose values for Relic Race time crates. Vanilla keeps the original boxes.
+    Turning on cycling or supplying weights with vanilla uses track_balanced.
+    Track balanced rolls the track's own 1/2/3 proportions. Classic mix uses
+    50/32/18 percent. Extended adds 4 and 5, risky also has penalties and zero.
+    Hard favours 1, generous favours larger freezes. Chaos gives every value
+    from -10 to 10 the same chance. Custom starts empty and needs weights.
+    All randomized presets work with cycling off for fixed values per seed."""
+    display_name = "Relic Box Preset"
+    option_vanilla = 0
+    option_track_balanced = 1
+    option_classic_mix = 2
+    option_extended = 3
+    option_risky = 4
+    option_hard = 5
+    option_generous = 6
+    option_chaos = 7
+    option_custom = 8
+    default = 0
+
+
+class RelicBoxCycling(Toggle):
+    """Reroll unbroken time crates during Relic Races. Repeats are allowed.
+    The same race and seed use the same schedule on every retry."""
+    display_name = "Relic Box Cycling"
+
+
+class RelicBoxCycleBehavior(Choice):
+    """Staggered gives each box a different offset on a fixed timer.
+    Simultaneous individual rerolls every box separately at the same time.
+    Simultaneous shared gives all boxes the same value at the same time.
+    Random intervals rolls each box's next delay and value separately."""
+    display_name = "Relic Box Cycle Behavior"
+    option_staggered = 0
+    option_simultaneous_individual = 1
+    option_simultaneous_shared = 2
+    option_random_intervals = 3
+    default = 0
+
+
+class RelicBoxCycleInterval(FreeText):
+    """Seconds between rolls for fixed timers, 0.5 to 10. Allows decimals."""
+    display_name = "Relic Box Cycle Interval"
+    default = "2"
+
+    @classmethod
+    def from_text(cls, text):
+        return cls(f"{relic_boxes.milliseconds(text) / 1000:g}")
+
+
+class RelicBoxCycleMinInterval(RelicBoxCycleInterval):
+    """Shortest delay in random_intervals, 0.5 to 10 seconds."""
+    display_name = "Relic Box Cycle Minimum Interval"
+    default = "1"
+
+
+class RelicBoxCycleMaxInterval(RelicBoxCycleInterval):
+    """Longest delay in random_intervals, 0.5 to 10 seconds."""
+    display_name = "Relic Box Cycle Maximum Interval"
+    default = "3"
+
+
+class RelicBoxWeights(OptionDict):
+    """Override individual preset weights. Keys -10 to -1 add seconds to
+    the clock, 0 is neutral and 1 to 10 freeze it. Weights are relative
+    integers from 0 to 100000. A zero weight disables that outcome.
+    Track balanced uses percentage points before overrides. For custom,
+    omitted values have weight zero. Example: {-2: 5, 1: 65, 3: 30}."""
+    display_name = "Relic Box Weights"
+    default = {}
+
+    def verify_keys(self):
+        relic_boxes.overrides(self.value)
 
 
 class RelicPerfectChecks(Toggle):
@@ -1526,7 +1613,12 @@ class CustomTracks(OptionList):
     """List the custom tracks this seed may use on warp pads, in cups and in boss
     races. Leave it empty (default) to use none.
 
-    Use Export YAML in Options > Custom Tracks for one track, or Save YAML for
+    Use a list such as [country-speedway, baby-t-park]. A key selects the
+    reviewed edition bundled with this generator, including separate Relic
+    files. A specific listed edition such as country-speedway@1.3.0 also
+    works. For guaranteed pads use the bare key in required_entries.
+
+    For exact pins use Export YAML in Options > Custom Tracks, or Save YAML for
     a room on the Play Solo > Custom Tracks page for your selections. The
     entry uses track_key (older YAMLs can still use content_id). Keep its file
     pins unchanged so the game can verify the installed files.
@@ -1551,12 +1643,18 @@ class CustomTracks(OptionList):
                                   "gone. Use Save YAML for a room on the Play Solo > Custom Tracks page "
                                   "to get a list of track packages.")
             return cls([])
-        if isinstance(data, list):
-            # Translate track_key to content_id once, here, so every reader of
-            # the option sees one shape. An entry whose two names disagree stays
-            # as written and is refused at admission with the usual message.
-            data = [_normalized_track_entry(entry) for entry in data]
-        return super().from_any(data)
+        option = super().from_any(data)
+        if len(option.value) > custom_packages.MAX_PACKAGES:
+            raise OptionError(f"CTR custom_tracks: list at most {custom_packages.MAX_PACKAGES} tracks")
+        for i, entry in enumerate(option.value):
+            if isinstance(entry, str):
+                try:
+                    option.value[i] = custom_packages.expand_track_key(entry, f"custom_tracks[{i}]")
+                except custom_packages.PackageError as exc:
+                    raise OptionError(str(exc)) from exc
+            else:
+                option.value[i] = _normalized_track_entry(entry)
+        return option
 
 
 def _normalized_track_entry(entry):
@@ -1644,6 +1742,20 @@ class CupTracks(Choice):
         if text.strip().lower() == "random":
             return cls(cls.option_random_repeats)
         return super().from_text(text)
+
+
+class CupTrackVariety(Choice):
+    """Choose whether ordinary cups try to use different tracks from each other.
+
+    - **unrestricted** (default): each cup draws independently.
+    - **prefer_unique**: favour unused tracks, then reuse tracks when needed.
+      Original Gem Cup lineups and track author preferences take priority.
+      Cup Tracks still controls repeats inside one cup. Custom Races Per Cup
+      still applies. Boss cups are separate."""
+    display_name = "Cup Track Variety"
+    option_unrestricted = 0
+    option_prefer_unique = 1
+    default = 0
 
 
 class CupCustomLegs(Range):
@@ -1854,6 +1966,7 @@ class ctrAPOptions(PerGameCommonOptions):
     # content: cups and arenas
     cup_count: CupCount
     cup_tracks: CupTracks
+    cup_track_variety: CupTrackVariety
     cup_custom_legs: CupCustomLegs
     one_lap_cups: OneLapCups
     crystal_challenge_count: CrystalChallengeCount
@@ -1899,6 +2012,14 @@ class ctrAPOptions(PerGameCommonOptions):
     podium_rungs: PodiumRungs
     cup_only_podium_rungs: CupOnlyPodiumRungs
     relic_perfect_checks: RelicPerfectChecks
+    progressive_time_crates: ProgressiveTimeCrates
+    relic_box_preset: RelicBoxPreset
+    relic_box_cycling: RelicBoxCycling
+    relic_box_cycle_behavior: RelicBoxCycleBehavior
+    relic_box_cycle_interval: RelicBoxCycleInterval
+    relic_box_cycle_min_interval: RelicBoxCycleMinInterval
+    relic_box_cycle_max_interval: RelicBoxCycleMaxInterval
+    relic_box_weights: RelicBoxWeights
     lettersanity: Lettersanity
     track_origin_letters: TrackOriginLetters
     placed_track_letters: LegacyTrackContent
@@ -1967,7 +2088,9 @@ ap_ctr_option_groups: Dict[str, List[Any]] = {
     # Every option must appear in exactly one group. Anything left out lands in
     # an unlabelled bucket at the bottom of the web page.
     "Tracks": [RetailTracks, TrackModes, CustomTracks, CortexVortexTrack, RequiredEntries],
-    "Cups and Arenas": [CupCount, CupTracks, CupCustomLegs, OneLapCups, CrystalChallengeCount, CrystalArenas],
+    "Relic Boxes": [ProgressiveTimeCrates, RelicBoxPreset, RelicBoxCycling, RelicBoxCycleBehavior, RelicBoxCycleInterval,
+                    RelicBoxCycleMinInterval, RelicBoxCycleMaxInterval, RelicBoxWeights],
+    "Cups and Arenas": [CupCount, CupTracks, CupTrackVariety, CupCustomLegs, OneLapCups, CrystalChallengeCount, CrystalArenas],
     "Bosses": [BossGarages, BossCups, GarageRequirementLevel, BossTrackShuffle, BossTrackPool, BossOpponentShuffle,
                BossCharacterPool, BossTrackAssignment, BossKitShuffle, BossAttackAssignment, BossAttackIntensity,
                BossLossEasing, BossWeaponPool, OxideAttackProfile, OxideWeaponPool, PurpleCupBossGauntlet],

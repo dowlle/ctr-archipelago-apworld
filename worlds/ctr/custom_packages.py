@@ -70,6 +70,9 @@ Native (`ap/ap_content_plan_impl.hpp`) applies the same rules; the parity tool
 `tools/test-content-plan-parity.py` compares the two on forged descriptors.
 """
 import copy
+import functools
+import json
+import pkgutil
 import re
 from typing import Dict
 
@@ -304,8 +307,27 @@ def admit(descriptor, where="package", *, frozen_fill=False):
     return out
 
 
+@functools.lru_cache(maxsize=1)
+def _catalogue():
+    """Release-frozen YAML names only. Room data must always contain full packages."""
+    data = json.loads(pkgutil.get_data(__package__, "data/track_catalogue.json"))
+    return data["defaults"], data["editions"]
+
+
+def expand_track_key(key, where):
+    defaults, editions = _catalogue()
+    edition = defaults.get(key, key)
+    if edition not in editions:
+        _fail(where, f"unknown track or edition {key[:96]!r} in this apworld. "
+                     "Use a listed track key or paste the full Export YAML entry.")
+    # Track fill and Solo edits must never mutate another player's defaults.
+    return copy.deepcopy(editions[edition])
+
+
 def yaml_track_entry(descriptor, where):
     """Translate the player YAML field to the existing package wire field."""
+    if isinstance(descriptor, str):
+        return expand_track_key(descriptor, where)
     if not isinstance(descriptor, dict) or "track_key" not in descriptor:
         return descriptor
     descriptor = dict(descriptor)

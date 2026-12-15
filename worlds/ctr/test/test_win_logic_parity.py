@@ -148,10 +148,12 @@ class WireEvaluator:
         if tag == "cap":
             _, boost, racer, *extension = t
             if extension:
-                assert len(extension) == 1 and type(extension[0]) is int and 0 <= extension[0] <= 2
+                assert len(extension) in (1, 2) and type(extension[0]) is int and 0 <= extension[0] <= 2
+                profile = extension[1] if len(extension) == 2 else 1
+                ranks = {1:(1,1,1), 2:(1,1,0), 3:(2,2,1), 4:(3,3,2), 5:(1,1,2)}[profile]
                 if extension[0]:
                     return any(self._driveable(c) and self._boost_ok(c, boost)
-                               and all(self.count((35010027 if extension[0] == 1 else self.boost_id[c]) + n) >= 1
+                               and all(self.count((35010027 if extension[0] == 1 else self.boost_id[c]) + n) >= ranks[n-1]
                                        for n in (1, 2, 3))
                                for c in ([racer] if racer >= 0 else range(16)))
             if racer >= 0:
