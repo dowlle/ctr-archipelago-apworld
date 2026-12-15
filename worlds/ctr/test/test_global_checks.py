@@ -134,9 +134,12 @@ class TestItemsanity(unittest.TestCase):
         # Legacy rulings: three useful weapon families for a difficulty-gated
         # Trophy Race (2026-09-20), one for Held 1st (2026-09-28), Turbo or
         # Mask for Papu's Pyramid C and T. A USF term has no arm.
-        world = first_world(global_options(hits=False, retail=[5, 3, 7], stages="single", lettersanity=1,
-                                           letters_per_track=3, progressive_boost="shared_global",
-                                           logic_difficulty="medium", podium_held_rungs=True), seed=3)
+        # Test the Trophy gate independently of any preceding ranked Relic race.
+        options = global_options(hits=False, retail=[5, 3, 7], stages="single", lettersanity=1,
+                                 letters_per_track=3, progressive_boost="shared_global",
+                                 logic_difficulty="medium", podium_held_rungs=True)
+        options["pad_layout"]["mode_order"] = "fixed"
+        world = first_world(options, seed=3)
         mw = world.multiworld
         weapons = set(itemsanity.ITEM_NAMES)
         # Rule-isolation inventory includes copies already seated by the

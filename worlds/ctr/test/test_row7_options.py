@@ -15,7 +15,7 @@ from .test_content_plan_row3 import SHAPE  # noqa: F401, the module's inputs sta
 SECTION_2 = """
 retail_tracks track_modes custom_tracks track_fill cortex_vortex_track required_entries
 relic_box_preset relic_box_cycling relic_box_cycle_behavior relic_box_cycle_interval
-relic_box_cycle_min_interval relic_box_cycle_max_interval relic_box_weights
+relic_box_cycle_min_interval relic_box_cycle_max_interval relic_box_weights progressive_time_crates
 cup_count cup_tracks cup_track_variety cup_custom_legs one_lap_cups crystal_challenge_count crystal_arenas
 boss_garages boss_cups garage_requirement_level boss_track_shuffle boss_track_pool boss_opponent_shuffle
 boss_character_pool boss_track_assignment boss_kit_shuffle boss_attack_assignment boss_attack_intensity
@@ -62,7 +62,7 @@ def own_options():
 class TestOptionSet(unittest.TestCase):
     def test_section_2_is_the_option_set(self):
         self.assertEqual(own_options(), set(SECTION_2))
-        self.assertEqual(len(SECTION_2), 112)
+        self.assertEqual(len(SECTION_2), 113)
 
     def test_every_retired_name_is_gone(self):
         self.assertFalse(own_options() & set(RETIRED))
