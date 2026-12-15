@@ -986,6 +986,40 @@ game: {GAME}
 
 
 class TestPresets(SoloTestCase):
+    def test_regeneration_keeps_settings_and_old_save(self):
+        from pathlib import Path
+        events, code = self.call("generate", "--yaml", self.preset("quick.yaml"), "--name", "AppieCTR",
+                                 "--preset", "quick", "--seed", "20261215")
+        self.assertEqual(code, 0, events)
+        old = last(events)
+        room = Path(self.solo, "rooms", old["room_id"])
+        (room / "progress.apsave").write_bytes(b"untouched")
+        snapshot = {p.name: p.read_bytes() for p in room.iterdir()}
+        events, code = self.call("regenerate", "--room", old["room_id"])
+        self.assertEqual(code, 0, events)
+        fresh = last(events)
+        self.assertEqual((fresh["slot"], fresh["preset"]), ("AppieCTR", "quick"))
+        self.assertNotEqual(fresh["room_id"], old["room_id"])
+        self.assertNotEqual(fresh["seed_name"], old["seed_name"])
+        new_room = room.parent / fresh["room_id"]
+        self.assertEqual((new_room / "player.yaml").read_bytes(), snapshot["player.yaml"])
+        self.assertFalse((new_room / "progress.apsave").exists())
+        self.assertEqual(snapshot, {p.name: p.read_bytes() for p in room.iterdir()})
+        meta = json.loads(snapshot["room.json"])
+        for change in ({"origin": "imported"}, {"room_world_version": "0.2.4"},
+                       {"slots": meta["slots"] * 2}, {"player_yaml_sha256": "bad"}):
+            (room / "room.json").write_text(json.dumps({**meta, **change}), encoding="utf-8")
+            events, code = self.call("regenerate", "--room", old["room_id"])
+            self.assertNotEqual(code, 0, events)
+            self.assertEqual(last(events)["kind"], "room")
+        (room / "room.json").write_bytes(snapshot["room.json"])
+        (room / "player.yaml").rename(room / "gone")
+        events, code = self.call("regenerate", "--room", old["room_id"])
+        self.assertNotEqual(code, 0, events)
+        self.assertIn("no saved", last(events)["message"])
+        self.assertEqual(len(list(room.parent.iterdir())), 2)
+        self.assertEqual((room / "progress.apsave").read_bytes(), b"untouched")
+
     def test_every_preset_generates(self):
         with open(os.path.join(PRESETS, "presets.json"), encoding="utf-8") as handle:
             presets = json.load(handle)["presets"]
@@ -1077,6 +1111,20 @@ class TestCustomTracks(SoloTestCase):
         events, code = self.call("tracks", "--assets", self.assets)
         self.assertEqual(code, 0, events)
         return last(events)["tracks"]
+
+    def test_regeneration_checks_original_track_pins(self):
+        loop = self.install("fixture-loop", "2.1", "Fixture Loop")
+        events, code = self.call("generate", "--yaml", self.preset("standard.yaml"), "--assets", self.assets,
+                                 "--track", loop["id"], "--name", "AppieCTR", "--seed", "20261215")
+        self.assertEqual(code, 0, events)
+        args = ("regenerate", "--room", last(events)["room_id"], "--assets", self.assets)
+        events, code = self.call(*args)
+        self.assertEqual(code, 0, events)
+        self.assertEqual(last(events)["custom_tracks"][0]["files"], loop["files"])
+        self.install("fixture-loop", "2.1", "Fixture Loop")
+        events, code = self.call(*args)
+        self.assertNotEqual(code, 0, events)
+        self.assertEqual(last(events)["kind"], "track")
 
     def test_tizi_madness_is_unavailable_for_new_seeds(self):
         from unittest.mock import patch

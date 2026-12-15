@@ -19,6 +19,7 @@ Commands:
     preview-pads --yaml F     preview pad capacity for each player without generating
     validate  --yaml F        roll the settings and run the option checks
     generate  --yaml F        generate a room into solo/rooms/<room id>/
+    regenerate --room ID      roll a fresh solo room from that room's saved settings
                               (--track ID adds an installed custom track,
                               --guarantee ID gives it an Adventure pad)
     import-yaml   F           validate and keep a copy in solo/yamls/
@@ -1041,6 +1042,8 @@ def install_room(paths: Paths, room_file: str, origin: str, apworld_sha: str, pl
             "world_version": world_version(), "origin": origin, "preset": preset,
             "custom_tracks": tracks, "created": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
             **facts}
+    if player_yaml:
+        meta["player_yaml_sha256"] = sha256_file(os.path.join(staging, "player.yaml"))
     write_json_atomic(os.path.join(staging, "room.json"), meta)
     os.replace(staging, target)
     return meta
@@ -1068,6 +1071,54 @@ def generate(paths: Paths, source: str, name: str | None, settings: list[str], s
                     tracks_used.append(track)
         return install_room(paths, room, "generated", apworld_sha, tmp, tracks_used, preset,
                             spoilers[0] if spoilers else None)
+
+
+def regeneration_problem(room: str, meta: dict) -> str:
+    if meta.get("origin") != "generated":
+        return "Imported rooms have no saved settings. Start from the original YAML."
+    if len(room_players(meta)) != 1:
+        return "New seeds from saved settings require a single-player room."
+    source = os.path.join(room, "player.yaml")
+    if os.path.islink(source) or not os.path.isfile(source):
+        return "This room has no saved player YAML."
+    return ""
+
+
+def regenerate(paths: Paths, room_id: str, apworld_sha: str, assets: str) -> dict:
+    """Keep the original archive, settings and server save intact, including on failure."""
+    room = paths.room_dir(room_id)
+    meta = _small_json(os.path.join(room, "room.json"), ROOM_META_MAX_BYTES, paths.rooms)
+    if not isinstance(meta, dict) or meta.get("room_id") != room_id:
+        raise SoloError("room", "This room's metadata is missing or damaged.")
+    problem = regeneration_problem(room, meta)
+    if problem:
+        raise SoloError("room", problem)
+    if (meta.get("room_world_version") or meta.get("world_version")) != world_version():
+        raise SoloError("room", "This room uses a different world version. Start from a compatible YAML.")
+    room_file_path(room, meta)
+    source = os.path.join(room, "player.yaml")
+    # Older installs saved the effective YAML but did not record its hash.
+    if meta.get("player_yaml_sha256") and sha256_file(source) != meta["player_yaml_sha256"]:
+        raise SoloError("room", "The saved settings have changed. Import the edited YAML as a new seed.")
+    tracks = {"assets": assets, "picked": [], "guaranteed": [], "page": False}
+    original = _single_player_document(_load_yaml_documents(source), source)
+    doc = _prepare_document(paths, original, source, None, [], False, tracks)
+    if doc != original:
+        raise SoloError("room", "This client would change the saved settings. Import the YAML to review them.")
+    listed = _custom_tracks(doc)
+    if listed:
+        candidates = [row["descriptor"] for row in installed_tracks(paths, assets, listed)]
+        root = os.path.join(assets, "tracks")
+        index = _store_index(root)
+        for track in listed:
+            if not any(_same_package(track, candidate) for candidate in candidates):
+                raise SoloError("track", f"Install the saved track first: {track.get('display_name', 'unknown')}")
+            if ("relic_files" in track and track.get("relic_revision") not in
+                    _installed_versions_by_pins(root, track["relic_files"], index)):
+                raise SoloError("track", f"Install the Relic files for {track['display_name']} first.")
+    if _cortex_pick(_section(doc)) and not _cortex_installed(assets):
+        raise SoloError("track", "Restore the bundled Cortex Vortex files first.")
+    return generate(paths, source, None, [], False, None, meta.get("preset"), apworld_sha, tracks)
 
 
 def import_room(paths: Paths, source: str, apworld_sha: str) -> dict:
@@ -1169,6 +1220,7 @@ def list_all(paths: Paths) -> dict:
         try:
             meta = read_json(meta_path)
             add_room_progress(folder, meta)
+            meta["regeneration_problem"] = regeneration_problem(folder, meta)
         except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError):
             continue
         meta["running"] = room_running(folder)
@@ -2519,6 +2571,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--apworld-sha256", default=None, help="expected ctr.apworld SHA-256")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("list")
+    cmd = sub.add_parser("regenerate")
+    cmd.add_argument("--room", required=True)
+    cmd.add_argument("--assets", default=None)
     cmd = sub.add_parser("tracks")
     cmd.add_argument("--assets", default=None, help="the client's assets folder (default <client>/assets)")
     cmd.add_argument("--yaml", default=None, help="start each track as this YAML has it")
@@ -2582,7 +2637,7 @@ def main(argv: list[str] | None = None, *, allow_test_ports: bool = False) -> in
             return serve(paths, args.room, args.game_pid, (args.port_first, args.port_last), args.password,
                          player=args.player, allow_test_ports=allow_test_ports)
         emit("progress", phase="Starting runtime")
-        if args.command in ("validate", "generate", "import-yaml", "import-room"):
+        if args.command in ("validate", "generate", "regenerate", "import-yaml", "import-room"):
             clear_tmp(paths)
         if args.command != "preview-pads":
             bootstrap_core(paths, load_worlds=True)
@@ -2614,6 +2669,8 @@ def main(argv: list[str] | None = None, *, allow_test_ports: bool = False) -> in
         elif args.command == "generate":
             emit("result", **generate(paths, args.yaml, args.name, args.set, args.stamp_requires,
                                       args.seed, args.preset, apworld_sha, tracks, args.players_file))
+        elif args.command == "regenerate":
+            emit("result", **regenerate(paths, args.room, apworld_sha, assets))
         elif args.command == "import-yaml":
             emit("result", **import_yaml(paths, args.file))
         elif args.command == "import-room":

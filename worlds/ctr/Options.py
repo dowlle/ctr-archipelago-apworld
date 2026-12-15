@@ -1750,7 +1750,7 @@ class CupTrackVariety(Choice):
     - **unrestricted** (default): each cup draws independently.
     - **prefer_unique**: favour unused tracks, then reuse tracks when needed.
       Original Gem Cup lineups and track author preferences take priority.
-      Cup Tracks still controls repeats inside one cup. Custom Races Per Cup
+      Cup Tracks still controls repeats inside one cup. Max Custom Races Per Cup
       still applies. Boss cups are separate."""
     display_name = "Cup Track Variety"
     option_unrestricted = 0
@@ -1759,9 +1759,10 @@ class CupTrackVariety(Choice):
 
 
 class CupCustomLegs(Range):
-    """Set the most races in each cup that may be a custom track or Cortex Vortex,
-    from 0 to 4. The default is 4."""
-    display_name = "Custom Races Per Cup"
+    """Each cup can draw up to this many custom races, including Cortex Vortex.
+    Choose 0 to exclude them. The default of 4 allows all four races to be
+    custom, but a cup can still draw fewer."""
+    display_name = "Max Custom Races Per Cup"
     range_start = 0
     range_end = 4
     default = 4

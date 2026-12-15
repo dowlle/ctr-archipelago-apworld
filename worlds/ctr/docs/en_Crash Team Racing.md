@@ -286,7 +286,8 @@ Custom Tracks page for your selections. Entries use `track_key`; older YAMLs
 can still use `content_id`. The game checks the track's files against the
 entry when you connect. A custom track joins the pool with the original tracks,
 so a seed with more tracks than pads may leave it out; list its track key in
-`required_entries` to keep it. Cups take custom tracks up to Custom Races Per Cup.
+`required_entries` to keep it. Max Custom Races Per Cup limits how many custom
+races each cup can draw, including Cortex Vortex. A cup can draw fewer.
 A pad needs the track installed, and the Custom Tracks page shows what a seed
 asks for.
 
