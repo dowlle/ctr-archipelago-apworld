@@ -100,6 +100,7 @@ class TestItemIdStability(unittest.TestCase):
                        "Wumpa Leak": 35010214})
         # The first character look (JL2, 2026-11-24).
         minted.update({"Joe Mama": 35010215})
+        minted.update({"Progressive Time Crates": 35010216})
         named_doc = json.loads(pkgutil.get_data(
             "worlds.ctr", "data/named_tracks.json").decode("utf-8"))
         named = {f"Letter {letter} ({row['ap_name']})": 35100000 + 5 * row["block_index"] + li
