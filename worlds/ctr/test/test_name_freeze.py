@@ -162,7 +162,9 @@ class TestNameFreezeCensus(unittest.TestCase):
         # + three regular letters for each HS3 block.
         # + two origin letter families for all 89 named blocks.
         # + the first character look, Joe Mama (JL2, 2026-11-24).
-        self.assertEqual(len(world_type.item_name_to_id), 599 + 5 + 246 + 12 + 7 + 3 + 6 + 89 * 2 + 1)
+        # + Progressive Time Crates (35010216).
+        self.assertEqual(len(world_type.item_name_to_id), 599 + 5 + 246 + 12 + 7 + 3 + 6 + 89 * 2 + 1 + 1)
+        self.assertEqual(world_type.item_name_to_id["Progressive Time Crates"], 35010216)
         # 574 through the trap rework, plus the 19 names the approved
         # 2026-08-29 Wumpa unfreeze appended, plus 32 frozen generic custom
         # race slots with one Trophy and five podium identities apiece.
