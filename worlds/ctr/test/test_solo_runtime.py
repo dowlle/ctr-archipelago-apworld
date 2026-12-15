@@ -2023,6 +2023,12 @@ class TestCustomTracks(SoloTestCase):
         self.assertEqual(rows[0]["id"], new["id"])
         self.assertEqual(rows[0]["build"], {f["role"]: f["sha256"] for f in new["files"]}["lev"][:16]
                          + {f["role"]: f["sha256"] for f in new["files"]}["vrm"][:16])
+        paths = ctr_solo.Paths(self.work, self.solo, "", "")
+        saved = {GAME: {"custom_tracks": [old]}}
+        ctr_solo._check_saved_tracks(paths, self.assets, saved)
+        os.rename(old_folder, os.path.join(self.work, "missing-cut"))
+        with self.assertRaisesRegex(ctr_solo.SoloError, "Install the saved track"):
+            ctr_solo._check_saved_tracks(paths, self.assets, saved)
 
     def test_one_build_keeps_its_plain_row_id(self):
         """PS2: with one build installed the row id stays the descriptor id;

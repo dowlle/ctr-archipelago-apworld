@@ -1114,7 +1114,7 @@ def _check_saved_tracks(paths: Paths, assets: str, doc: dict) -> None:
     if listed:
         if any(not isinstance(track, dict) for track in listed):
             raise SoloError("track", "This room contains an invalid custom track.")
-        candidates = [row["descriptor"] for row in installed_tracks(paths, assets, listed)]
+        candidates = [row["descriptor"] for row in _installed_cuts(paths, assets, listed)]
         root = os.path.join(assets, "tracks")
         index = _store_index(root)
         for track in listed:
@@ -1580,8 +1580,8 @@ def _relic_only_pins(paths: Paths) -> set:
     return found
 
 
-def installed_tracks(paths: Paths, assets: str, listed=()) -> list:
-    """Admitted revisions resolved from the shared store or legacy room folders."""
+def _installed_cuts(paths: Paths, assets: str, listed) -> list:
+    """Keep every verified cut for exact pin checks, even those hidden by the picker."""
     admit = _world_module("custom_packages").admit
     plan = _world_module("content_plan")
     origins = _world_module("track_origins")
@@ -1642,6 +1642,12 @@ def installed_tracks(paths: Paths, assets: str, listed=()) -> list:
                "source": source, "build": _build_tag(descriptor), "origin": _build_origin(shared, descriptor),
                "descriptor": descriptor, "mode_reason": " ".join(missing), "_folder": shared}
         result.append(row)
+    return result
+
+
+def installed_tracks(paths: Paths, assets: str, listed=()) -> list:
+    """Build the picker rows from admitted store and legacy installs."""
+    result = _installed_cuts(paths, assets, listed)
     # Cuts of one package (one package uuid and version, other files) are one
     # track, as the client's store scan folds them (A3-29): the newest
     # installed package stays, also when an older room still names the older

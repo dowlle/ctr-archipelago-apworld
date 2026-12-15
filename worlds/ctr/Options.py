@@ -1,3 +1,4 @@
+import random
 from typing import List, Dict, Any
 from dataclasses import dataclass
 from Options import (Choice, FreeText, OptionError, OptionGroup, OptionDict, OptionList, OptionSet, DefaultOnToggle,
@@ -543,6 +544,7 @@ class RelicBoxPreset(Choice):
     50/32/18 percent. Extended adds 4 and 5, risky also has penalties and zero.
     Hard favours 1, generous favours larger freezes. Chaos gives every value
     from -10 to 10 the same chance. Custom starts empty and needs weights.
+    Random picks a built-in preset. Choose custom explicitly to start empty.
     All randomized presets work with cycling off for fixed values per seed."""
     display_name = "Relic Box Preset"
     option_vanilla = 0
@@ -555,6 +557,13 @@ class RelicBoxPreset(Choice):
     option_chaos = 7
     option_custom = 8
     default = 0
+
+    @classmethod
+    def from_text(cls, text: str) -> "RelicBoxPreset":
+        if text.lower() == "random":
+            # At option roll time we don't know the separately rolled weights.
+            return cls(random.choice([v for v in cls.name_lookup if v != cls.option_custom]))
+        return super().from_text(text)
 
 
 class RelicBoxCycling(Toggle):

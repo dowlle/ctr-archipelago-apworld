@@ -1,0 +1,6 @@
+# FreeText otherwise gets arbitrary letters. Exercise legal decimal boundaries
+# and keep every independently drawn pair in order. Custom needs explicit weights.
+  relic_box_cycle_interval: ["0.5", "1.125", "2", "10"]
+  relic_box_cycle_min_interval: ["0.5", "1", "2"]
+  relic_box_cycle_max_interval: ["2", "3.125", "10"]
+  relic_box_preset: random

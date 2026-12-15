@@ -8,7 +8,7 @@ from NetUtils import convert_to_base_types
 from Options import OptionError
 
 from .. import content_plan, relic_boxes
-from ..Options import RelicBoxCycleInterval, RelicBoxWeights
+from ..Options import RelicBoxCycleInterval, RelicBoxPreset, RelicBoxWeights
 from .test_content_plan import make_world, profile_options
 from .test_track_fill import fill_options
 
@@ -29,6 +29,17 @@ def test_progressive_crate_ledger(levels, preset):
     bad["progressive_time_crates"]["levels"] = 6 - levels if levels != 3 else 4
     with pytest.raises(OptionError, match="pack|item|count|base"):
         content_plan.validate(bad)
+
+
+def test_random_preset_does_not_require_separate_weights(monkeypatch):
+    seen = []
+    def choose(values):
+        seen.extend(values)
+        return values[-1]
+    monkeypatch.setattr("random.choice", choose)
+    assert RelicBoxPreset.from_any("random").current_key != "custom"
+    assert set(seen) == set(RelicBoxPreset.name_lookup) - {RelicBoxPreset.option_custom}
+    assert RelicBoxPreset.from_any("custom").current_key == "custom"
 
 
 def test_vanilla_and_no_relic_entries_keep_original_wire():
