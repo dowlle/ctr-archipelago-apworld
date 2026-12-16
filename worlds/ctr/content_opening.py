@@ -513,19 +513,19 @@ class PlanReach:
         """Spots open with the sorted tuple of names `held`."""
         return self._spots(self._sweep(self._held(held)))
 
-    def tight_first_win(self, pool):
-        """AP may spend both starting checks on a win opener and the
-        Itemsanity weapon. A lone Crystal Challenge then leaves only one
-        check for backwards fill. Search alone can miss this because it
-        budgets both starting checks for gates. As elsewhere in PlanReach,
+    def tight_first_win(self, pool, need):
+        """AP may spend two starting checks on a win opener and the
+        Itemsanity weapon. A lone Crystal Challenge may leave too few
+        checks for backwards fill. Search alone can miss this because it
+        budgets all starting checks for gates. As elsewhere in PlanReach,
         don't assume a weapon use or hit is already available.
         """
         from .content_plan import win_kinds
-        from .sphere0_guard import MIN_STARTING_CHECKS
         if not self.plan.get("global_checks", {}).get("itemsanity"):
             return False
         start = self._sweep(self._held(()))
-        if self._spots(start) != 2:
+        reserved = 2  # one opener and one early weapon
+        if not reserved <= self._spots(start) < need + reserved:
             return False
         wins = win_kinds(self.plan).keys()
         if wins & start:
@@ -534,7 +534,7 @@ class PlanReach:
         for name in pool:
             opened = self._sweep(self._held((name,)))
             if wins & opened:
-                if self._spots(opened) - 2 >= MIN_STARTING_CHECKS:
+                if self._spots(opened) - reserved >= need:
                     return False
                 found = True
         return found
@@ -621,7 +621,7 @@ def fit(world, plan):
     if first_key is None:
         # Prefer another layout only among otherwise fitting draws. Keep
         # the original as fallback and let AP place the early items.
-        tight = room >= need and reach.tight_first_win(pool)
+        tight = room >= need and reach.tight_first_win(pool, need)
         return (min(room, need), not tight), (need, True)
     room = room if first_key(tuple(sorted(names))) else 0
     # Vanilla garages ask a fixed table: a redraw could not change what they ask.

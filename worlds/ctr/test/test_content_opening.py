@@ -548,15 +548,20 @@ class TestRedraw(unittest.TestCase):
         opened = {(): {1, 2}, ("Key",): {1, 2, 3, 5}, ("Trophy",): {1, 2, 4}}
         reach._sweep = opened.__getitem__
         pool = {"Key": 4, "Trophy": 16}
-        self.assertTrue(reach.tight_first_win(pool))  # 5 is excluded
+        self.assertTrue(reach.tight_first_win(pool, 2))  # 5 is excluded
         opened[("Trophy",)].add(3)
-        self.assertFalse(reach.tight_first_win(pool))  # another win opener leaves two spots
-        self.assertFalse(reach.tight_first_win({}))
+        self.assertFalse(reach.tight_first_win(pool, 2))  # another win opener leaves two spots
+        self.assertFalse(reach.tight_first_win({}, 2))
+        # Royal Raceway 739617918 had four spots and only one new check.
+        reach.checks += [(6, True, None, ()), (7, True, None, ())]
+        opened[()] = {1, 2, 6, 7}
+        opened[("Key",)] |= {6, 7}
+        self.assertTrue(reach.tight_first_win({"Key": 4}, content_opening.FIT_ROOM))
         opened[()] = {1, 3}
-        self.assertFalse(reach.tight_first_win({"Key": 4}))  # win already reachable
+        self.assertFalse(reach.tight_first_win({"Key": 4}, 5))  # win already reachable
         opened[()] = {1, 2}
         reach.plan["global_checks"] = {}
-        self.assertFalse(reach.tight_first_win({"Key": 4}))
+        self.assertFalse(reach.tight_first_win({"Key": 4}, 5))
 
     def test_a_plan_that_fits_takes_no_further_draw(self):
         calls = []
