@@ -537,6 +537,27 @@ class TestPooledKeyOpening(unittest.TestCase):
 
 
 class TestRedraw(unittest.TestCase):
+    def test_first_win_and_weapon_can_use_up_the_opening(self):
+        # Royal Raceway 739617911 and Sanity 192 both had two checks,
+        # a Key opening one Crystal Challenge, and an early weapon.
+        reach = object.__new__(content_opening.PlanReach)
+        reach.plan = {"global_checks": {"itemsanity": True},
+                      "checks": [{"location": 3, "kind": "crystal"}]}
+        reach.checks = [(code, code != 5, None, ()) for code in range(1, 6)]
+        reach._held = lambda held: held
+        opened = {(): {1, 2}, ("Key",): {1, 2, 3, 5}, ("Trophy",): {1, 2, 4}}
+        reach._sweep = opened.__getitem__
+        pool = {"Key": 4, "Trophy": 16}
+        self.assertTrue(reach.tight_first_win(pool))  # 5 is excluded
+        opened[("Trophy",)].add(3)
+        self.assertFalse(reach.tight_first_win(pool))  # another win opener leaves two spots
+        self.assertFalse(reach.tight_first_win({}))
+        opened[()] = {1, 3}
+        self.assertFalse(reach.tight_first_win({"Key": 4}))  # win already reachable
+        opened[()] = {1, 2}
+        reach.plan["global_checks"] = {}
+        self.assertFalse(reach.tight_first_win({"Key": 4}))
+
     def test_a_plan_that_fits_takes_no_further_draw(self):
         calls = []
         real = content_plan.draw_plan
