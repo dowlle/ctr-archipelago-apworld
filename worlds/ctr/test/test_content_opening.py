@@ -557,6 +557,9 @@ class TestRedraw(unittest.TestCase):
         opened[()] = {1, 2, 6, 7}
         opened[("Key",)] |= {6, 7}
         self.assertTrue(reach.tight_first_win({"Key": 4}, content_opening.FIT_ROOM))
+        reach.plan["checks"][0]["kind"] = "trophy"
+        self.assertFalse(reach.tight_first_win({"Key": 4}, content_opening.FIT_ROOM))
+        reach.plan["checks"][0]["kind"] = "crystal"
         opened[()] = {1, 3}
         self.assertFalse(reach.tight_first_win({"Key": 4}, 5))  # win already reachable
         opened[()] = {1, 2}

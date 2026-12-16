@@ -527,14 +527,17 @@ class PlanReach:
         reserved = 2  # one opener and one early weapon
         if not reserved <= self._spots(start) < need + reserved:
             return False
-        wins = win_kinds(self.plan).keys()
-        if wins & start:
+        wins = win_kinds(self.plan)
+        if wins.keys() & start:
             return False
         found = False
         for name in pool:
             opened = self._sweep(self._held((name,)))
-            if wins & opened:
-                if self._spots(opened) - reserved >= need:
+            reached = wins.keys() & opened
+            if reached:
+                # A race can unlock the very weapon uses and hits that
+                # PlanReach omits. A Crystal Challenge cannot.
+                if any(wins[code] != "crystal" for code in reached) or self._spots(opened) - reserved >= need:
                     return False
                 found = True
         return found
