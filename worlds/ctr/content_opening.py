@@ -506,10 +506,41 @@ class PlanReach:
             counts[self.code[name]] = counts.get(self.code[name], 0) + 1
         return counts
 
+    def _spots(self, opened):
+        return sum(spot and code in opened for code, spot, _floor, _routes in self.checks)
+
     def room(self, held):
         """Spots open with the sorted tuple of names `held`."""
-        opened = self._sweep(self._held(held))
-        return sum(spot and code in opened for code, spot, _floor, _routes in self.checks)
+        return self._spots(self._sweep(self._held(held)))
+
+    def tight_first_win(self, pool, need):
+        """AP may spend two starting checks on a win opener and the
+        Itemsanity weapon. A lone Crystal Challenge may leave too few
+        checks for backwards fill. Search alone can miss this because it
+        budgets all starting checks for gates. As elsewhere in PlanReach,
+        don't assume a weapon use or hit is already available.
+        """
+        from .content_plan import win_kinds
+        if not self.plan.get("global_checks", {}).get("itemsanity"):
+            return False
+        start = self._sweep(self._held(()))
+        reserved = 2  # one opener and one early weapon
+        if not reserved <= self._spots(start) < need + reserved:
+            return False
+        wins = win_kinds(self.plan)
+        if wins.keys() & start:
+            return False
+        found = False
+        for name in pool:
+            opened = self._sweep(self._held((name,)))
+            reached = wins.keys() & opened
+            if reached:
+                # A race can unlock the very weapon uses and hits that
+                # PlanReach omits. A Crystal Challenge cannot.
+                if any(wins[code] != "crystal" for code in reached) or self._spots(opened) - reserved >= need:
+                    return False
+                found = True
+        return found
 
     def encounter_reached(self, encounter, held):
         """The garage can actually be won, including its check capability."""
@@ -574,8 +605,8 @@ def plan_reach(world, plan):
 
 
 def fit(world, plan):
-    """(how the plan's best opening does, what fits), both (spots it leaves, spots to
-    spare in front of a fixed Key), so they compare. With Keys fixed the opening has
+    """(how the plan's best opening does, what fits), comparing spare spots
+    first, then first-win capacity or fixed Key slack. With Keys fixed the opening has
     to reach the first Key, or it leaves none. Neither counts above what fits."""
     from .content_plan import ITEM_BY_CODE
     from .sphere0_guard import BOOTSTRAP_START_CHECKS
@@ -591,7 +622,10 @@ def fit(world, plan):
     first_key = (lambda held: reach.holds(held, "Key")) if plan.get("fixed_items", {}).get("keys") else None
     names, room = search(pool, reach.room, need, first_key, bundles=bundles)
     if first_key is None:
-        return (min(room, need), KEY_SLACK), (need, KEY_SLACK)
+        # Prefer another layout only among otherwise fitting draws. Keep
+        # the original as fallback and let AP place the early items.
+        tight = room >= need and reach.tight_first_win(pool, need)
+        return (min(room, need), not tight), (need, True)
     room = room if first_key(tuple(sorted(names))) else 0
     # Vanilla garages ask a fixed table: a redraw could not change what they ask.
     slack = None if plan["pad_requirements"]["mode"] == "vanilla" else reach.key_slack(non_local)
