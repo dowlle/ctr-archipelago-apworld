@@ -373,11 +373,29 @@ class TestCostedFixedKeyCapacity(unittest.TestCase):
                                     if location.address is not None))
 
 
+def legacy_opening(options, seed, stop_before="pre_fill"):
+    """Recreate the pre-rank layouts used to exercise specific seating branches.
+
+    The historical capability record has no Relic version and no automatic
+    bonus exclusions. TestRankedOpenings also fills every seed with today's rules.
+    """
+    from .. import content_capability, relic_ranks
+
+    class LegacyRecord(dict):
+        def __setitem__(self, key, value):
+            if key != "relic_ranks":
+                super().__setitem__(key, value)
+
+    settings = content_capability.settings
+    with mock.patch.object(content_capability, "settings", lambda o: LegacyRecord(settings(o))), \
+            mock.patch.object(relic_ranks, "bonus", return_value=False):
+        return make_world(options, seed=seed, stop_before=stop_before)
+
+
 class TestPooledKeyOpening(unittest.TestCase):
     def world(self):
         path = Path(__file__).parent / "fixtures" / "row13_shuffled_key_support.yaml"
-        return make_world(yaml.safe_load(path.read_text())["Crash Team Racing"], seed=985,
-                          stop_before="pre_fill")
+        return legacy_opening(yaml.safe_load(path.read_text())["Crash Team Racing"], seed=985)
 
     def test_key_cannot_take_the_last_legal_racer_check_in_the_132_track_seed(self):
         # CI content-plan-132-ut run 448 uses the same descriptor catalog as
@@ -386,7 +404,7 @@ class TestPooledKeyOpening(unittest.TestCase):
         options = json.loads((fixtures / "pooled_key_racer_448.json").read_text())
         catalog = json.loads((fixtures / "row13_auxiliary_start_132.json").read_text())
         options["custom_tracks"] = catalog["options"]["custom_tracks"]
-        world = make_world(options, seed=976354188, stop_before="pre_fill")
+        world = legacy_opening(options, seed=976354188)
         mw = world.multiworld
         state = sphere0_guard._base_state(world)
         tiny = next(item for item in mw.itempool if item.name == "Tiny Tiger")
@@ -638,7 +656,7 @@ class TestSeating(unittest.TestCase):
 
 class TestFillRegression(unittest.TestCase):
     def test_seed_445_narrow_start_keeps_key_and_seats_boost_past_target(self):
-        world = self.fixture_world("row13_pooled_key_regression_445.yaml", 445, "pre_fill")
+        world = self.fixture_world("row13_pooled_key_regression_445.yaml", 445, "pre_fill", legacy_opening)
         state = sphere0_guard._base_state(world)
         target = sphere0_guard.bootstrap_target(world)
         self.assertEqual((len(sphere0_guard._room(world, state)), target), (10, 12))
@@ -656,7 +674,7 @@ class TestFillRegression(unittest.TestCase):
         self.assertGreaterEqual(len(sphere0_guard._open_empty(world, after)), target + 1)
 
     def test_narrow_key_path_below_ordinary_room_still_reserves_key(self):
-        world = self.fixture_world("row13_pooled_key_regression_445.yaml", 445, "pre_fill")
+        world = self.fixture_world("row13_pooled_key_regression_445.yaml", 445, "pre_fill", legacy_opening)
         state = sphere0_guard._base_state(world)
         target = sphere0_guard.bootstrap_target(world)
         self.assertEqual(len(sphere0_guard._room(world, state)), 10)
@@ -680,7 +698,7 @@ class TestFillRegression(unittest.TestCase):
         self.assertTrue(after.has("Key", world.player))
         self.assertCountEqual([name for name, _ in world._ctr_start_bootstrap], ["Key", "Trophy"])
 
-    def fixture_world(self, fixture, seed, stop_before):
+    def fixture_world(self, fixture, seed, stop_before, factory=make_world):
         path = Path(__file__).parent / "fixtures" / fixture
         base = plan_options(yaml.safe_load(path.read_text())["Crash Team Racing"])
         if base.get("custom_tracks") == {}:
@@ -693,7 +711,7 @@ class TestFillRegression(unittest.TestCase):
                           if isinstance(setting, dict) and name not in keep and setting
                           and all(type(weight) is int for weight in setting.values()) else setting)
                    for name, setting in base.items() if name in ctrAPWorld.options_dataclass.type_hints}
-        return make_world(options, seed=seed, stop_before=stop_before)
+        return factory(options, seed=seed, stop_before=stop_before)
 
     def test_fill_regression_seeds(self):
         cases = (("row13_fill_regression_4697.yaml", (137, 1668)),
@@ -714,15 +732,52 @@ class TestFillRegression(unittest.TestCase):
                             if loc.address is not None))
 
 
+class TestRankedOpenings(unittest.TestCase):
+    """Run the original narrow-start seeds through current Relic rules and AP exclusions."""
+
+    def test_fill_with_ranked_relics(self):
+        from worlds.generic.Rules import exclusion_rules
+
+        fixtures = Path(__file__).parent / "fixtures"
+        auxiliary = json.loads((fixtures / "row13_auxiliary_start_132.json").read_text())
+        pooled = json.loads((fixtures / "pooled_key_racer_448.json").read_text())
+        pooled["custom_tracks"] = auxiliary["options"]["custom_tracks"]
+        shuffled = yaml.safe_load((fixtures / "row13_shuffled_key_support.yaml").read_text())
+        cases = [
+            (985, shuffled["Crash Team Racing"]),
+            (976354188, pooled),
+            (auxiliary["seed"], auxiliary["options"]),
+            (20866683, json.loads((fixtures / "large_pool_crystal_start_291.json").read_text())),
+            (187121806, json.loads((fixtures / "pickup_start_187121806.json").read_text())),
+            (445, None),
+        ]
+        for seed, options in cases:
+            with self.subTest(seed=seed):
+                world = (make_world(options, seed=seed, stop_before="pre_fill") if options is not None
+                         else TestFillRegression().fixture_world("row13_pooled_key_regression_445.yaml",
+                                                                seed, "pre_fill"))
+                mw = world.multiworld
+                self.assertTrue(world.ctr_bonus_relics <= world.options.exclude_locations.value)
+                exclusion_rules(mw, world.player, world.options.exclude_locations.value)
+                call_all(mw, "pre_fill")
+                distribute_items_restrictive(mw)
+                call_all(mw, "finalize_multiworld")
+                state = CollectionState(mw)
+                state.sweep_for_advancements()
+                self.assertTrue(mw.can_beat_game())
+                self.assertTrue(all(loc.can_reach(state) for loc in mw.get_locations(world.player)
+                                    if loc.address is not None))
+
+
 class TestAuxiliaryOnlyOpening(unittest.TestCase):
     def world(self):
         path = Path(__file__).parent / "fixtures" / "row13_auxiliary_start_132.json"
         fixture = json.loads(path.read_text())
-        return make_world(fixture["options"], seed=fixture["seed"], stop_before="pre_fill")
+        return legacy_opening(fixture["options"], seed=fixture["seed"])
 
     def crystal_start(self):
         fixture = Path(__file__).parent / "fixtures" / "large_pool_crystal_start_291.json"
-        return make_world(json.loads(fixture.read_text()), seed=20866683, stop_before="pre_fill")
+        return legacy_opening(json.loads(fixture.read_text()), seed=20866683)
 
     def assert_first_win_from_early_items(self, world, name, count):
         """pre_fill marks `count` copies of `name` as local early items and locks,
@@ -809,7 +864,7 @@ class TestAuxiliaryOnlyOpening(unittest.TestCase):
         # starting Wumpa checks opened thirteen Cortex Castle pickups and no
         # win, and the fill failed with 111 items left. The exit needs two Boosts.
         fixture = Path(__file__).parent / "fixtures" / "pickup_start_187121806.json"
-        world = make_world(json.loads(fixture.read_text()), seed=187121806, stop_before="pre_fill")
+        world = legacy_opening(json.loads(fixture.read_text()), seed=187121806)
         self.assertEqual(len(sphere0_guard._early_spots(world)), 2)
         self.assert_first_win_from_early_items(world, "Progressive Boost", 2)
 

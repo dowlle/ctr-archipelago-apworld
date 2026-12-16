@@ -16,8 +16,10 @@ Commands:
     list                      rooms, saved YAMLs, inbox YAMLs and presets
     tracks                    installed custom tracks a new seed can include
     describe                  options of the loaded world plus the overlay
+    preview-pads --yaml F     preview pad capacity for each player without generating
     validate  --yaml F        roll the settings and run the option checks
     generate  --yaml F        generate a room into solo/rooms/<room id>/
+    regenerate --room ID      roll a fresh solo room from that room's saved settings
                               (--track ID adds an installed custom track,
                               --guarantee ID gives it an Adventure pad)
     import-yaml   F           validate and keep a copy in solo/yamls/
@@ -593,6 +595,21 @@ def _player_document(doc, path: str) -> dict:
     return doc
 
 
+def _expand_track_keys(section: dict, path: str):
+    """Resolve shorthand only when the world is loaded, never during inbox listing."""
+    tracks = section.get("custom_tracks") if isinstance(section, dict) else None
+    if isinstance(tracks, str) or (isinstance(tracks, list) and any(isinstance(t, str) for t in tracks)):
+        from Options import OptionError
+        try:
+            expanded = _world_module("Options").CustomTracks.from_any(tracks).value
+        except OptionError as exc:
+            raise SoloError("yaml", str(exc), file=os.path.basename(path)) from exc
+        # Preserve the spelling of existing full descriptors during Solo edits.
+        if isinstance(tracks, list):
+            expanded = [pin if isinstance(t, str) else t for t, pin in zip(tracks, expanded)]
+        section["custom_tracks"] = expanded
+
+
 def _is_relic_table(value) -> bool:
     """The screen's Item Pool value (A4-40): a flat table of Relic counts.
     A full item_pool (base / extra) is not one and is written as it is."""
@@ -818,6 +835,7 @@ def prepare_yaml(paths: Paths, source: str, name: str | None, settings: list[str
 
 def _prepare_document(paths, original, source, name, settings, stamp, tracks):
     doc = apply_overrides(original, name, settings)
+    _expand_track_keys(doc[GAME], source)
     for key in ("track_fill", "placed_track_letters"):
         doc[GAME].pop(key, None)
     if tracks:
@@ -830,8 +848,8 @@ def _prepare_document(paths, original, source, name, settings, stamp, tracks):
 
 
 @contextmanager
-def prepared_players(paths, source, name, settings, stamp, tracks, players_file):
-    """Build one deterministic multi-document input and retain the exact input with the room."""
+def prepared_players(paths, source, name, settings, stamp, tracks, players_file, *, preview=False):
+    """Prepare the same documents for all callers. Preview stops before writing YAML."""
     import yaml
     rows = []
     if players_file:
@@ -852,6 +870,9 @@ def prepared_players(paths, source, name, settings, stamp, tracks, players_file)
         docs = _load_yaml_documents(source)
         if len(docs) <= 1:
             original = _single_player_document(docs, source)
+            if preview:
+                yield [_prepare_document(paths, original, source, name, settings, stamp, tracks)], None, None
+                return
             doc, tmp = prepare_yaml(paths, source, name, settings, stamp, tracks, original)
             try:
                 yield [doc], tmp, None
@@ -869,11 +890,55 @@ def prepared_players(paths, source, name, settings, stamp, tracks, players_file)
     if len({n.casefold() for n in names}) != len(names):
         raise SoloError("players", "Each player needs a different name.")
     docs = [_prepare_document(paths, doc, path, player, settings, stamp, tracks) for path, doc, player in rows]
+    if preview:
+        yield docs, None, names
+        return
     with tempfile.TemporaryDirectory(prefix="players-", dir=paths.tmp) as work:
         path = os.path.join(work, "players.yaml")
         with open(path, "w", encoding="utf-8") as handle:
             yaml.safe_dump_all(docs, handle, sort_keys=False, allow_unicode=True)
         yield docs, path, names
+
+
+def _preview_player(doc, preview):
+    """Never use the options screen's fallback values for unresolved inputs."""
+    section = dict(doc[GAME])
+    for field in ("linked_options", "triggers"):
+        if doc.get(field) or section.get(field):
+            return dict(ok=False, capacity=_world_module("pad_budget").PADS,
+                        error=f"Resolve {field} before previewing the pad budget.")
+    hints = world_class().options_dataclass.type_hints
+    for key in ("cup_count", "crystal_challenge_count", "gems_required_goal", "purple_cup_boss_gauntlet",
+                "cortex_vortex_track", "shortcut_knowledge"):
+        raw = section.get(key)
+        if isinstance(raw, dict) and all(type(w) is int and w >= 0 for w in raw.values()):
+            choices = [value for value, weight in raw.items() if weight]
+            if len(choices) == 1:
+                section[key] = raw = choices[0]
+        if _preview_unresolved(key, hints[key], raw):
+            return dict(ok=False, capacity=_world_module("pad_budget").PADS,
+                        error=f"Resolve {key} to one value before previewing the pad budget.")
+    return preview(section)
+
+
+def preview_pads(paths, args, tracks):
+    """Run the loaded world's budget code in an isolated, disposable AP home."""
+    import runpy
+    from pathlib import Path
+    module = Path(__file__).resolve().with_name("pad_preview.py")
+    if not module.is_file():
+        raise SoloError("runtime", "The Solo runtime is missing pad_preview.py.")
+    startup, home = os.getcwd(), paths.ap_home
+    with tempfile.TemporaryDirectory(prefix="preview-", dir=paths.tmp) as paths.ap_home:
+        try:
+            bootstrap_core(paths, load_worlds=True)
+            preview = runpy.run_path(str(module))["preview_pad_budget"]
+            with prepared_players(paths, args.yaml, args.name, args.set, args.stamp_requires, tracks,
+                                  args.players_file, preview=True) as (docs, _, _names):
+                return {"players": [_preview_player(doc, preview) for doc in docs]}
+        finally:
+            os.chdir(startup)
+            paths.ap_home = home
 
 
 def validate(paths: Paths, source: str, name: str | None, settings: list[str], stamp: bool,
@@ -977,6 +1042,8 @@ def install_room(paths: Paths, room_file: str, origin: str, apworld_sha: str, pl
             "world_version": world_version(), "origin": origin, "preset": preset,
             "custom_tracks": tracks, "created": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
             **facts}
+    if player_yaml:
+        meta["player_yaml_sha256"] = sha256_file(os.path.join(staging, "player.yaml"))
     write_json_atomic(os.path.join(staging, "room.json"), meta)
     os.replace(staging, target)
     return meta
@@ -984,9 +1051,13 @@ def install_room(paths: Paths, room_file: str, origin: str, apworld_sha: str, pl
 
 def generate(paths: Paths, source: str, name: str | None, settings: list[str], stamp: bool,
              seed: int | None, preset: str | None, apworld_sha: str, tracks: dict | None = None,
-             players_file: str | None = None) -> dict:
+             players_file: str | None = None, *, saved_sha: str | None = None) -> dict:
     with prepared_players(paths, source, name, settings, stamp, tracks, players_file) as (docs, tmp, names), \
             tempfile.TemporaryDirectory(prefix="generate-", dir=paths.tmp) as work:
+        if saved_sha is not None:
+            if len(docs) != 1 or sha256_file(tmp) != saved_sha:
+                raise SoloError("room", "These settings changed. Import the YAML to review them.")
+            _check_saved_tracks(paths, tracks["assets"], docs[0])
         room = _run_generation(tmp, work, seed, stop_after_options=False, spoiler=2, names=names)
         spoilers = [os.path.join(work, n) for n in os.listdir(work) if n.endswith("_Spoiler.txt")]
         if not spoilers:
@@ -1004,6 +1075,56 @@ def generate(paths: Paths, source: str, name: str | None, settings: list[str], s
                     tracks_used.append(track)
         return install_room(paths, room, "generated", apworld_sha, tmp, tracks_used, preset,
                             spoilers[0] if spoilers else None)
+
+
+def regeneration_problem(room: str, meta: dict) -> str:
+    if meta.get("origin") != "generated":
+        return "Imported room. Start from the original YAML."
+    if len(room_players(meta)) != 1:
+        return "Only single-player rooms can reuse settings."
+    source = os.path.join(room, "player.yaml")
+    if os.path.islink(source) or not os.path.isfile(source):
+        return "This room has no saved player YAML."
+    return ""
+
+
+def regenerate(paths: Paths, room_id: str, apworld_sha: str, assets: str) -> dict:
+    """Keep the original archive, settings and server save intact, including on failure."""
+    room = paths.room_dir(room_id)
+    meta = _small_json(os.path.join(room, "room.json"), ROOM_META_MAX_BYTES, paths.rooms)
+    if not isinstance(meta, dict) or meta.get("room_id") != room_id:
+        raise SoloError("room", "This room's metadata is missing or damaged.")
+    problem = regeneration_problem(room, meta)
+    if problem:
+        raise SoloError("room", problem)
+    if (meta.get("room_world_version") or meta.get("world_version")) != world_version():
+        raise SoloError("room", "This room uses a different world version. Start from a compatible YAML.")
+    room_file_path(room, meta)
+    source = os.path.join(room, "player.yaml")
+    # Older installs saved the effective YAML but did not record its hash.
+    saved_sha = sha256_file(source)
+    if meta.get("player_yaml_sha256", saved_sha) != saved_sha:
+        raise SoloError("room", "The saved settings have changed. Import the edited YAML as a new seed.")
+    tracks = {"assets": assets, "picked": [], "guaranteed": [], "page": False}
+    return generate(paths, source, None, [], False, None, meta.get("preset"), apworld_sha, tracks, saved_sha=saved_sha)
+
+
+def _check_saved_tracks(paths: Paths, assets: str, doc: dict) -> None:
+    listed = _custom_tracks(doc)
+    if listed:
+        if any(not isinstance(track, dict) for track in listed):
+            raise SoloError("track", "This room contains an invalid custom track.")
+        candidates = [row["descriptor"] for row in _installed_cuts(paths, assets, listed)]
+        root = os.path.join(assets, "tracks")
+        index = _store_index(root)
+        for track in listed:
+            if not any(_same_package(track, candidate) for candidate in candidates):
+                raise SoloError("track", f"Install the saved track first: {track.get('display_name', 'unknown')}")
+            if ("relic_files" in track and track.get("relic_revision") not in
+                    _installed_versions_by_pins(root, track["relic_files"], index)):
+                raise SoloError("track", f"Install the Relic files for {track['display_name']} first.")
+    if _cortex_pick(_section(doc)) and not _cortex_installed(assets):
+        raise SoloError("track", "Restore the bundled Cortex Vortex files first.")
 
 
 def import_room(paths: Paths, source: str, apworld_sha: str) -> dict:
@@ -1105,6 +1226,7 @@ def list_all(paths: Paths) -> dict:
         try:
             meta = read_json(meta_path)
             add_room_progress(folder, meta)
+            meta["regeneration_problem"] = regeneration_problem(folder, meta)
         except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError):
             continue
         meta["running"] = room_running(folder)
@@ -1199,14 +1321,14 @@ def _build_tag(descriptor: dict) -> str:
     return by_role["lev"][:16] + by_role["vrm"][:16]
 
 
-def _package_folder(tracks_root: str, descriptor: dict) -> str | None:
+def _package_folder(tracks_root: str, descriptor: dict, index=None) -> str | None:
     """The installed package of a descriptor's exact pins and version,
     preferring the one with the descriptor's own package uuid, so the source
     of a copy is read from its own package when byte-identical packages from
     two sources are installed."""
     wanted = {(pin["role"], pin["sha256"], pin["bytes"]) for pin in descriptor["files"]}
     first = None
-    for folder, manifest in _store_packages(tracks_root, wanted, descriptor["revision"]):
+    for folder, manifest in _store_packages(tracks_root, wanted, descriptor["revision"], index):
         if manifest.get("package_uuid") == descriptor.get("uuid"):
             return folder
         first = first or folder
@@ -1332,7 +1454,7 @@ def _manifest_schema_valid(manifest: object, pin: str) -> bool:
         return False
 
 
-def _installed_versions_by_pins(tracks_root: str, files) -> set:
+def _installed_versions_by_pins(tracks_root: str, files, index=None) -> set:
     """Every version under which a verified package in the shared store
     carries these LEV and VRM pins (native InstalledVersionsByPins). A room
     finds relic_files by revision and pins in the store only."""
@@ -1342,10 +1464,10 @@ def _installed_versions_by_pins(tracks_root: str, files) -> set:
         wanted = {(f.get("role"), f.get("sha256"), f.get("bytes")) for f in files}
     except TypeError:  # an unhashable value: no installed package carries it
         return set()
-    return {manifest["version"] for _, manifest in _store_packages(tracks_root, wanted)}
+    return {manifest["version"] for _, manifest in _store_packages(tracks_root, wanted, index=index)}
 
 
-def _with_installed_relic_revision(tracks_root: str, descriptor: dict) -> dict:
+def _with_installed_relic_revision(tracks_root: str, descriptor: dict, index=None) -> dict:
     """A merged descriptor names in relic_revision a version its Relic pair is
     installed under, as the client's writers do (AP_SoloChooseRelicRevision):
     the written one if the pair is installed under it, else the first
@@ -1356,7 +1478,7 @@ def _with_installed_relic_revision(tracks_root: str, descriptor: dict) -> dict:
     revision = descriptor.get("relic_revision")
     if "relic_files" not in descriptor:
         return descriptor
-    installed = _installed_versions_by_pins(tracks_root, descriptor["relic_files"])
+    installed = _installed_versions_by_pins(tracks_root, descriptor["relic_files"], index)
     if not installed or revision in installed:
         return descriptor
     admit = _world_module("custom_packages").admit
@@ -1368,17 +1490,37 @@ def _with_installed_relic_revision(tracks_root: str, descriptor: dict) -> dict:
     return descriptor
 
 
-def _store_packages(tracks_root: str, wanted: set, version: str | None = None):
-    """(folder, manifest) of every installed revision whose manifest carries
-    the wanted pins (and the version, when given) and every named file matches."""
+def _store_index(tracks_root: str) -> dict:
+    """Short-lived shortlist only. Always revalidate a candidate before use."""
+    index = {}
     store = os.path.join(tracks_root, "packages")
     try:
         names = sorted(os.listdir(store))
     except OSError:
-        return
+        return index
     for name in names[:1024]:
         if len(name) != 64 or any(c not in "0123456789abcdef" for c in name):
             continue
+        folder = os.path.join(store, name)
+        if os.path.islink(folder):
+            continue
+        manifest = _small_json(os.path.join(folder, "manifest.json"), DESCRIPTOR_MAX_BYTES, store, unique_keys=True)
+        if not _manifest_schema_valid(manifest, name):
+            continue
+        for entry in manifest["files"]:
+            key = (entry["role"], entry["sha256"], entry["bytes"])
+            index.setdefault(key, []).append(name)
+    return index
+
+
+def _store_packages(tracks_root: str, wanted: set, version: str | None = None, index=None):
+    """Find exact installed pins in the original deterministic folder order."""
+    if not wanted:
+        return
+    store = os.path.join(tracks_root, "packages")
+    if index is None:
+        index = _store_index(tracks_root)
+    for name in min((index.get(pin, ()) for pin in wanted), key=len):
         folder = os.path.join(store, name)
         if os.path.islink(folder):
             continue
@@ -1438,8 +1580,8 @@ def _relic_only_pins(paths: Paths) -> set:
     return found
 
 
-def installed_tracks(paths: Paths, assets: str, listed=()) -> list:
-    """Admitted revisions resolved from the shared store or legacy room folders."""
+def _installed_cuts(paths: Paths, assets: str, listed) -> list:
+    """Keep every verified cut for exact pin checks, even those hidden by the picker."""
     admit = _world_module("custom_packages").admit
     plan = _world_module("content_plan")
     origins = _world_module("track_origins")
@@ -1457,6 +1599,7 @@ def installed_tracks(paths: Paths, assets: str, listed=()) -> list:
         sources.sort(key=priority)
     seen, result = set(), []
     relic_only = _relic_only_pins(paths)
+    index = None
     for raw, source in sources:
         try:
             descriptor = admit(json.loads(json.dumps(raw)))
@@ -1475,12 +1618,14 @@ def installed_tracks(paths: Paths, assets: str, listed=()) -> list:
             continue
         folders = [os.path.join(tracks_root, folder, "original")
                    for candidate in destinations.equivalent_track_keys(key) for folder in (candidate, f"{candidate}-{revision}")]
-        shared = _package_folder(tracks_root, descriptor)
+        if index is None:
+            index = _store_index(tracks_root)
+        shared = _package_folder(tracks_root, descriptor, index)
         if shared is None and not any(all(_pinned_file([folder], pin) for pin in descriptor["files"])
                                       for folder in folders):
             continue
         seen.add(identity)
-        descriptor = _with_installed_relic_revision(tracks_root, descriptor)
+        descriptor = _with_installed_relic_revision(tracks_root, descriptor, index)
         effective = plan.apply_track_fill(descriptor)
         placed = destinations.named_track(key) and origins.uses_placed_letters(effective)
         modes = plan.supported_modes("custom", effective, placed)
@@ -1497,6 +1642,12 @@ def installed_tracks(paths: Paths, assets: str, listed=()) -> list:
                "source": source, "build": _build_tag(descriptor), "origin": _build_origin(shared, descriptor),
                "descriptor": descriptor, "mode_reason": " ".join(missing), "_folder": shared}
         result.append(row)
+    return result
+
+
+def installed_tracks(paths: Paths, assets: str, listed=()) -> list:
+    """Build the picker rows from admitted store and legacy installs."""
+    result = _installed_cuts(paths, assets, listed)
     # Cuts of one package (one package uuid and version, other files) are one
     # track, as the client's store scan folds them (A3-29): the newest
     # installed package stays, also when an older room still names the older
@@ -1555,6 +1706,7 @@ def list_tracks(paths: Paths, assets: str, yaml_path: str | None = None) -> dict
     """The Custom Tracks page. With a YAML each row starts as that YAML has it
     (`custom_tracks`, `required_entries`, `cortex_vortex_track`)."""
     section = _section(read_player_yaml(yaml_path)) if yaml_path else {}
+    _expand_track_keys(section, yaml_path)
     listed = _custom_tracks({GAME: section})
     tracks = installed_tracks(paths, assets, listed)
     rows = [{**{k: v for k, v in t.items() if k != "descriptor"}, "start": _start_pick(section, t["descriptor"])}
@@ -1934,8 +2086,9 @@ def save_room_yaml(paths: Paths, assets: str, picked: list[str], guaranteed: lis
     section = doc[GAME]
     known_packages = _world_module("content_plan").PACKAGES
     tracks_root = os.path.join(assets, "tracks")
+    index = _store_index(tracks_root)
     for entry in section.get("custom_tracks", []):
-        folder = _package_folder(tracks_root, entry)  # the entry's own package first (PS2)
+        folder = _package_folder(tracks_root, entry, index)  # the entry's own package first (PS2)
         manifest = _small_json(os.path.join(folder, "manifest.json"), DESCRIPTOR_MAX_BYTES, folder) if folder else None
         files = manifest.get("files", []) if isinstance(manifest, dict) else []
         public = any(_same_package(entry, package) for package in known_packages)
@@ -2324,10 +2477,18 @@ def _serve_locked(paths: Paths, room: str, room_id: str, meta: dict, game_pid: i
     ctx.server_password = None
     # Save on every check batch, so a crash cannot lose a check.
     original_checks = MultiServer.register_location_checks
+    batches = 0
+    max_register_ms = max_save_ms = 0.0
 
     def register_location_checks(c, team, slot, locations, *args, **kwargs):
+        nonlocal batches, max_register_ms, max_save_ms
+        start = time.perf_counter()
         result = original_checks(c, team, slot, locations, *args, **kwargs)
+        registered = time.perf_counter()
         _atomic_save(c)
+        max_save_ms = max(max_save_ms, (time.perf_counter() - registered) * 1000)
+        max_register_ms = max(max_register_ms, (registered - start) * 1000)
+        batches += 1
         return result
 
     MultiServer.register_location_checks = register_location_checks
@@ -2400,6 +2561,8 @@ def _serve_locked(paths: Paths, room: str, room_id: str, meta: dict, game_pid: i
         ctx.exit_event.set()
         server.close()
         await server.wait_closed()
+        log.info("CTR check batches=%d max_register_ms=%.3f max_save_ms=%.3f",
+                 batches, max_register_ms, max_save_ms)
         emit("stopped", reason=reason)
         return 0
 
@@ -2420,6 +2583,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--apworld-sha256", default=None, help="expected ctr.apworld SHA-256")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("list")
+    cmd = sub.add_parser("regenerate")
+    cmd.add_argument("--room", required=True)
+    cmd.add_argument("--assets", default=None)
     cmd = sub.add_parser("tracks")
     cmd.add_argument("--assets", default=None, help="the client's assets folder (default <client>/assets)")
     cmd.add_argument("--yaml", default=None, help="start each track as this YAML has it")
@@ -2430,7 +2596,7 @@ def build_parser() -> argparse.ArgumentParser:
     cmd.add_argument("--guarantee", action="append", default=[])
     cmd = sub.add_parser("describe")
     cmd.add_argument("--yaml", default=None, help="report the overlay options' values in this YAML")
-    for name in ("validate", "generate"):
+    for name in ("validate", "generate", "preview-pads"):
         cmd = sub.add_parser(name)
         inputs = cmd.add_mutually_exclusive_group(required=True)
         inputs.add_argument("--yaml")
@@ -2447,7 +2613,7 @@ def build_parser() -> argparse.ArgumentParser:
                          help="give this picked track an Adventure pad (repeatable)")
         cmd.add_argument("--tracks-page", action="store_true",
                          help="the Custom Tracks page was shown: the picks replace the YAML's own")
-        if name == "generate":
+        if name in ("generate", "preview-pads"):
             cmd.add_argument("--seed", type=int, default=None)
             cmd.add_argument("--preset", default=None)
     cmd = sub.add_parser("import-yaml")
@@ -2483,19 +2649,27 @@ def main(argv: list[str] | None = None, *, allow_test_ports: bool = False) -> in
             return serve(paths, args.room, args.game_pid, (args.port_first, args.port_last), args.password,
                          player=args.player, allow_test_ports=allow_test_ports)
         emit("progress", phase="Starting runtime")
-        if args.command in ("validate", "generate", "import-yaml", "import-room"):
+        if args.command in ("validate", "generate", "regenerate", "import-yaml", "import-room"):
             clear_tmp(paths)
-        bootstrap_core(paths, load_worlds=True)
+        if args.command != "preview-pads":
+            bootstrap_core(paths, load_worlds=True)
         assets = os.path.abspath(getattr(args, "assets", None) or os.path.join(client, "assets"))
-        if args.command in ("validate", "generate") and args.set_file:
+        setup = args.command in ("validate", "generate", "preview-pads")
+        if setup and args.set_file:
             settings = read_json(args.set_file)
             if not isinstance(settings, list) or not all(isinstance(s, str) for s in settings):
                 raise SoloError("option", "The options file must contain a list of overrides.")
             args.set.extend(settings)
         tracks = ({"assets": assets, "picked": args.track, "guaranteed": args.guarantee,
                    "page": args.tracks_page}
-                  if args.command in ("validate", "generate") else None)
-        if args.command == "describe":
+                  if setup else None)
+        if args.command == "preview-pads":
+            if args.yaml:
+                args.yaml = os.path.abspath(args.yaml)
+            if args.players_file:
+                args.players_file = os.path.abspath(args.players_file)
+            emit("result", **preview_pads(paths, args, tracks))
+        elif args.command == "describe":
             emit("result", **describe(paths, args.yaml))
         elif args.command == "tracks":
             emit("result", **list_tracks(paths, assets, args.yaml))
@@ -2507,6 +2681,8 @@ def main(argv: list[str] | None = None, *, allow_test_ports: bool = False) -> in
         elif args.command == "generate":
             emit("result", **generate(paths, args.yaml, args.name, args.set, args.stamp_requires,
                                       args.seed, args.preset, apworld_sha, tracks, args.players_file))
+        elif args.command == "regenerate":
+            emit("result", **regenerate(paths, args.room, apworld_sha, assets))
         elif args.command == "import-yaml":
             emit("result", **import_yaml(paths, args.file))
         elif args.command == "import-room":

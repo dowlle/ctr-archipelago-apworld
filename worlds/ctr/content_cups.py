@@ -9,7 +9,8 @@ the 18 retail race tracks of `retail_tracks` (Slide Coliseum and Turbo Track
 too, ruled 2026-11-05), the custom tracks
 that can run a Trophy race (eight karts with AI paths) and Cortex Vortex when
 `cortex_vortex_track` is on. `cup_custom_legs` is the most custom and Cortex
-Vortex legs per cup. A track may always lead several cups.
+Vortex legs per cup. By default a track may lead several cups. With
+`cup_track_variety: prefer_unique`, ordinary cups favour unused tracks.
 
 CUP TRACKS (`cup_tracks`, ruled 2026-10-30). `off`: a Gem Cup races its original
 four tracks (data/gem_cup_legs.json) and a sixth cup onward draws as
@@ -74,6 +75,7 @@ track with two credited authors counts for both.
 
 A plan without cups draws nothing here and keeps its wire exactly.
 """
+from collections import Counter
 import json
 import pkgutil
 
@@ -124,12 +126,11 @@ def error(message):
 
 
 def settings(options):
-    """The seed's cup settings from `cup_count`, `cup_tracks` and `cup_custom_legs`:
-    {bounds, repeats, sources, custom_legs, tracks}. A track may always lead
-    several cups."""
+    """Variety is a preference only. Feasibility still allows reuse across cups."""
     count = int(options.cup_count.value)
     tracks = CUP_TRACKS[int(options.cup_tracks.value)]
     return dict(bounds=(count, count), repeats=dict(DEFAULT_REPEATS, within_cup=tracks == "random"),
+                prefer_unique=bool(options.cup_track_variety.value),
                 sources=set(SOURCES), custom_legs=(0, int(options.cup_custom_legs.value)), tracks=tracks)
 
 
@@ -312,6 +313,50 @@ def prefer_author_tracks(world, cups, custom, spec, authors):
             legs[n] = track
 
 
+def prefer_unique_tracks(world, cups, kept, other, custom, spec, authors):
+    """Reserve fixed Gem lineups and credited author legs before drawing the rest.
+
+    Spend the limited custom slots first on ties when a later cup would
+    otherwise run out of fresh retail tracks. A small pool stays playable.
+    """
+    uses = Counter(t["id"] for cup in cups[:kept] for t in cup["legs"])
+    open_legs = []
+    for cup in cups[kept:]:
+        index = cup["cup_index"]
+        author = None if index is None else cup_checks.CUP_TRACK_AUTHORS.get(cup_checks.CUP_NAMES[index])
+        free = []
+        for i, t in enumerate(cup["legs"]):
+            if author and author.lower() in (authors or {}).get(t["id"], ()):
+                uses[t["id"]] += 1
+            else:
+                free.append(i)
+        open_legs.append((cup, free))
+
+    cap = spec["custom_legs"][1]
+    within = spec["repeats"]["within_cup"]
+    for n, (cup, free) in enumerate(open_legs):
+        legs = cup["legs"]
+        held = {t["id"] for i, t in enumerate(legs) if i not in free}
+        left = cap - (LEGS - len(free))
+        later = len(open_legs) - n - 1
+        world.random.shuffle(free)
+        for i in free:
+            pool = other + custom if left else other
+            eligible = [t for t in pool if within or t["id"] not in held]
+            save_retail = sum(uses[t["id"]] == 0 for t in other) <= later * (LEGS - cap)
+
+            def rank(t):
+                return (uses[t["id"]], t["id"] in held, save_retail and t["origin"] == "retail")
+
+            best = min(map(rank, eligible))
+            choice = world.random.choice([t for t in eligible if rank(t) == best])
+            legs[i] = choice
+            held.add(choice["id"])
+            uses[choice["id"]] += 1
+            if choice["origin"] != "retail":
+                left -= 1
+
+
 def draw_cups(world, count, other, custom, spec, shortened, fixed=None, gauntlet=False, authors=None):
     """The seed's cups as plan candidates: {cup_index, id, legs, shortened}. The
     first five are the Gem Cups, Red first (Purple first with `gauntlet`), with
@@ -328,6 +373,8 @@ def draw_cups(world, count, other, custom, spec, shortened, fixed=None, gauntlet
             + [dict(cup_index=index, id=f"cup:{index}", legs=list(cup_legs), shortened=shortened)
                for index, cup_legs in zip(names, legs[gems:])])
     prefer_author_tracks(world, cups, custom, spec, authors)
+    if spec.get("prefer_unique") and count > 1:
+        prefer_unique_tracks(world, cups, len(kept), other, custom, spec, authors)
     return cups
 
 

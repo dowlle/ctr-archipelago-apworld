@@ -209,8 +209,10 @@ def settings(options):
 
 def check_settings(record):
     """Shape and values of a plan's `capability` record."""
-    if not isinstance(record, dict) or set(record) - {FLOORS_KEY, FREE_KEY} != set(KEYS):
+    if not isinstance(record, dict) or set(record) - {FLOORS_KEY, FREE_KEY, "relic_ranks"} != set(KEYS):
         error("capability must be a mapping of exactly " + ", ".join(KEYS) + ".")
+    if "relic_ranks" in record and (type(record["relic_ranks"]) is not int or record["relic_ranks"] != 1):
+        error("Unknown Relic rank version.")
     if FLOORS_KEY in record:
         ids = record[FLOORS_KEY]
         if (not isinstance(ids, list) or not ids or any(type(t) is not str for t in ids)
@@ -383,7 +385,9 @@ def _check_boost(track, kind, award, record, package=None, letters=None):
         tier = award.title()
         options = SimpleNamespace(logic_difficulty=SimpleNamespace(value=difficulty),
                                   progressive_boost_blue_fire=SimpleNamespace(value=int(record["boost_blue_fire"])))
-        # A custom track takes the tier floors of a track outside every USF set.
+        if record.get("relic_ranks"):
+            from . import relic_ranks
+            finish = max(finish, relic_ranks.boost(track["origin"] == "custom", award, difficulty))
         return max(finish, relic_tier_boost_min(name or "", tier, options))
     if kind == "perfect":
         return max(finish, relic_perfect_boost_min(name or ""))

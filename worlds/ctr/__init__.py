@@ -1,4 +1,5 @@
 import logging
+import time
 from typing import ClassVar, Dict, List
 
 from BaseClasses import MultiWorld, Item, Tutorial, ItemClassification
@@ -266,6 +267,13 @@ class ctrAPWorld(World):
         content_item_pool.prepare_pool_depletion(self)
         content_item_pool.check_planned_blocks(self)
 
+    def finalize_multiworld(self) -> None:
+        # Catch forced placements and progression balancing after normal exclusions.
+        for name in sorted(getattr(self, "ctr_bonus_relics", ())):
+            item = self.multiworld.get_location(name, self.player).item
+            if item and item.advancement:
+                raise OptionError(f"CTR bonus Relic {name} cannot hold progression ({item.name}).")
+
     def pre_fill(self) -> None:
         """Item links and plando have run (#133 PR 4f): audit the created copies
         and pay for explicit plando items with this world's filler, then open a
@@ -287,7 +295,12 @@ class ctrAPWorld(World):
         # Independent supply never uses automatic progression starts. Manual
         # pad rules still get the solo fill check, so a dead end names them.
         if warp_pad_rules.fixed(self) and len(self.multiworld.worlds) == 1:
-            self._manual_rules_fill_check()
+            started = time.perf_counter()
+            try:
+                self._manual_rules_fill_check()
+            finally:
+                logging.getLogger(__name__).debug("CTR manual pad fill check took %.1f ms",
+                                                  (time.perf_counter() - started) * 1000)
 
     def _manual_rules_fill_check(self) -> None:
         """Solo seeds with manual warp pad rules: replay the upcoming fill and,
@@ -451,6 +464,11 @@ class ctrAPWorld(World):
         spoiler_handle.write(f"\nCTR warp-pad unlock requirements ({player}):\n")
         for line in pad_spoiler.lines(self.ctr_content_plan):
             spoiler_handle.write(f"  {line}\n")
+        if "progressive_time_crates" in self.ctr_content_plan:
+            spoiler_handle.write(f"Progressive Time Crates: {self.ctr_content_plan['progressive_time_crates']['levels']} levels\n")
+        if "relic_boxes" in self.ctr_content_plan:
+            from .relic_boxes import spoiler_line
+            spoiler_handle.write(spoiler_line(self.ctr_content_plan["relic_boxes"]))
         from . import track_rulings
         if track_rulings.enabled(self.ctr_content_plan):
             for package, family, revision, digest in track_rulings.spoiler_sources(self.ctr_content_plan):

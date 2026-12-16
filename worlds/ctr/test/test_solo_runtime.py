@@ -217,6 +217,10 @@ class TestDescribe(SoloTestCase):
         self.assertGreaterEqual(len(overlay_names), 12)
         for rule in overlay["rules"]:
             self.assertIn(rule["option"], names)
+        rules = {r["option"]: r for r in overlay["rules"]}
+        self.assertEqual(rules["relic_box_preset"]["warn_when"], {"value": "custom"})
+        self.assertIn("YAML", rules["relic_box_preset"]["reason"])
+        self.assertEqual(rules["relic_box_cycle_behavior"]["visible_when"], {"relic_box_cycling": [True]})
         self.assertEqual([p["id"] for p in result["presets"]], ["quick", "standard", "full_adventure", "trophy_hunt"])
         # Solo forces DeathLink off (SOLO_FORCED), so the options screen has no
         # DeathLink row (ruling of 2026-11-02).
@@ -318,6 +322,8 @@ class TestDescribe(SoloTestCase):
             "validate", "--yaml", self.preset("standard.yaml"),
             "--set", "progressive_boost=\"shared_global\"", "--set", "progressive_boost_blue_fire=true",
             "--set", "goal_wumpa=50", "--set", "wumpa_shop_prices=25", "--set", "accessibility=\"minimal\"",
+            "--set", "relic_box_preset=\"risky\"", "--set", "relic_box_cycling=true",
+            "--set", "relic_box_cycle_behavior=\"simultaneous_shared\"",
             "--set", "cup_tracks=\"off\"", "--set", "boss_cups=1", "--set", "spoiler_items=true",
             "--set", "reserve_top_up=false", "--set", "wumpa_check=\"global\"")
         self.assertEqual(code, 0, events)
@@ -980,6 +986,44 @@ game: {GAME}
 
 
 class TestPresets(SoloTestCase):
+    def test_regeneration_keeps_settings_and_old_save(self):
+        from pathlib import Path
+        from unittest.mock import patch
+        events, code = self.call("generate", "--yaml", self.preset("quick.yaml"), "--name", "AppieCTR",
+                                 "--preset", "quick", "--seed", "20261215")
+        self.assertEqual(code, 0, events)
+        old = last(events)
+        room = Path(self.solo, "rooms", old["room_id"])
+        save = (room / old["room_file"]).with_suffix(".apsave")
+        save.write_bytes(b"untouched")
+        snapshot = {p.name: p.read_bytes() for p in room.iterdir()}
+        events, code = self.call("regenerate", "--room", old["room_id"])
+        self.assertEqual(code, 0, events)
+        fresh = last(events)
+        self.assertEqual((fresh["slot"], fresh["preset"]), ("AppieCTR", "quick"))
+        self.assertNotEqual(fresh["room_id"], old["room_id"])
+        self.assertNotEqual(fresh["seed_name"], old["seed_name"])
+        new_room = room.parent / fresh["room_id"]
+        self.assertEqual((new_room / "player.yaml").read_bytes(), snapshot["player.yaml"])
+        self.assertFalse(list(new_room.glob("*.apsave")))
+        self.assertEqual(snapshot, {p.name: p.read_bytes() for p in room.iterdir()})
+        meta = json.loads(snapshot["room.json"])
+        paths = ctr_solo.Paths(self.work, self.solo, "", "")
+        for change in ({"origin": "imported"}, {"room_world_version": "0.2.4"},
+                       {"slots": meta["slots"] * 2}, {"player_yaml_sha256": "bad"}):
+            (room / "room.json").write_text(json.dumps({**meta, **change}), encoding="utf-8")
+            with patch.object(ctr_solo, "world_version", return_value=meta["world_version"]):
+                with self.assertRaises(ctr_solo.SoloError) as failure:
+                    ctr_solo.regenerate(paths, old["room_id"], "", "")
+                self.assertEqual(failure.exception.kind, "room")
+        (room / "room.json").write_bytes(snapshot["room.json"])
+        (room / "player.yaml").rename(room / "gone")
+        events, code = self.call("regenerate", "--room", old["room_id"])
+        self.assertNotEqual(code, 0, events)
+        self.assertIn("no saved", last(events)["message"])
+        self.assertEqual(len(list(room.parent.iterdir())), 2)
+        self.assertEqual(save.read_bytes(), b"untouched")
+
     def test_every_preset_generates(self):
         with open(os.path.join(PRESETS, "presets.json"), encoding="utf-8") as handle:
             presets = json.load(handle)["presets"]
@@ -1071,6 +1115,20 @@ class TestCustomTracks(SoloTestCase):
         events, code = self.call("tracks", "--assets", self.assets)
         self.assertEqual(code, 0, events)
         return last(events)["tracks"]
+
+    def test_regeneration_checks_original_track_pins(self):
+        loop = self.install("fixture-loop", "2.1", "Fixture Loop")
+        events, code = self.call("generate", "--yaml", self.preset("standard.yaml"), "--assets", self.assets,
+                                 "--track", loop["id"], "--name", "AppieCTR", "--seed", "20261215")
+        self.assertEqual(code, 0, events)
+        args = ("regenerate", "--room", last(events)["room_id"], "--assets", self.assets)
+        events, code = self.call(*args)
+        self.assertEqual(code, 0, events)
+        self.assertEqual(last(events)["custom_tracks"][0]["files"], loop["files"])
+        self.install("fixture-loop", "2.1", "Fixture Loop")
+        events, code = self.call(*args)
+        self.assertNotEqual(code, 0, events)
+        self.assertEqual(last(events)["kind"], "track")
 
     def test_tizi_madness_is_unavailable_for_new_seeds(self):
         from unittest.mock import patch
@@ -1227,7 +1285,7 @@ class TestCustomTracks(SoloTestCase):
         files = []
         for pin in descriptor["files"]:
             name = next(n for n in os.listdir(source) if n.lower().endswith("." + pin["role"])
-                        and hashlib.sha256(open(os.path.join(source, n), "rb").read()).hexdigest() == pin["sha256"])
+                        and ctr_solo.sha256_file(os.path.join(source, n)) == pin["sha256"])
             files.append((name, pin))
         manifest = {"schema_version": 1, "package_uuid": descriptor["uuid"], "version": version,
                     "title": descriptor["display_name"], "compatibility": {"native_contract": 1, "apworld_contract": 1},
@@ -1242,6 +1300,24 @@ class TestCustomTracks(SoloTestCase):
         for name, pin in files:
             os.replace(os.path.join(source, name), os.path.join(folder, "original", "track." + pin["role"]))
         return folder
+
+    def test_picker_indexes_once_and_rechecks_selected_bytes(self):
+        from unittest.mock import patch
+        paths = ctr_solo.Paths(os.path.join(self.client, "solo-runtime"), self.solo,
+                               os.path.join(self.client, "ctr.apworld"), REPO)
+        root = os.path.join(self.assets, "tracks")
+        for key in ("track-one", "track-two", "track-three"):
+            descriptor = self.install(key, "1.0.0", key)
+            folder = self.store_package(descriptor, "1.0.0")
+        with patch.object(ctr_solo, "_store_index", wraps=ctr_solo._store_index) as scan:
+            self.assertEqual(len(ctr_solo.installed_tracks(paths, self.assets)), 3)
+            scan.assert_called_once_with(root)
+        index = ctr_solo._store_index(root)
+        self.assertEqual(ctr_solo._package_folder(root, descriptor, index), folder)
+        with open(os.path.join(folder, "original", "track.lev"), "wb") as target:
+            target.write(bytes(3000))
+        self.assertIsNone(ctr_solo._package_folder(root, descriptor, index))
+        self.assertEqual(len(ctr_solo.installed_tracks(paths, self.assets)), 2)
 
     def test_a_room_descriptor_takes_the_installed_relic_revision(self):
         # MR2 review 3, finding 1: the Relic pair is installed under 1.1.0
@@ -1947,6 +2023,12 @@ class TestCustomTracks(SoloTestCase):
         self.assertEqual(rows[0]["id"], new["id"])
         self.assertEqual(rows[0]["build"], {f["role"]: f["sha256"] for f in new["files"]}["lev"][:16]
                          + {f["role"]: f["sha256"] for f in new["files"]}["vrm"][:16])
+        paths = ctr_solo.Paths(self.work, self.solo, "", "")
+        saved = {GAME: {"custom_tracks": [old]}}
+        ctr_solo._check_saved_tracks(paths, self.assets, saved)
+        os.rename(old_folder, os.path.join(self.work, "missing-cut"))
+        with self.assertRaisesRegex(ctr_solo.SoloError, "Install the saved track"):
+            ctr_solo._check_saved_tracks(paths, self.assets, saved)
 
     def test_one_build_keeps_its_plain_row_id(self):
         """PS2: with one build installed the row id stays the descriptor id;
@@ -2687,6 +2769,30 @@ class TestTmp(SoloTestCase):
 
 
 class TestImportYaml(SoloTestCase):
+    def test_short_keys_list_without_world_and_save_both_pairs(self):
+        import yaml
+        inbox = os.path.join(self.solo, "inbox")
+        os.makedirs(inbox)
+        path = write_yaml(inbox, "picks.yaml", yaml.safe_dump({
+            "game": GAME, "name": "AppieCTR", GAME: {
+                "custom_tracks": ["country-speedway"], "required_entries": ["country-speedway"],
+                **ctr_solo.SOLO_FORCED}}))
+        events, code = self.call("list")
+        self.assertEqual(code, 0, events)
+        self.assertEqual(last(events)["inbox"][0]["name"], "AppieCTR")
+        events, code = self.call("generate", "--yaml", path, "--seed", "391")
+        self.assertEqual(code, 0, events)
+        rooms = os.path.join(self.solo, "rooms")
+        room, = os.listdir(rooms)
+        with open(os.path.join(rooms, room, "player.yaml"), encoding="utf-8") as handle:
+            section = yaml.safe_load(handle)[GAME]
+        self.assertEqual(section["required_entries"], ["country-speedway"])
+        track, = section["custom_tracks"]
+        self.assertEqual((track["revision"], track["relic_revision"]), ("1.3.0", "1.3.1"))
+        self.assertEqual(len(track["files"] + track["relic_files"]), 4)
+        with open(path, encoding="utf-8") as handle:
+            self.assertEqual(yaml.safe_load(handle)[GAME]["custom_tracks"], ["country-speedway"])
+
     def test_import_and_inbox_listing(self):
         os.makedirs(os.path.join(self.solo, "inbox"))
         shutil.copyfile(self.preset("quick.yaml"), os.path.join(self.solo, "inbox", "mine.yaml"))

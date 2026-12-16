@@ -300,6 +300,7 @@ class TestMintedItems(unittest.TestCase):
             ("Stuck Steering", 35010213, "trap"),
             ("Wumpa Leak", 35010214, "trap"),
             ("Joe Mama", 35010215, "filler"),
+            ("Progressive Time Crates", 35010216, "useful"),
         ])
         for row in ITEM_DATA:
             self.assertEqual(I[row["name"]], row["code"])

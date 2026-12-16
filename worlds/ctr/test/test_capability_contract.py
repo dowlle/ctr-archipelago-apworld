@@ -128,7 +128,10 @@ class TestRuledTrophyGroup(unittest.TestCase):
                 checked += 1
                 with self.subTest(location=name):
                     self.assertFalse(bare.can_reach(name, "Location", PLAYER))
-                    if not name.endswith(("Gold Time Trial", "Platinum Time Trial",
+                    if name.endswith("Sapphire Time Trial"):
+                        self.assertFalse(three.can_reach(name, "Location", PLAYER))
+                        self.assertTrue(_state(mw, boost=1).can_reach(name, "Location", PLAYER))
+                    elif not name.endswith(("Gold Time Trial", "Platinum Time Trial",
                                           "CTR Token Challenge")):
                         self.assertTrue(three.can_reach(name, "Location", PLAYER))
         self.assertGreater(checked, 4)

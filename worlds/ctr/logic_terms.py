@@ -263,18 +263,23 @@ def boost_cap(world, racer: Optional[str], boost: int) -> Term:
 
 
 class StatCap(Cap):
-    """Item Box capability: boost and one of each stat on the same racer."""
+    """Boost and profile minima must belong to one racer."""
+
+    def __init__(self, world, boost, racer, profile=1):
+        super().__init__(world, boost, racer)
+        self.profile = profile
 
     def _build(self):
         from .progressive_capability import gate_satisfied, STAT_CHAINS
+        from .relic_ranks import MINIMA
         return (lambda state, w=self.world, p=self.world.player, b=self.boost,
-                r=self.racer, gate=gate_satisfied, stats={chain: 1 for chain in STAT_CHAINS}:
+                r=self.racer, gate=gate_satisfied, stats=dict(zip(STAT_CHAINS, MINIMA[self.profile])):
                 gate(w, state, p, boost_min=b, stat_mins=stats, required_character=r))
 
     def wire(self, enc):
         term = enc.cap(self.boost, self.racer)
         mode = int(self.world.options.progressive_stats.value)
-        return term + [mode] if mode else term
+        return term + [mode] + ([self.profile] if self.profile != 1 else []) if mode else term
 
 
 class ReachRegion(Term):

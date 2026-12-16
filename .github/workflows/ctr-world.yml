@@ -398,6 +398,10 @@ jobs:
             if [[ -n "$overlay" ]]; then python3 ../world-src/.github/fuzz/apply-overlay.py ci_meta.yaml "../world-src/.github/fuzz/overlays/$overlay.yaml"; fi
             extra_args+=(-m ci_meta.yaml)
           fi
+          # The track-fill fixture already sets all options to typed defaults.
+          if [[ "$CHECK_META" != track-fill ]]; then
+            python3 ../world-src/.github/fuzz/apply-overlay.py ci_meta.yaml ../world-src/.github/fuzz/overlays/relic-boxes.yaml
+          fi
           uv run python fuzz.py -j 2 -g ctr -r "$CHECK_RUNS" -n 1 -t 120 "${extra_args[@]}" | tee fuzz.log
           if [ "$CHECK_META" = "content-plan" ] || [ "$CHECK_META" = "content-plan-cups" ] || [ "$CHECK_META" = "content-plan-bosses" ] || [ "$CHECK_META" = "content-plan-full" ] || [ "$CHECK_META" = "content-plan-vanilla" ] || [ "$CHECK_META" = "content-plan-132" ] || [ "$CHECK_META" = "track-fill" ] || [[ "$CHECK_META" == gem-cups-* ]] || [[ "$CHECK_META" == pads-* ]]; then
             # A refused option set is "ignored", not a failure. If the meta file

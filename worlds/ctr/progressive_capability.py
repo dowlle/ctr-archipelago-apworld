@@ -175,8 +175,12 @@ def unlock_items_are_logic_inputs(world) -> bool:
         return False
     if int(world.options.progressive_boost.value) == 2:
         return True  # static USF finish gates always read boost
-    return (int(world.options.progressive_stats.value) == 2
-            and bool(world.options.box_locations.value)
-            and int(world.options.shortcut_knowledge.value) == 2)
+    return (int(world.options.progressive_stats.value) == 2 and
+            (relic_stats(world) or (bool(world.options.box_locations.value)
+                                    and int(world.options.shortcut_knowledge.value) == 2)))
 
 
+def relic_stats(world):
+    plan = getattr(world, "ctr_content_plan", None) or {}
+    return bool(plan.get("capability", {}).get("relic_ranks") and
+                any(c.get("stats") and c["kind"] in ("perfect", "relic") for c in plan["checks"]))

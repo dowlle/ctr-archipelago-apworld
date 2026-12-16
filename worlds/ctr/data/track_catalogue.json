@@ -1,0 +1,1073 @@
+{
+  "defaults": {
+    "acropolis": "acropolis@1.0.0",
+    "ancient-lake": "ancient-lake@1.1.0",
+    "arabian-heights-day": "arabian-heights-day@1.0.0",
+    "arabian-heights-night": "arabian-heights-night@1.1.0",
+    "baby-t-park": "baby-t-park@1.0.2",
+    "coco-park-2025": "coco-park-2025@1.1.0",
+    "country-speedway": "country-speedway@1.3.0",
+    "cubic-circuit": "cubic-circuit@1.1.2",
+    "garden-speedway": "garden-speedway@1.0.0",
+    "green-hill-raceway": "green-hill-raceway@2.0.0",
+    "haven-stadium": "haven-stadium@1.1.0",
+    "inferno-island": "inferno-island@1.3.0",
+    "nina-s-nightmare": "nina-s-nightmare@1.0.3",
+    "redrock-ravine": "redrock-ravine@1.2.0",
+    "royal-raceway": "royal-raceway@1.0.0",
+    "skater-s-retreat": "skater-s-retreat@1.1.1",
+    "snowy-valley": "snowy-valley@1.1.0",
+    "sunken-sprint": "sunken-sprint@1.0.0",
+    "super-snocross-2": "super-snocross-2@1.1.0",
+    "toasty-terrace": "toasty-terrace@1.3.0",
+    "tv-world": "tv-world@1.1.0",
+    "yoshi-circuit": "yoshi-circuit@1.1.0"
+  },
+  "editions": {
+    "acropolis@1.0.0": {
+      "id": "package/acropolis/1.0.0",
+      "uuid": "72b34baf-fb6b-500f-95b5-3cf59dd4c508",
+      "revision": "1.0.0",
+      "display_name": "Acropolis",
+      "author": "Lolothesamurai",
+      "laps": 3,
+      "capabilities": {
+        "time_trial": true,
+        "arcade": true,
+        "relic": false,
+        "ctr_tokens": false,
+        "wumpa": true,
+        "super_turbo_pads": true,
+        "weapon_crates": 16,
+        "fruit_crates": 3,
+        "loose_fruit": 0,
+        "checkpoints": 176,
+        "ai_nav": true
+      },
+      "files": [
+        {
+          "role": "lev",
+          "sha256": "20785164f1123ab6ed8b3f5026aaeed781496aabfee4fc5f662847f49cd54a74",
+          "bytes": 1054740,
+          "format": "ctr-lev",
+          "format_version": 1
+        },
+        {
+          "role": "vrm",
+          "sha256": "02be4386105c01abecec5b3470718fcb6b1e0924b11a2e63e8797376a9a1d8db",
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1
+        }
+      ],
+      "evidence": [],
+      "content_id": "acropolis"
+    },
+    "ancient-lake@1.1.0": {
+      "id": "package/ancient-lake/1.1.0",
+      "content_id": "ancient-lake",
+      "uuid": "c08e22f9-0eef-50cf-9e93-c7c46b9f35c3",
+      "revision": "1.1.0",
+      "display_name": "Ancient Lake",
+      "author": "PanchoPew",
+      "laps": 3,
+      "capabilities": {
+        "time_trial": true,
+        "arcade": true,
+        "relic": true,
+        "ctr_tokens": true,
+        "wumpa": true,
+        "super_turbo_pads": true,
+        "weapon_crates": 17,
+        "fruit_crates": 2,
+        "loose_fruit": 0,
+        "checkpoints": 58,
+        "ai_nav": true
+      },
+      "relic_targets": {
+        "sapphire": 33600,
+        "gold": 24000,
+        "platinum": 9600
+      },
+      "files": [
+        {
+          "role": "lev",
+          "sha256": "21e1ffe395f1d5d0a2c4538050d18912577a4dd783026fa9caea8b09ad8d3aee",
+          "bytes": 413804,
+          "format": "ctr-lev",
+          "format_version": 1
+        },
+        {
+          "role": "vrm",
+          "sha256": "57c14cc95b6080f0095f303817fbec8ca1cb885a2a254ed0e99d4536294ed0e2",
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1
+        }
+      ],
+      "evidence": []
+    },
+    "arabian-heights-day@1.0.0": {
+      "id": "package/arabian-heights-day/1.0.0",
+      "uuid": "ce0924b4-38d6-59b6-ac43-83a2fdb2f042",
+      "revision": "1.0.0",
+      "display_name": "Arabian Heights Day",
+      "author": "Lockheart",
+      "laps": 3,
+      "capabilities": {
+        "time_trial": true,
+        "arcade": true,
+        "relic": false,
+        "ctr_tokens": false,
+        "wumpa": false,
+        "super_turbo_pads": true,
+        "weapon_crates": 0,
+        "fruit_crates": 0,
+        "loose_fruit": 0,
+        "checkpoints": 90,
+        "ai_nav": true
+      },
+      "files": [
+        {
+          "role": "lev",
+          "sha256": "a84dcf7132574b3b2cdd3d51ac4511cd68bbdd38e77ea31208be2029bbb72900",
+          "bytes": 2363952,
+          "format": "ctr-lev",
+          "format_version": 1
+        },
+        {
+          "role": "vrm",
+          "sha256": "0f8113d3e98d472b938bac0ed8d83327714e5a0260d143c5115c383dc5392366",
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1
+        }
+      ],
+      "evidence": [],
+      "content_id": "arabian-heights-day"
+    },
+    "arabian-heights-night@1.1.0": {
+      "id": "package/arabian-heights-night/1.1.0",
+      "uuid": "6b2090fe-963d-5795-9058-619492a52aea",
+      "revision": "1.1.0",
+      "display_name": "Arabian Heights Night",
+      "author": "Lockheart",
+      "laps": 3,
+      "capabilities": {
+        "time_trial": true,
+        "arcade": true,
+        "relic": true,
+        "ctr_tokens": true,
+        "wumpa": true,
+        "super_turbo_pads": true,
+        "weapon_crates": 27,
+        "fruit_crates": 4,
+        "loose_fruit": 0,
+        "checkpoints": 90,
+        "ai_nav": true
+      },
+      "files": [
+        {
+          "role": "lev",
+          "sha256": "8093b663855d3fd0096fd2980a85bc6efe334c0aff250e8a33eea11909e5c21c",
+          "bytes": 2443084,
+          "format": "ctr-lev",
+          "format_version": 1
+        },
+        {
+          "role": "vrm",
+          "sha256": "044024f265783dd285a3f9e76ee29d336cb3c34d81274d1a7ff2510d67680da8",
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1
+        }
+      ],
+      "evidence": [],
+      "relic_targets": {
+        "sapphire": 115200,
+        "gold": 100800,
+        "platinum": 86400
+      },
+      "content_id": "arabian-heights-night"
+    },
+    "baby-t-park@1.0.2": {
+      "id": "package/baby-t-park/1.0.2",
+      "uuid": "2c7c7846-2ead-5b8f-a218-beca5792106e",
+      "revision": "1.0.2",
+      "display_name": "Baby T Park",
+      "author": "Lockheart",
+      "laps": 7,
+      "capabilities": {
+        "time_trial": true,
+        "arcade": true,
+        "relic": true,
+        "ctr_tokens": true,
+        "wumpa": true,
+        "super_turbo_pads": true,
+        "weapon_crates": 8
+      },
+      "files": [
+        {
+          "role": "lev",
+          "sha256": "be161e0b11aa03505c501b7db012d830405e69e171f84633c2e24ffe9cc3cbf8",
+          "bytes": 2558168,
+          "format": "ctr-lev",
+          "format_version": 1
+        },
+        {
+          "role": "vrm",
+          "sha256": "1a0ff56b51562292ecc30c14e7a2e6d315f641feaa00990d4242abe46434f692",
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1
+        }
+      ],
+      "evidence": [
+        {
+          "capability": "trophy",
+          "file_hashes": [
+            "be161e0b11aa03505c501b7db012d830405e69e171f84633c2e24ffe9cc3cbf8",
+            "1a0ff56b51562292ecc30c14e7a2e6d315f641feaa00990d4242abe46434f692"
+          ],
+          "verifier": "ctr-managed-profile",
+          "revision": 1,
+          "level": "structural"
+        }
+      ],
+      "relic_targets": {
+        "sapphire": 57600,
+        "gold": 43200,
+        "platinum": 33600
+      },
+      "content_id": "baby-t-park"
+    },
+    "coco-park-2025@1.1.0": {
+      "id": "package/coco-park-2025/1.1.0",
+      "content_id": "coco-park-2025",
+      "uuid": "5651a267-bfc0-5b54-bac6-bb9c77a8a56e",
+      "revision": "1.1.0",
+      "display_name": "Coco Park 2025",
+      "author": "PanchoPew",
+      "laps": 3,
+      "capabilities": {
+        "time_trial": true,
+        "arcade": true,
+        "relic": true,
+        "ctr_tokens": true,
+        "wumpa": true,
+        "super_turbo_pads": false,
+        "weapon_crates": 20,
+        "fruit_crates": 3,
+        "loose_fruit": 0,
+        "checkpoints": 122,
+        "ai_nav": true
+      },
+      "relic_targets": {
+        "sapphire": 52800,
+        "gold": 38400,
+        "platinum": 33600
+      },
+      "files": [
+        {
+          "role": "lev",
+          "sha256": "bbebd28a0c61723b632a1535d26a5f90d061f6c918403a851680f64e487f9a1c",
+          "bytes": 542608,
+          "format": "ctr-lev",
+          "format_version": 1
+        },
+        {
+          "role": "vrm",
+          "sha256": "3f4fb958e2ab3a61fcbba1081a0927104e86b0143b6205e3097370fdd16d6f8f",
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1
+        }
+      ],
+      "evidence": []
+    },
+    "country-speedway@1.3.0": {
+      "id": "package/country-speedway/1.3.0",
+      "content_id": "country-speedway",
+      "uuid": "c4da9cec-990e-5890-9f41-b4c2023b9595",
+      "revision": "1.3.0",
+      "display_name": "Country Speedway",
+      "author": "PanchoPew",
+      "laps": 3,
+      "capabilities": {
+        "time_trial": true,
+        "arcade": true,
+        "relic": true,
+        "ctr_tokens": true,
+        "wumpa": true,
+        "super_turbo_pads": false,
+        "weapon_crates": 25,
+        "fruit_crates": 5,
+        "loose_fruit": 0,
+        "checkpoints": 130,
+        "ai_nav": true
+      },
+      "relic_targets": {
+        "sapphire": 72000,
+        "gold": 57600,
+        "platinum": 43200
+      },
+      "files": [
+        {
+          "role": "lev",
+          "sha256": "9fa73436daaf91434ede1d6fb036a8e6dff225c55533cc0be5723d229b5e53bd",
+          "bytes": 818324,
+          "format": "ctr-lev",
+          "format_version": 1
+        },
+        {
+          "role": "vrm",
+          "sha256": "e02c94ff5fd7685c63ba107581b0bc8625cd50e6f601f6fbae0bf1b71af7ef8e",
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1
+        }
+      ],
+      "relic_files": [
+        {
+          "role": "lev",
+          "sha256": "504946fdd87d040cce6dfadcf158759b53962d2a08b41002ad97949051b3d996",
+          "bytes": 814372,
+          "format": "ctr-lev",
+          "format_version": 1
+        },
+        {
+          "role": "vrm",
+          "sha256": "0e99718c43d5c612128f29750f29b1fd9d9399c8ad13026361e5fae24f308d60",
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1
+        }
+      ],
+      "relic_revision": "1.3.1",
+      "evidence": []
+    },
+    "cubic-circuit@1.1.2": {
+      "id": "package/cubic-circuit/1.1.2",
+      "uuid": "91ee91be-3142-5981-9687-d03c1417a4e4",
+      "revision": "1.1.2",
+      "display_name": "Cubic Circuit",
+      "author": "MisterM",
+      "laps": 5,
+      "capabilities": {
+        "time_trial": true,
+        "arcade": true,
+        "relic": true,
+        "ctr_tokens": true,
+        "wumpa": true,
+        "super_turbo_pads": false,
+        "weapon_crates": 12,
+        "fruit_crates": 2,
+        "loose_fruit": 0,
+        "checkpoints": 56,
+        "ai_nav": true
+      },
+      "files": [
+        {
+          "role": "lev",
+          "sha256": "fbb293328e461bf8ebcaa2ed15605f584eeb3e4cf805dae29869cc9f85a15e09",
+          "bytes": 234272,
+          "format": "ctr-lev",
+          "format_version": 1
+        },
+        {
+          "role": "vrm",
+          "sha256": "fe23e4362eb43761df60e82190b805da417159ae255232d67c90558e7cb22536",
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1
+        }
+      ],
+      "evidence": [],
+      "relic_targets": {
+        "sapphire": 38400,
+        "gold": 28800,
+        "platinum": 19200
+      },
+      "relic_revision": "1.1.2-relic",
+      "relic_files": [
+        {
+          "role": "lev",
+          "sha256": "dee426c85d71a460914a4f69e2293c1a664ab274fe98776ed19e15c9fdb18d6d",
+          "bytes": 222400,
+          "format": "ctr-lev",
+          "format_version": 1
+        },
+        {
+          "role": "vrm",
+          "sha256": "aaea72b8dfea5381554e9164b53bda613cbed86191f26b12e08e8a326fdd339c",
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1
+        }
+      ],
+      "content_id": "cubic-circuit"
+    },
+    "garden-speedway@1.0.0": {
+      "id": "package/garden-speedway/1.0.0",
+      "uuid": "995bb434-72e6-57fc-a81a-28f03a69a305",
+      "revision": "1.0.0",
+      "display_name": "Garden Speedway",
+      "author": "PanchoPew",
+      "laps": 3,
+      "capabilities": {
+        "time_trial": true,
+        "arcade": true,
+        "relic": true,
+        "ctr_tokens": true,
+        "wumpa": false,
+        "super_turbo_pads": false,
+        "weapon_crates": 16,
+        "fruit_crates": 1,
+        "loose_fruit": 0,
+        "checkpoints": 76,
+        "ai_nav": true
+      },
+      "files": [
+        {
+          "role": "lev",
+          "sha256": "a04e15057ee83c80d98f0e88eb513eb51286e123b11e82155203b7ef9a43b23e",
+          "bytes": 357748,
+          "format": "ctr-lev",
+          "format_version": 1
+        },
+        {
+          "role": "vrm",
+          "sha256": "8177051cc8f2ecafb95de2466e0341c8962bd34e071d49aa8aab205ece40cdf0",
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1
+        }
+      ],
+      "evidence": [],
+      "relic_targets": {
+        "sapphire": 38400,
+        "gold": 28800,
+        "platinum": 19200
+      },
+      "content_id": "garden-speedway"
+    },
+    "green-hill-raceway@2.0.0": {
+      "id": "package/green-hill-raceway/2.0.0",
+      "content_id": "green-hill-raceway",
+      "uuid": "65dd3d14-8c1a-54a1-9d0f-e1262aa6b13c",
+      "revision": "2.0.0",
+      "display_name": "Green Hill Raceway",
+      "author": "Boxic",
+      "laps": 3,
+      "capabilities": {
+        "time_trial": true,
+        "arcade": true,
+        "relic": true,
+        "ctr_tokens": true,
+        "wumpa": true,
+        "super_turbo_pads": true,
+        "weapon_crates": 20,
+        "fruit_crates": 9,
+        "loose_fruit": 0,
+        "checkpoints": 110,
+        "ai_nav": true
+      },
+      "relic_targets": {
+        "sapphire": 96000,
+        "gold": 76800,
+        "platinum": 57600
+      },
+      "files": [
+        {
+          "role": "lev",
+          "sha256": "50250966e9b31d13b140aaafa9433ffce19269898a0850edd0a1e8cf1207c760",
+          "bytes": 826884,
+          "format": "ctr-lev",
+          "format_version": 1
+        },
+        {
+          "role": "vrm",
+          "sha256": "3e1d941bc88470fd7b414fb629aba1859f1325ac414f923baa2ddd2fa9001915",
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1
+        }
+      ],
+      "evidence": []
+    },
+    "haven-stadium@1.1.0": {
+      "id": "package/haven-stadium/1.1.0",
+      "uuid": "3d6dcca6-17cf-51cb-8945-411a84b7e4b3",
+      "revision": "1.1.0",
+      "display_name": "Haven Stadium",
+      "author": "Lockheart",
+      "laps": 3,
+      "capabilities": {
+        "time_trial": true,
+        "arcade": true,
+        "relic": true,
+        "ctr_tokens": true,
+        "wumpa": true,
+        "super_turbo_pads": true,
+        "weapon_crates": 20,
+        "fruit_crates": 3,
+        "loose_fruit": 0,
+        "checkpoints": 101,
+        "ai_nav": true
+      },
+      "files": [
+        {
+          "role": "lev",
+          "sha256": "37f2daddfe7fd988b091b914536737f77a3ac07384e120a25b7e3d69386e3188",
+          "bytes": 1668156,
+          "format": "ctr-lev",
+          "format_version": 1
+        },
+        {
+          "role": "vrm",
+          "sha256": "202c9a999c953903fba69e95ef0f532799c3ea42e7b6a47133eb539336f61d4c",
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1
+        }
+      ],
+      "evidence": [],
+      "relic_targets": {
+        "sapphire": 57600,
+        "gold": 38400,
+        "platinum": 24000
+      },
+      "content_id": "haven-stadium"
+    },
+    "inferno-island@1.3.0": {
+      "id": "package/inferno-island/1.3.0",
+      "content_id": "inferno-island",
+      "uuid": "8727e109-c839-5382-9547-e2730ac77906",
+      "revision": "1.3.0",
+      "display_name": "Inferno Island",
+      "author": "Boxic",
+      "laps": 3,
+      "capabilities": {
+        "time_trial": true,
+        "arcade": true,
+        "relic": true,
+        "ctr_tokens": true,
+        "wumpa": true,
+        "super_turbo_pads": false,
+        "weapon_crates": 17,
+        "fruit_crates": 4,
+        "loose_fruit": 0,
+        "checkpoints": 70,
+        "ai_nav": true
+      },
+      "relic_targets": {
+        "sapphire": 67200,
+        "gold": 52800,
+        "platinum": 43200
+      },
+      "files": [
+        {
+          "role": "lev",
+          "sha256": "d8863cf0274fc29ac8e2118e666604ddc80ebbe49d5c747dd91acec6a07dfd32",
+          "bytes": 870760,
+          "format": "ctr-lev",
+          "format_version": 1
+        },
+        {
+          "role": "vrm",
+          "sha256": "9231bdf31d37808e6951d34bd808da7c7ea9cbc417fcd4d80f956b413b3b95e2",
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1
+        }
+      ],
+      "evidence": []
+    },
+    "nina-s-nightmare@1.0.3": {
+      "id": "package/nina-s-nightmare/1.0.3",
+      "uuid": "2a22c2c3-118e-5635-8012-4d508cf7bc20",
+      "revision": "1.0.3",
+      "display_name": "Nina's Nightmare",
+      "author": "Lockheart",
+      "laps": 3,
+      "capabilities": {
+        "time_trial": true,
+        "arcade": true,
+        "relic": true,
+        "ctr_tokens": true,
+        "wumpa": true,
+        "super_turbo_pads": true,
+        "weapon_crates": 20,
+        "fruit_crates": 4,
+        "loose_fruit": 0,
+        "checkpoints": 156,
+        "ai_nav": true
+      },
+      "files": [
+        {
+          "role": "lev",
+          "sha256": "7fc42abb12130c546a7b500815a3d3a372c4178f4f063b56460730443f4ea0a0",
+          "bytes": 1574284,
+          "format": "ctr-lev",
+          "format_version": 1
+        },
+        {
+          "role": "vrm",
+          "sha256": "b5a9905448bbd18cb26609c778f93f6cc8d9dad155a955d143b091db0a80e784",
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1
+        }
+      ],
+      "evidence": [],
+      "relic_targets": {
+        "sapphire": 57600,
+        "gold": 43200,
+        "platinum": 28800
+      },
+      "relic_revision": "1.0.2",
+      "relic_files": [
+        {
+          "role": "lev",
+          "sha256": "1d6cd638c004cce3be2b018bc9fb6579cbca99f7474ae821e86b69061331ef10",
+          "bytes": 1547912,
+          "format": "ctr-lev",
+          "format_version": 1
+        },
+        {
+          "role": "vrm",
+          "sha256": "d430ba4b735c52e7cf1a0adb0f3a6bbbd66f7cde5c429e9f7b90c9638974ebea",
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1
+        }
+      ],
+      "content_id": "nina-s-nightmare"
+    },
+    "redrock-ravine@1.2.0": {
+      "id": "package/redrock-ravine/1.2.0",
+      "uuid": "3b58a1e1-c484-5065-a186-41f52b89218d",
+      "revision": "1.2.0",
+      "display_name": "Redrock Ravine",
+      "author": "Lockheart",
+      "laps": 3,
+      "capabilities": {
+        "time_trial": true,
+        "arcade": true,
+        "relic": true,
+        "ctr_tokens": true,
+        "wumpa": true,
+        "super_turbo_pads": false,
+        "weapon_crates": 24,
+        "fruit_crates": 3,
+        "loose_fruit": 0,
+        "checkpoints": 124,
+        "ai_nav": true
+      },
+      "files": [
+        {
+          "role": "lev",
+          "sha256": "860d5d340207cdf3ab564cddb8fdad5cc5d171db382b0a74ae15761d9687a3d3",
+          "bytes": 828348,
+          "format": "ctr-lev",
+          "format_version": 1
+        },
+        {
+          "role": "vrm",
+          "sha256": "6a4042ef0d24c9e1d05b431c9b19d3a6ea7647e02f003dc8b18ba5cbfccd0c6f",
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1
+        }
+      ],
+      "evidence": [],
+      "relic_targets": {
+        "sapphire": 62400,
+        "gold": 48000,
+        "platinum": 38400
+      },
+      "content_id": "redrock-ravine"
+    },
+    "royal-raceway@1.0.0": {
+      "id": "package/royal-raceway/1.0.0",
+      "content_id": "royal-raceway",
+      "uuid": "7ed0aade-d5d2-5585-bbfc-5e922229d929",
+      "revision": "1.0.0",
+      "display_name": "Royal Raceway",
+      "author": "PanchoPew",
+      "laps": 3,
+      "capabilities": {
+        "time_trial": true,
+        "arcade": true,
+        "relic": true,
+        "ctr_tokens": true,
+        "wumpa": true,
+        "super_turbo_pads": true,
+        "weapon_crates": 28,
+        "fruit_crates": 6,
+        "loose_fruit": 0,
+        "checkpoints": 162,
+        "ai_nav": true
+      },
+      "relic_targets": {
+        "sapphire": 96000,
+        "gold": 76800,
+        "platinum": 57600
+      },
+      "files": [
+        {
+          "role": "lev",
+          "sha256": "fca9e96a57c850e68e0226382645b4d6df5b4e7ebeb61459269ec2427ffab96b",
+          "bytes": 825384,
+          "format": "ctr-lev",
+          "format_version": 1
+        },
+        {
+          "role": "vrm",
+          "sha256": "1b3afef3926f7c486ab90706992dba54f0b72dac2b1464c1bff61d6a4ba1051f",
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1
+        }
+      ],
+      "evidence": []
+    },
+    "skater-s-retreat@1.1.1": {
+      "id": "package/skater-s-retreat/1.1.1",
+      "content_id": "skater-s-retreat",
+      "uuid": "e8b75b58-282c-5909-9235-5db17371f86d",
+      "revision": "1.1.1",
+      "display_name": "Skater's Retreat",
+      "author": "Boxic",
+      "laps": 3,
+      "capabilities": {
+        "time_trial": true,
+        "arcade": true,
+        "relic": true,
+        "ctr_tokens": true,
+        "wumpa": true,
+        "super_turbo_pads": false,
+        "weapon_crates": 16,
+        "fruit_crates": 2,
+        "loose_fruit": 0,
+        "checkpoints": 68,
+        "ai_nav": true
+      },
+      "relic_targets": {
+        "sapphire": 57600,
+        "gold": 40320,
+        "platinum": 28800
+      },
+      "files": [
+        {
+          "role": "lev",
+          "sha256": "ffcb9ef0e74c34186704e0d0980a71f619448eff6c4beb41a823b46e86b8843a",
+          "bytes": 1225428,
+          "format": "ctr-lev",
+          "format_version": 1
+        },
+        {
+          "role": "vrm",
+          "sha256": "09a12399aae2b1a641e08f37ce89d3e381066488ec14143289e49cd38b9ba747",
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1
+        }
+      ],
+      "evidence": []
+    },
+    "snowy-valley@1.1.0": {
+      "id": "package/snowy-valley/1.1.0",
+      "content_id": "snowy-valley",
+      "uuid": "dcb56774-9a11-52d4-8db7-03e2734682df",
+      "revision": "1.1.0",
+      "display_name": "Snowy Valley",
+      "author": "PanchoPew",
+      "laps": 3,
+      "capabilities": {
+        "time_trial": true,
+        "arcade": true,
+        "relic": true,
+        "ctr_tokens": true,
+        "wumpa": true,
+        "super_turbo_pads": false,
+        "weapon_crates": 20,
+        "fruit_crates": 4,
+        "loose_fruit": 0,
+        "checkpoints": 176,
+        "ai_nav": true
+      },
+      "relic_targets": {
+        "sapphire": 91200,
+        "gold": 76800,
+        "platinum": 52800
+      },
+      "files": [
+        {
+          "role": "lev",
+          "sha256": "add8c2b43aaaadbac84d05d8eb819bbda81670d02baef2a04a4d82157f87cfc4",
+          "bytes": 744860,
+          "format": "ctr-lev",
+          "format_version": 1
+        },
+        {
+          "role": "vrm",
+          "sha256": "175e0dafa5e07ab4360daf118be7d9092cafbabaf36c3b910401770afe921a5d",
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1
+        }
+      ],
+      "evidence": []
+    },
+    "sunken-sprint@1.0.0": {
+      "id": "package/sunken-sprint/1.0.0",
+      "uuid": "d6e74247-fbad-582c-b63e-9fc9aa363370",
+      "revision": "1.0.0",
+      "display_name": "Sunken Sprint",
+      "author": "Boxic",
+      "laps": 3,
+      "capabilities": {
+        "time_trial": true,
+        "arcade": true,
+        "relic": true,
+        "ctr_tokens": true,
+        "wumpa": true,
+        "super_turbo_pads": false,
+        "weapon_crates": 23,
+        "fruit_crates": 5,
+        "loose_fruit": 0,
+        "checkpoints": 122,
+        "ai_nav": true
+      },
+      "files": [
+        {
+          "role": "lev",
+          "sha256": "286d6574d87e158d78cc89986f16b8b51e5b94f1b153574ea9358582e32c6ba1",
+          "bytes": 939640,
+          "format": "ctr-lev",
+          "format_version": 1
+        },
+        {
+          "role": "vrm",
+          "sha256": "bc19e0e64c89c4c6b7afbf3e33225bc640aeb10cf64f58a0cde7089620b016c4",
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1
+        }
+      ],
+      "evidence": [],
+      "relic_targets": {
+        "sapphire": 153600,
+        "gold": 115200,
+        "platinum": 91200
+      },
+      "relic_revision": "1.0.0",
+      "relic_files": [
+        {
+          "role": "lev",
+          "sha256": "5d9f0d66fdc01d269f968267f1714a9f92890251140c1ed2a1d6dd5feffd3694",
+          "bytes": 937632,
+          "format": "ctr-lev",
+          "format_version": 1
+        },
+        {
+          "role": "vrm",
+          "sha256": "ab5d35e75c6cb31ed4a379ab8d614986fa5c5230957058ffe30e2138e8ec5b26",
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1
+        }
+      ],
+      "content_id": "sunken-sprint"
+    },
+    "super-snocross-2@1.1.0": {
+      "id": "package/super-snocross-2/1.1.0",
+      "uuid": "b0ea7813-23c1-534b-9afa-370dfa552958",
+      "revision": "1.1.0",
+      "display_name": "Super Snocross 2",
+      "author": "Lockheart",
+      "laps": 3,
+      "capabilities": {
+        "time_trial": true,
+        "arcade": true,
+        "relic": true,
+        "ctr_tokens": true,
+        "wumpa": true,
+        "super_turbo_pads": false,
+        "weapon_crates": 31,
+        "fruit_crates": 2,
+        "loose_fruit": 0,
+        "checkpoints": 255,
+        "ai_nav": true
+      },
+      "files": [
+        {
+          "role": "lev",
+          "sha256": "db6f51a7857983771eba923883daafd696eaf0224a2d833528361f187a6d7115",
+          "bytes": 1193032,
+          "format": "ctr-lev",
+          "format_version": 1
+        },
+        {
+          "role": "vrm",
+          "sha256": "f04530b18002ee1807172aba5033c905fb74d30a8fe31a750ff1c843e8596a1f",
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1
+        }
+      ],
+      "evidence": [],
+      "relic_targets": {
+        "sapphire": 105600,
+        "gold": 86400,
+        "platinum": 67200
+      },
+      "content_id": "super-snocross-2"
+    },
+    "toasty-terrace@1.3.0": {
+      "id": "package/toasty-terrace/1.3.0",
+      "content_id": "toasty-terrace",
+      "uuid": "4a3eda95-2246-57da-95da-68d890654051",
+      "revision": "1.3.0",
+      "display_name": "Toasty Terrace",
+      "author": "PanchoPew",
+      "laps": 3,
+      "capabilities": {
+        "time_trial": true,
+        "arcade": true,
+        "relic": true,
+        "ctr_tokens": true,
+        "wumpa": true,
+        "super_turbo_pads": false,
+        "weapon_crates": 20,
+        "fruit_crates": 4,
+        "loose_fruit": 0,
+        "checkpoints": 128,
+        "ai_nav": true
+      },
+      "relic_targets": {
+        "sapphire": 86400,
+        "gold": 67200,
+        "platinum": 62400
+      },
+      "files": [
+        {
+          "role": "lev",
+          "sha256": "2b18c6305d3cfe591e979eabe42e7815fe475479d49f59d5b7b50b06f701ac5d",
+          "bytes": 1088620,
+          "format": "ctr-lev",
+          "format_version": 1
+        },
+        {
+          "role": "vrm",
+          "sha256": "8e27716ee9fac0f4734a86eca5266fdffa149dee691149023bf464e822817a30",
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1
+        }
+      ],
+      "relic_files": [
+        {
+          "role": "lev",
+          "sha256": "db74f5ae84d1b57cef68fde1af498b799e8c0bc04262a7fefdfe47c4f5ea181e",
+          "bytes": 1085668,
+          "format": "ctr-lev",
+          "format_version": 1
+        },
+        {
+          "role": "vrm",
+          "sha256": "5d71c8083bef9cdf16312c879da4431fa61129fe83bb26622ed60d1dd991f673",
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1
+        }
+      ],
+      "relic_revision": "1.3.1",
+      "evidence": []
+    },
+    "tv-world@1.1.0": {
+      "id": "package/tv-world/1.1.0",
+      "uuid": "54532a25-e512-53a5-a74e-98a5d74a4c9f",
+      "revision": "1.1.0",
+      "display_name": "TV World",
+      "author": "Boxic",
+      "laps": 3,
+      "capabilities": {
+        "time_trial": true,
+        "arcade": true,
+        "relic": false,
+        "ctr_tokens": true,
+        "wumpa": true,
+        "super_turbo_pads": true,
+        "weapon_crates": 19,
+        "fruit_crates": 9,
+        "loose_fruit": 0,
+        "checkpoints": 159,
+        "ai_nav": true
+      },
+      "files": [
+        {
+          "role": "lev",
+          "sha256": "e3d765e824a2de96d06d1f34951b6d2ab51c027fb3353c62d8e7086b8ce1e33a",
+          "bytes": 913816,
+          "format": "ctr-lev",
+          "format_version": 1
+        },
+        {
+          "role": "vrm",
+          "sha256": "b78491bf70e067e5149814c32a658e8e7ec99932d6c97ed0d5820f6403f456cc",
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1
+        }
+      ],
+      "evidence": [],
+      "content_id": "tv-world"
+    },
+    "yoshi-circuit@1.1.0": {
+      "id": "package/yoshi-circuit/1.1.0",
+      "uuid": "e6bebecb-4533-5cf3-a646-1e1f75a794e9",
+      "revision": "1.1.0",
+      "display_name": "Yoshi Circuit",
+      "author": "Boxic",
+      "laps": 3,
+      "capabilities": {
+        "time_trial": true,
+        "arcade": true,
+        "relic": true,
+        "ctr_tokens": true,
+        "wumpa": true,
+        "super_turbo_pads": true,
+        "weapon_crates": 14,
+        "fruit_crates": 6,
+        "loose_fruit": 0,
+        "checkpoints": 157,
+        "ai_nav": true
+      },
+      "files": [
+        {
+          "role": "lev",
+          "sha256": "5728e57919f873d84c84e8372db4b44bc104c9d7472e89be127def6012293ecf",
+          "bytes": 816804,
+          "format": "ctr-lev",
+          "format_version": 1
+        },
+        {
+          "role": "vrm",
+          "sha256": "7e0803a3bbd38f398afaff6ac59e97d35b7346c7d730f5b8833589f2c57969f0",
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1
+        }
+      ],
+      "evidence": [],
+      "relic_targets": {
+        "sapphire": 67200,
+        "gold": 48000,
+        "platinum": 28800
+      },
+      "content_id": "yoshi-circuit"
+    }
+  }
+}

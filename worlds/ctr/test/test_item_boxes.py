@@ -240,25 +240,30 @@ class TestBoxSeedClassification(unittest.TestCase):
         """No reader is optional any more: the USF finish gate (ruled
         2026-08-12) reads the boost chain on Hot Air Skyway's Trophy Race in
         every seed, so the upgrade no longer depends on this feature at all.
-        The stat chains below still do."""
+        Ranked Relic checks can also require the stat chains."""
         items = self._pool("Progressive Boost",
                            progressive_boost="shared_global")
         self.assertTrue(items)
         self.assertTrue(all(item.advancement for item in items))
 
-    def test_stats_progression_only_at_hard(self):
+    def test_stats_progression_from_hard_boxes_or_ranked_relics(self):
+        no_relics = {"default": ["trophy", "ctr"]}
         for chain in STAT_CHAINS:
             with self.subTest(chain=chain):
-                hard = self._pool(chain, box_locations=True,
+                hard = self._pool(chain, box_locations=True, track_modes=no_relics,
                                   shortcut_knowledge="hard",
                                   progressive_stats="shared_global")
                 self.assertTrue(hard)
                 self.assertTrue(all(item.advancement for item in hard))
-                medium = self._pool(chain, box_locations=True,
+                medium = self._pool(chain, box_locations=True, track_modes=no_relics,
                                     shortcut_knowledge="medium",
                                     progressive_stats="shared_global")
                 self.assertTrue(medium)
                 self.assertFalse(any(item.advancement for item in medium))
+                ranked = self._pool(chain, box_locations=True, shortcut_knowledge="medium",
+                                    progressive_stats="shared_global")
+                self.assertTrue(ranked)
+                self.assertTrue(all(item.advancement for item in ranked))
 
 
 class TestWireBlock(CTRTestBase):
