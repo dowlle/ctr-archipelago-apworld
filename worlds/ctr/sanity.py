@@ -23,6 +23,12 @@ from .location_class import LocationClass
 KINDS = ("weapon_crate", "wumpa_crate", "wumpa_fruit")
 SUFFIXES = ("Weapon Crate", "Wumpa Crate", "Wumpa Fruit")
 BUDGETS = (80, 16, 32)
+
+# Driven from the grid without boost on the race LEV. The Relic file and
+# authored AP boxes use different identities. Keep all other crates unreviewed.
+SUNKEN_SPRINT_LEV = "286d6574d87e158d78cc89986f16b8b51e5b94f1b153574ea9358582e32c6ba1"
+SUNKEN_CRATES = {"weapon_crate": {1, 17, 18, 19}, "wumpa_crate": {1}}
+SUNKEN_RULES_VERSION = 8
 NAMED_BASE = 37200000
 FEATURES = ("itemboxsanity_v1", "wumpasanity_v1")
 EXCLUSIONS_FEATURE = "sanity_exclusions_v2"
@@ -280,6 +286,9 @@ def add_tracks(record, tracks, packages, item_boxes, seed, player, tier, standal
             elif not record["wumpasanity"] & f:
                 numbers = []
             row[kind] = numbers
+        if ((capability or {}).get("boost_mode") and row["lev_sha256"] == SUNKEN_SPRINT_LEV
+                and any(ordinals.intersection(row[kind]) for kind, ordinals in SUNKEN_CRATES.items())):
+            record["rules_version"] = SUNKEN_RULES_VERSION
         record["tracks"].append(row)
 
 
@@ -318,6 +327,10 @@ def checks(record, tracks, entries, pads, encounters, capability, packages=None,
                 filled_crate = fill_needs(t, package, f, n) is not None
                 if filled_crate:
                     pass  # WF1: the fill row's rank; LEV rulings below name other objects.
+                elif (row["lev_sha256"] == SUNKEN_SPRINT_LEV
+                      and record.get("rules_version", 0) >= SUNKEN_RULES_VERSION
+                      and n in SUNKEN_CRATES.get(kind, ())):
+                    fields = dict(needs="none")
                 elif source == country_speedway.LEV_SHA256 and record.get("rules_version", 0) >= 3:
                     fields = dict(needs="usf" if country_speedway.rank(kind, n) else "none")
                 if (not filled_crate and source == toasty_terrace.LEV_SHA256
@@ -367,7 +380,7 @@ def validate(record, plan):
         require(type(record["exclusion_version"]) is int and record["exclusion_version"] == crate_exclusions.SANITY_VERSION,
                 "exclusion version")
     if "rules_version" in record:
-        require(type(record["rules_version"]) is int and 1 <= record["rules_version"] <= 7, "rules version")
+        require(type(record["rules_version"]) is int and 1 <= record["rules_version"] <= SUNKEN_RULES_VERSION, "rules version")
     if "logic_difficulty" in record:
         require(type(record["logic_difficulty"]) is int and record["logic_difficulty"] in (0, 1, 2), "logic difficulty")
         require(type(record["boost_blue_fire"]) is bool, "Blue Fire setting")
