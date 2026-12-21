@@ -23,6 +23,21 @@ from .location_class import LocationClass
 KINDS = ("weapon_crate", "wumpa_crate", "wumpa_fruit")
 SUFFIXES = ("Weapon Crate", "Wumpa Crate", "Wumpa Fruit")
 BUDGETS = (80, 16, 32)
+
+# Driven from the grid without boost on the race LEV. The Relic file and
+# authored AP boxes use different identities. Keep all other crates unreviewed.
+SUNKEN_SPRINT_LEV = "286d6574d87e158d78cc89986f16b8b51e5b94f1b153574ea9358582e32c6ba1"
+SUNKEN_CRATES = {"weapon_crate": {1, 17, 18, 19}, "wumpa_crate": {1}}
+SUNKEN_RULES_VERSION = 8
+DRIVEN_RULES_VERSION = 9
+DRIVEN_CRATES = json.loads(pkgutil.get_data(__package__, "data/driven_crates.json"))
+
+
+def driven_ordinals(pin, kind, record):
+    """Individual race-file contacts. A reviewed ordinal never implies its neighbours."""
+    if record.get("rules_version", 0) < DRIVEN_RULES_VERSION:
+        return ()
+    return DRIVEN_CRATES.get(pin, {}).get(kind, ())
 NAMED_BASE = 37200000
 FEATURES = ("itemboxsanity_v1", "wumpasanity_v1")
 EXCLUSIONS_FEATURE = "sanity_exclusions_v2"
@@ -183,9 +198,9 @@ def eligible(track, family, record, item_boxes, package, capability=None, *, leg
     reviewed = reviewed_counts(package)
     count = min(inv["counts"][family], BUDGETS[family])
     filled = fill_count(track, package, family)
-    if reviewed is not None and not filled:
-        count = min(count, reviewed[family])
-    out = list(range(1, count + 1))
+    prefix = reviewed[family] if reviewed is not None and not filled else count
+    driven = driven_ordinals(inv["lev_sha256"], KINDS[family], record)
+    out = [n for n in range(1, count + 1) if n <= prefix or n in driven]
     # Older rooms selected their picks using the original exclusion catalog.
     version = record.get("exclusion_version", 1)
     excluded = crate_exclusions.ordinals(inv["lev_sha256"], KINDS[family], version,
@@ -271,6 +286,12 @@ def add_tracks(record, tracks, packages, item_boxes, seed, player, tier, standal
         if inv is None:
             continue
         row = dict(track_id=track["id"], lev_sha256=inv["lev_sha256"], counts=inv["counts"][:])
+        # Select the version before drawing from the expanded pool. The floor
+        # can change with Boost on, and inherited pools can grow even with it off.
+        review = DRIVEN_CRATES.get(row["lev_sha256"])
+        if review and ((capability or {}).get("boost_mode") or reviewed_counts(package) is not None):
+            if any(review.get(kind) for kind in enabled):
+                record["rules_version"] = DRIVEN_RULES_VERSION
         for f, kind in enumerate(KINDS):
             numbers = eligible(track, f, record, item_boxes if track["id"] in standalone else None, package, capability)
             if f == 0:
@@ -280,6 +301,9 @@ def add_tracks(record, tracks, packages, item_boxes, seed, player, tier, standal
             elif not record["wumpasanity"] & f:
                 numbers = []
             row[kind] = numbers
+        if ((capability or {}).get("boost_mode") and row["lev_sha256"] == SUNKEN_SPRINT_LEV
+                and any(ordinals.intersection(row[kind]) for kind, ordinals in SUNKEN_CRATES.items())):
+            record["rules_version"] = max(record.get("rules_version", 0), SUNKEN_RULES_VERSION)
         record["tracks"].append(row)
 
 
@@ -318,6 +342,12 @@ def checks(record, tracks, entries, pads, encounters, capability, packages=None,
                 filled_crate = fill_needs(t, package, f, n) is not None
                 if filled_crate:
                     pass  # WF1: the fill row's rank; LEV rulings below name other objects.
+                elif n in driven_ordinals(row["lev_sha256"], kind, record):
+                    fields = dict(needs="none")
+                elif (row["lev_sha256"] == SUNKEN_SPRINT_LEV
+                      and record.get("rules_version", 0) >= SUNKEN_RULES_VERSION
+                      and n in SUNKEN_CRATES.get(kind, ())):
+                    fields = dict(needs="none")
                 elif source == country_speedway.LEV_SHA256 and record.get("rules_version", 0) >= 3:
                     fields = dict(needs="usf" if country_speedway.rank(kind, n) else "none")
                 if (not filled_crate and source == toasty_terrace.LEV_SHA256
@@ -367,7 +397,7 @@ def validate(record, plan):
         require(type(record["exclusion_version"]) is int and record["exclusion_version"] == crate_exclusions.SANITY_VERSION,
                 "exclusion version")
     if "rules_version" in record:
-        require(type(record["rules_version"]) is int and 1 <= record["rules_version"] <= 7, "rules version")
+        require(type(record["rules_version"]) is int and 1 <= record["rules_version"] <= DRIVEN_RULES_VERSION, "rules version")
     if "logic_difficulty" in record:
         require(type(record["logic_difficulty"]) is int and record["logic_difficulty"] in (0, 1, 2), "logic difficulty")
         require(type(record["boost_blue_fire"]) is bool, "Blue Fire setting")

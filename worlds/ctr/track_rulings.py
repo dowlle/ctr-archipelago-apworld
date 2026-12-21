@@ -18,7 +18,8 @@ ARABIAN_BOOST_VERSION = 5
 DECK_FINISH_VERSION = 6
 YOSHI_FINISH_VERSION = 7
 NORTH_POLE_CRATE_VERSION = 8
-RULING_VERSION = NORTH_POLE_CRATE_VERSION
+NORTH_POLE_FINISH_VERSION = 9
+RULING_VERSION = NORTH_POLE_FINISH_VERSION
 # The two exact patch copies can arrive under the shared registry key.
 # Keep their pickup measurements independent of the downloadable release.
 COCO_PATCH_PINS = {
@@ -241,17 +242,35 @@ def wire_sources(plan):
     return record
 
 
+def _finish_versions(packages, version):
+    """Keep earlier version selection stable. Only request the jump rule for
+    a matching file or a review the package can inherit. The original Lockbox
+    track shares a name with North Pole but has different bytes."""
+    from . import content_capability
+
+    for package in packages:
+        for row in content_capability.USF_FINISH_RULINGS:
+            if len(row) != 4 or row[0] != package["content_id"] or row[3] > version:
+                continue
+            if row[3] >= NORTH_POLE_FINISH_VERSION:
+                current = revision_ref(package)
+                reviews = reviewed(package, version)
+                if row[1:3] != current and (current in reviews or row[1:3] not in reviews):
+                    continue
+            yield row[3]
+
+
 def room_version(plan):
     """Use a newer catalog only when the room has the rules it added: finish
     rows with Boost rules on, object rows with pickup checks on."""
-    from . import content_capability, object_rulings
+    from . import object_rulings
 
-    if RULING_VERSION not in (DECK_FINISH_VERSION, YOSHI_FINISH_VERSION, NORTH_POLE_CRATE_VERSION):
+    if RULING_VERSION not in (DECK_FINISH_VERSION, YOSHI_FINISH_VERSION, NORTH_POLE_CRATE_VERSION,
+                              NORTH_POLE_FINISH_VERSION):
         return RULING_VERSION
-    contents = {package["content_id"] for package in plan["packages"]}
     added = []
     if plan.get("capability", {}).get("boost_mode"):
-        added += [row[-1] for row in content_capability.USF_FINISH_RULINGS if len(row) == 4 and row[0] in contents]
+        added.extend(_finish_versions(plan["packages"], RULING_VERSION))
     for package in plan["packages"] if plan.get("sanity") else ():
         # Only rows this package's own revision or review history can select.
         keys = {package["content_id"], canonical_track_key(package["content_id"])}
@@ -275,8 +294,8 @@ def requires_pinned_lookup(plan):
     families = [(contents, content_capability.LETTER_BOOST_RULINGS, 2)]
     if plan.get("sanity"):
         families.append((roads, object_rulings.RULINGS, 3))
-    if boost:
-        families.append((contents, content_capability.USF_FINISH_RULINGS, 3))
+    if boost and any(_finish_versions(plan["packages"], scoped_version())):
+        return True
     for keys, rulings, base_size in families:
         if any(len(key) > base_size and key[0] in keys and key[-1] <= scoped_version() for key in rulings):
             return True
@@ -322,8 +341,20 @@ def omitted_pickups(plan, *, enabled_only=True):
             caps = package["capabilities"]
             active = (caps.get("weapon_crates", 0), caps.get("fruit_crates", 0), caps.get("loose_fruit", 0))
         for name, previous, current in zip(sanity.SUFFIXES, reviewed, active):
-            if current > previous:
-                yield package["id"], name, previous + 1, current
+            if current <= previous:
+                continue
+            # Keep the inherited seat limit on the wire. For the player-facing
+            # warning, split the gaps around individually reviewed pickups.
+            first = previous + 1
+            if not enabled_only:
+                kind = sanity.KINDS[sanity.SUFFIXES.index(name)]
+                for n in sanity.DRIVEN_CRATES.get(lev_pin(package), {}).get(kind, ()):
+                    if first <= n <= current:
+                        if first < n:
+                            yield package["id"], name, first, n - 1
+                        first = n + 1
+            if first <= current:
+                yield package["id"], name, first, current
 
 
 def valid_sources(plan, packages):

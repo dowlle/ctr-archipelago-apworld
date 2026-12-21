@@ -6,7 +6,9 @@ from unittest import mock
 
 from BaseClasses import CollectionState
 
-from .. import content_capability as cap, content_plan
+from .. import content_capability as cap, content_plan, track_origins
+from ..custom_packages import expand_track_key
+from .test_content_plan import make_world
 from .test_capability_packs import RECORD, first_world, refused
 from .test_custom_packages import named_fixture
 from .test_track_checks import check_options
@@ -25,6 +27,32 @@ def packages():
 
 
 class TestCustomLetterRulings(unittest.TestCase):
+    def test_tv_world_requires_both_reviewed_files(self):
+        for index in (0, 1):
+            package = expand_track_key("tv-world@1.1.0", "test")
+            package["files"][index]["sha256"] = "00" * 32
+            self.assertEqual(track_origins.letters_for_package(package), "CTR")
+
+    def test_tv_world_baked_letters_keep_their_physical_boost_slots(self):
+        for origin, expected in ((True, "CRT"), (False, "CTR")):
+            package = expand_track_key("tv-world@1.1.0", "test")
+            options = check_options(custom=[package], letters=2)
+            options.update(progressive_boost="shared_global", track_origin_letters=origin)
+            world = make_world(options)
+            plan = world.ctr_content_plan
+            track = next(t for t in plan["tracks"] if t["origin"] == "custom")
+            self.assertEqual(track.get("letters", "CTR"), expected)
+            for index, glyph in enumerate(expected):
+                row = next(c for c in plan["checks"] if c["owner"] == track["id"]
+                           and c["routes"][0]["award"] == content_plan.LETTER_KEYS[index])
+                self.assertEqual(row["display_name"], f"TV World: Letter {glyph}")
+                self.assertEqual(row["location"], world.location_name_to_id[row["display_name"]])
+                self.assertEqual(row.get("boost", 0), 2 if index == 2 else 0)
+                item = f"Letter {glyph} (TV World)"
+                self.assertEqual(content_plan.letter_item(track, index), (item, world.item_name_to_id[item]))
+            wire = world.fill_slot_data()
+            self.assertEqual(make_world({}, passthrough=wire).fill_slot_data(), wire)
+
     def test_exact_scope_and_all_settings(self):
         self.assertEqual(cap.LETTER_BOOST_RULINGS,
                          {("tv-world", "letter_r"): 2, ("nina-s-nightmare", "letter_t"): 2})

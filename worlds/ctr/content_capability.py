@@ -23,8 +23,8 @@ term, because it crosses the line.
     `data/usf_finish_rulings.json` (2026-10-18) decide first, by content id
     and, for a row scoped to one revision (A2-22), revision and LEV pin:
     Cortex Vortex needs USF; the reviewed Arabian Heights Day and Night
-    revisions, TV World, North Pole and Baby T Park take the generic terms
-    only. A ruling may also set the first
+    revisions, TV World and Baby T Park take the generic terms only. North
+    Pole 1.1.0 needs USF from catalog 9. A ruling may also set the first
     boost (rank 1). A custom package that is not ruled and does not state
     `super_turbo_pads` is treated as having one, the safe direction;
   * Trophy Race: F, and on easy and medium the first rank on every

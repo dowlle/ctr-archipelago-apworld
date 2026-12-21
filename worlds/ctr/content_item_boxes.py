@@ -77,6 +77,7 @@ KIND = "box"
 AWARD = "box"
 ARABIAN_DAY = "arabian-heights-day"
 ARABIAN_NIGHT = "arabian-heights-night"
+NORTH_POLE_LEV = "17eafea4884285d2d1b6e684519081955347b96196783d06d984f06d72105e3c"
 ARABIAN_DAY_BOX_REVISION = (
     "1.0.0", "a84dcf7132574b3b2cdd3d51ac4511cd68bbdd38e77ea31208be2029bbb72900")
 ARABIAN_NIGHT_BOX_REVISION = (
@@ -633,6 +634,14 @@ def box_terms(track, slot, capability, package=None, record=None):
             return 0, False
     if boost_on and package and track_rulings.scoped_version() >= track_rulings.ARABIAN_BOOST_VERSION:
         key = package["content_id"]
+        # North Pole's fallback seats on the approach are before the USF jump.
+        # Box numbers move when fewer seats are drawn. Use the weapon ordinal.
+        if (track_rulings.canonical_track_key(key) == "north-pole"
+                and track_rulings.scoped_version() >= track_rulings.NORTH_POLE_FINISH_VERSION
+                and (box_spots.lev_pin(package) == NORTH_POLE_LEV
+                     or track_rulings.source(package, {NORTH_POLE_LEV}) == NORTH_POLE_LEV)
+                and 22 <= physical_seat(track, record, package, slot) <= 29):
+            return 0, False
         if key == ARABIAN_NIGHT:
             # AP box numbers are spread seats, not the LEV's crate ordinals.
             if (track_rulings.revision_ref(package) == ARABIAN_NIGHT_BOX_REVISION

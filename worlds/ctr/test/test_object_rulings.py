@@ -315,9 +315,67 @@ class TestObjectRulings(unittest.TestCase):
                 content_plan.validate(forged)
 
 
+class TestNorthPoleJump(unittest.TestCase):
+    def test_fourth_leg_requires_usf(self):
+        from .test_content_cups import cup_options, cups_of
+        from .test_green_hill_raceway import state_at
+
+        options = cup_options(2)
+        pool = options["content_pool"]
+        pool["tracks"]["custom"] = north_pole_options()["content_pool"]["tracks"]["custom"]
+        pool["cups"] = dict(count=1, composition=dict(sources=["custom", "retail"],
+                                                       custom_legs=dict(min=1, max=1)))
+        options.update(podium_placement_checks=True, lap_completion_checks=True)
+        world = make_world(options, seed=53, stop_before="pre_fill")
+        plan = world.ctr_content_plan
+        self.assertEqual(cups_of(plan)[0]["legs"][-1]["track_id"], NP)
+        cup = next(c for c in plan["checks"] if c["kind"] == "cup")
+        self.assertEqual(cup["boost"], 2)
+        for rank in (1, 2):
+            state = state_at(world, rank)
+            for name in (cup["display_name"], "North Pole: Complete One Lap"):
+                self.assertEqual(world.multiworld.get_location(name, 1).can_reach(state), rank == 2)
+
+    def test_legacy_key_distinguishes_the_two_files(self):
+        key = "lockbox-adventure-track-4"
+        old_pin, old_revision, _ = track_rulings.REVIEWS[key][0]
+        for pin, revision, needed in ((old_pin, old_revision, 0), (NP_PIN, "1.1.0", 2)):
+            opts = north_pole_options("hard")
+            pool = opts["content_pool"]
+            pkg = pool["tracks"]["custom"][0]
+            pkg.update(content_id=key, id=f"package/{key}/{revision}", revision=revision)
+            pkg["files"][0]["sha256"] = pin
+            pkg["capabilities"]["super_turbo_pads"] = False
+            owner = f"custom/{key}/{revision}"
+            pool["required_entries"] = [owner]
+            plan = make_world(opts, seed=52, stop_before="pre_fill").ctr_content_plan
+            trophy = next(c for c in plan["checks"] if c["owner"] == owner and c["kind"] == "trophy")
+            self.assertEqual(trophy.get("boost", 0), needed)
+            self.assertEqual(plan.get("track_ruling_sources", {}).get("version") == 9, bool(needed))
+
+    def test_north_pole_finish_keeps_approach_boxes_free(self):
+        for count in (7, 15):
+            options = north_pole_options("hard")
+            options.update(box_locations=True, item_box_count=count, lap_completion_checks=True)
+            plan = make_world(options, seed=52, stop_before="pre_fill").ctr_content_plan
+            boxes = [row for row in plan["checks"] if row["owner"] == NP and row["kind"] == "box"]
+            self.assertEqual([row.get("boost", 0) for row in boxes],
+                             [2] * 11 + [0] * 4 if count == 15 else [2] * 5 + [0] * 2)
+
+    def test_v8_north_pole_keeps_its_original_finish(self):
+        opts = north_pole_options("hard")
+        with mock.patch.object(track_rulings, "RULING_VERSION", track_rulings.NORTH_POLE_CRATE_VERSION):
+            wire = make_world(opts, seed=52, stop_before="pre_fill").fill_slot_data()
+        plan = wire["content_plan"]
+        self.assertEqual(plan["track_ruling_sources"]["version"], 8)
+        trophy = next(c for c in plan["checks"] if c["owner"] == NP and c["kind"] == "trophy")
+        self.assertNotIn("boost", trophy)
+        restored = make_world({}, passthrough=copy.deepcopy(wire), stop_before="pre_fill")
+        self.assertEqual(restored.fill_slot_data(), wire)
+
+
 class TestNorthPoleLakeCrate(unittest.TestCase):
-    """Project ruling 2026-12-06: North Pole 1.1.0 Wumpa Crate 2 sits on the
-    frozen lake; scoped to catalog version 8 so earlier rooms keep their wire."""
+    """The frozen lake retains its separate catalog 8 rule."""
 
     def test_all_settings_rank_or_remove_only_crate_2(self):
         self.assertEqual(object_rulings.RULINGS[NP_KEY]["hard_rank"], 2)
@@ -333,7 +391,10 @@ class TestNorthPoleLakeCrate(unittest.TestCase):
                         removed = difficulty != "hard" and not (blue and boost != "off")
                         self.assertEqual(row["wumpa_crate"], [1, 3] if removed else [1, 2, 3])
                         self.assertEqual(plan["track_ruling_sources"]["version"],
-                                         track_rulings.NORTH_POLE_CRATE_VERSION)
+                                         track_rulings.NORTH_POLE_CRATE_VERSION if boost == "off"
+                                         else track_rulings.NORTH_POLE_FINISH_VERSION)
+                        trophy = next(c for c in plan["checks"] if c["owner"] == NP and c["kind"] == "trophy")
+                        self.assertEqual(trophy.get("boost", 0), 0 if boost == "off" else 2)
                         crates = {c["display_name"]: c for c in plan["checks"]
                                   if c["owner"] == NP and c["kind"] == "wumpa_crate"}
                         rank = 0 if boost == "off" else 2 if difficulty == "hard" else 3
