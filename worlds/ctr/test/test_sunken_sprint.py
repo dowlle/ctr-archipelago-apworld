@@ -19,11 +19,12 @@ class TestSunkenSprint(unittest.TestCase):
         w = self.generate()
         wire = w.fill_slot_data()
         p = wire["content_plan"]
-        self.assertEqual(p["sanity"]["rules_version"], 8)
+        self.assertEqual(p["sanity"]["rules_version"], 9)
         crates = {c["display_name"].split(": ")[1]: c.get("boost", 0) for c in p["checks"]
                   if c["display_name"].startswith("Sunken Sprint: ") and c["kind"] in sanity.KINDS}
         self.assertEqual(len(crates), 28)
         free = {"Weapon Crate 1", "Weapon Crate 17", "Weapon Crate 18", "Weapon Crate 19", "Wumpa Crate 1"}
+        free.update({"Weapon Crate 21", "Weapon Crate 22"})
         self.assertEqual(crates, {name: 0 if name in free else 2 for name in crates})
         restored = make_world({}, passthrough=wire, stop_before="pre_fill")
         self.assertEqual(restored.ctr_content_plan, p)
@@ -47,5 +48,5 @@ class TestSunkenSprint(unittest.TestCase):
         for opts in (dict(progressive_boost="off"), dict(itemboxsanity=0, wumpasanity="off")):
             plan = self.generate(**opts).ctr_content_plan
             self.assertLess((plan.get("sanity") or {}).get("rules_version", 0), 8)
-        for opts in (dict(itemboxsanity=0), dict(wumpasanity="off")):
-            self.assertEqual(self.generate(**opts).ctr_content_plan["sanity"]["rules_version"], 8)
+        self.assertEqual(self.generate(itemboxsanity=0).ctr_content_plan["sanity"]["rules_version"], 8)
+        self.assertEqual(self.generate(wumpasanity="off").ctr_content_plan["sanity"]["rules_version"], 9)

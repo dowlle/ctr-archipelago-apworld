@@ -341,8 +341,20 @@ def omitted_pickups(plan, *, enabled_only=True):
             caps = package["capabilities"]
             active = (caps.get("weapon_crates", 0), caps.get("fruit_crates", 0), caps.get("loose_fruit", 0))
         for name, previous, current in zip(sanity.SUFFIXES, reviewed, active):
-            if current > previous:
-                yield package["id"], name, previous + 1, current
+            if current <= previous:
+                continue
+            # Keep the inherited seat limit on the wire. For the player-facing
+            # warning, split the gaps around individually reviewed pickups.
+            first = previous + 1
+            if not enabled_only:
+                kind = sanity.KINDS[sanity.SUFFIXES.index(name)]
+                for n in sanity.DRIVEN_CRATES.get(lev_pin(package), {}).get(kind, ()):
+                    if first <= n <= current:
+                        if first < n:
+                            yield package["id"], name, first, n - 1
+                        first = n + 1
+            if first <= current:
+                yield package["id"], name, first, current
 
 
 def valid_sources(plan, packages):
