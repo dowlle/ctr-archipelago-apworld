@@ -49,6 +49,14 @@ def uses_placed_letters(package):
 def letters_for_package(package, placed=False):
     if has_filled_letters(package):
         return DEFAULT
+    # TV World's baked models read C/R/T in engine slot order. Keep the
+    # physical slots (including the third slot's boost floor) unchanged.
+    if (not placed and package["content_id"] == "tv-world" and package["revision"] == "1.1.0"
+            and {f["role"]: f["sha256"] for f in package["files"]} == {
+                "lev": "e3d765e824a2de96d06d1f34951b6d2ab51c027fb3353c62d8e7086b8ce1e33a",
+                "vrm": "b78491bf70e067e5149814c32a658e8e7ec99932d6c97ed0d5820f6403f456cc",
+            }):
+        return "CRT"
     row, code = _origin(package)
     lev = package["files"][0]["sha256"]
     if placed or row.get("own_letter_models", {}).get(lev) == code:
