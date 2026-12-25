@@ -11,6 +11,14 @@
 # most draws: bosses never repeat). The gauntlet needs the Purple Gem Cup, so it
 # has its own arms.
 Crash Team Racing:
+  # This profile draws starters, boosts and bosses independently. Avoid
+  # requiring a matching roster, boost tree, kit list or reveal alias.
+  team_mode: "off"
+  oxide_final_kits: []
+  reveal_box_colors: always
+  reveal_pad_rewards: always
+  progressive_characters: false
+  progressive_powerslide: ["off", shared_global, per_character]
   accessibility: full
   # Job J11: content plans take the Wumpa Shop, the Wumpa goal and ctr_first.
   # Weighted so most seeds carry the shop and the goal, and one in four runs

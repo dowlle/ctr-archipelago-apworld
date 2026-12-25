@@ -10,6 +10,14 @@
 # the wrapper forces it off, and it changes nothing in the fill. `platinum_relics`
 # is left out of the Final Challenge unlock: the default pool has no Platinum Relics.
 Crash Team Racing:
+  # This profile draws starters, boosts and bosses independently. Avoid
+  # requiring a matching roster, boost tree, kit list or reveal alias.
+  team_mode: "off"
+  oxide_final_kits: []
+  reveal_box_colors: always
+  reveal_pad_rewards: always
+  progressive_characters: false
+  progressive_powerslide: ["off", shared_global, per_character]
   accessibility: full
   custom_tracks:
     - id: package/baby-t-park/1.0.2

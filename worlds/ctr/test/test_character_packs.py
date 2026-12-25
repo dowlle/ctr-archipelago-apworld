@@ -89,9 +89,9 @@ class TestUnlocks(unittest.TestCase):
         self.assertEqual(sorted(rows), sorted(n for n in ROSTER if n != world.ctr_starting_character))
         self.assertTrue(all((r["base"], r["extra"], r["remaining"]) == (1, 0, 1) for r in rows.values()))
         self.assertEqual(sorted(n for n in pool_names(world) if n in ROSTER), sorted(rows))
-        # The racers took the filler slots and the five surface items' slots,
-        # which were dropped together; no location was added.
-        self.assertEqual(plan["items"]["filler_count"], off.ctr_content_plan["items"]["filler_count"] - 15 + 5)
+        # All fifteen unlocks fit in the filler slots on this layout.
+        self.assertEqual(plan["items"]["filler_count"], off.ctr_content_plan["items"]["filler_count"] - 15)
+        self.assertTrue(set(content_item_pool.SURFACE_NAMES).issubset(pool_names(world)))
         self.assertEqual(len(world.multiworld.get_locations(1)), len(off.multiworld.get_locations(1)))
         # Nothing names a racer in logic without locks, so they stay useful.
         self.assertFalse(any(i.advancement for i in world.multiworld.itempool if i.name in ROSTER))
@@ -100,6 +100,20 @@ class TestUnlocks(unittest.TestCase):
         self.assertEqual(co["starting_character"], start)
         self.assertEqual(len(world.multiworld.precollected_items[1]), 0)
         self.assertTrue(content_plan.validate(plan))
+
+    def test_unlocks_drop_the_surface_group_when_one_slot_short(self):
+        options = racer_options(unlocks=False)
+        options["item_pool"]["base"]["trophies"] = 9
+        off = make_world(options, seed=5)
+        self.assertEqual(off.ctr_content_items.filler_count, 14)
+        surface = set(content_item_pool.SURFACE_NAMES)
+        self.assertTrue(surface.issubset(pool_names(off)))
+
+        world = make_world(dict(options, character_unlocks=True), seed=5)
+        self.assertEqual(len(racer_rows(world.ctr_content_plan)), 15)
+        self.assertTrue(surface.isdisjoint(pool_names(world)))
+        self.assertEqual(world.ctr_content_items.filler_count, 14 - 15 + len(surface))
+        self.assertEqual(len(world.multiworld.get_locations(1)), len(off.multiworld.get_locations(1)))
 
     def test_remove_playable_oxide(self):
         for seed in range(6):
