@@ -416,20 +416,22 @@ class PlanReach:
                 self.checks.append((code, spot, None, [(region(route), later(route), route, copies_of(route, need))
                                                        for raw in content_pickups.logic_routes(check, repeatable)
                                                        for route, need in boost_arms(check, raw)]))
-        # A track can have many pickup codes with identical access. Evaluate
-        # each immutable route/letter predicate once per sweep, then retain all
-        # of its individual codes for fixed rewards and first-race proofs.
-        groups = {}
+        # Routes are alternatives. Group the codes each route opens under
+        # the same conditions, so a shut region costs no per-pickup work.
+        # Later races still use only wins in the first pass.
+        self.routes_by_region = {}
         self.shop_checks = []
         for code, _spot, floor, routes in self.checks:
             if routes is None:
                 self.shop_checks.append((code, floor))
                 continue
             letters = tuple(self.code.get(name) for name in self.letters.get(code, ()))
-            key = (letters, tuple((own, late, tuple(sorted(route.items())), spend)
-                                  for own, late, route, spend in routes))
-            groups.setdefault(key, ([], letters, routes))[0].append(code)
-        self.route_groups = tuple((tuple(codes), letters, tuple(routes)) for codes, letters, routes in groups.values())
+            for own, late, route, spend in routes:
+                mask = bool(route.get(box_spots.MASK_BOOST_KEY) or self.mask_gates.route(route))
+                stage = (route["own_pad_id"], route["mode"]) if late else None
+                groups = self.routes_by_region.setdefault(own, {})
+                groups.setdefault((letters, spend, mask, stage), []).append(code)
+
         def spend(pad_id, need):
             return dict(spend=copies_of(dict(own_pad_id=pad_id), need))
 
@@ -449,11 +451,6 @@ class PlanReach:
 
     def _mask_held(self, entry_id, held):
         return not self.mask_gates.region(entry_id) or (self.mask is not None and held.get(self.mask, 0) > 0)
-
-    def _route_mask(self, route, held):
-        """Tizi Madness routes and the Itemsanity Boost 2 arm need a Mask receipt."""
-        required = route.get(box_spots.MASK_BOOST_KEY) or self.mask_gates.route(route)
-        return not required or (self.mask is not None and held.get(self.mask, 0) > 0)
 
     def _pad_open(self, pad, held):
         if not self._met(pad["entrance_req"], held):
@@ -490,33 +487,37 @@ class PlanReach:
         def paid(spend):
             return all(held.get(item, 0) >= copies for item, copies in spend)
 
-        def stage_met(route, opened):
-            pad = self.pads[route["own_pad_id"]]
-            if any(g["mode"] == route["mode"] and g["stage"] == 2 and not self._met(g["requirement_id"], held)
+        def stage_met(pad_id, mode):
+            pad = self.pads[pad_id]
+            if any(g["mode"] == mode and g["stage"] == 2 and not self._met(g["requirement_id"], held)
                    for g in pad["mode_gates"]):
                 return False
             won = self.first.get(pad["id"], ())
-            return not won or any(code in opened for code in won)
+            return not won or any(code in first for code in won)
 
         opened = set()
         waiting = []
-        for codes, letters, routes in self.route_groups:
-            if letters and not all(held.get(item, 0) for item in letters):
+        has_mask = self.mask is not None and held.get(self.mask, 0) > 0
+        for own, groups in self.routes_by_region.items():
+            if not region_open[own]:
                 continue
-            usable = [(later, route) for own, later, route, spend in routes
-                      if paid(spend) and region_open[own] and self._route_mask(route, held)]
-            if any(not later for later, _route in usable):
-                opened.update(codes)
-            elif usable:
-                waiting.append((codes, usable))
+            for (letters, spend, mask, stage), codes in groups.items():
+                if (mask and not has_mask) or (spend and not paid(spend)):
+                    continue
+                if letters and not all(held.get(item, 0) for item in letters):
+                    continue
+                if stage is None:
+                    opened.update(codes)
+                else:
+                    waiting.append((codes, stage))
         first = set(opened)
-        for codes, usable in waiting:
-            if any(stage_met(route, first) for _later, route in usable):
+        for codes, stage in waiting:
+            if stage_met(*stage):
                 opened.update(codes)
         opened -= {code for code, trophy in self.merged.items() if trophy not in opened}
         income = any(paid(route["spend"]) and region_open[route["own_pad_id"]]
-                     and (not route["later"] or stage_met(route, first))
-                     and (not route.get("mask") or (self.mask is not None and held.get(self.mask, 0) > 0))
+                     and (not route["later"] or stage_met(route["own_pad_id"], route["mode"]))
+                     and (not route.get("mask") or has_mask)
                      for route in self.income)
         key = self.code.get("Key")
         opened.update(code for code, (floor, way) in self.shop_checks
@@ -569,6 +570,23 @@ class PlanReach:
         """The garage can actually be won, including its check capability."""
         return encounter["completion_location"] in self._sweep(self._held(held))
 
+    def _garage_room(self, encounter, pool, bundles, goals):
+        """Share a sweep between the capacity and victory tests for this garage.
+
+        Both bounded searches visit the same inventories. Their probe budgets
+        and ordering stay independent. The next garage has a different base.
+        """
+        memo = {}
+
+        def probe(held):
+            items = tuple(sorted(held))
+            if items not in memo:
+                opened = self._sweep(self._held(items))
+                memo[items] = self._spots(opened), encounter["completion_location"] in opened
+            return memo[items]
+
+        return key_goal_room(pool, lambda h: probe(h)[0], lambda h: probe(h)[1], bundles, goals)
+
     def key_slack(self, non_local=()):
         """Best costed opening before each fixed Key, capped by the search target.
 
@@ -596,13 +614,12 @@ class PlanReach:
                 for item, count in way_items(self.req[self.pads[encounter["pad_id"]]["entrance_req"]], self.base).items():
                     self.base[item] = max(count, self.base.get(item, 0))
 
-                def reached(held):
-                    # Winning the target garage also needs its venue's
-                    # capability rule, beyond its displayed item demand.
-                    return self.encounter_reached(encounter, held)
-
                 goals = garage_demands(self.req[encounter["requirement_id"]], pool, self.base, ITEM_BY_CODE)
-                score = key_goal_room(pool, self.room, reached, bundles, goals)
+                score = self._garage_room(encounter, pool, bundles, goals)
+                # The score is a minimum. An unreachable Key already gives
+                # the lowest possible value, regardless of later garages.
+                if score == -1:
+                    return -1
                 out = score if out is None else min(out, score)
             return out
         finally:
