@@ -1733,7 +1733,7 @@ class TestCustomTracks(SoloTestCase):
         descriptor["files"][1]["sha256"] = cortex_vortex.CORTEX_VRM_SHA256
         doc = {GAME: dict(custom_tracks=[descriptor], required_entries=["cortex-vortex"],
                           track_modes={alias: ["trophy"]})}
-        paths = SimpleNamespace(tracks=self.work, track_folders=False)
+        paths = SimpleNamespace(tracks=self.work, track_folders=False, presets=PRESETS)
         with patch.object(ctr_solo, "installed_tracks", return_value=[
                 {"id": descriptor["id"], "descriptor": descriptor}]), \
                 patch.object(ctr_solo, "_cortex_installed", return_value=True), \
@@ -2209,8 +2209,11 @@ class TestCustomTracks(SoloTestCase):
         self.assertEqual(section["custom_tracks"], [loop, hill])
         self.assertEqual(section["required_entries"], ["fixture-hill"])
         self.assertEqual(section["death_link"], "off")
-        self.assertEqual(section["item_box_count"], 0)
-        self.assertEqual(sorted(section), ["custom_tracks", "death_link", "death_link_send", "item_box_count", "itemboxsanity", "required_entries", "wumpasanity"])
+        self.assertEqual(section["item_box_count"], 3)
+        with open(self.preset("standard.yaml"), encoding="utf-8") as preset:
+            expected = yaml.safe_load(preset)[GAME]
+        self.assertEqual(section, dict(expected, custom_tracks=[loop, hill], required_entries=["fixture-hill"],
+                                       death_link_send=["follow_death_link"]))
         self.assertEqual(section["itemboxsanity"], 0)
         self.assertEqual(section["wumpasanity"], "off")
         # Its tracks are listed afterwards even without the descriptor files.
