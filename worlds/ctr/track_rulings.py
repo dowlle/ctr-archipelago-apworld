@@ -4,6 +4,7 @@ import pkgutil
 from contextvars import ContextVar
 from functools import wraps
 
+from . import boost_tree
 from .box_spots import lev_pin
 from .destinations import canonical_track_key
 
@@ -206,7 +207,7 @@ def carried_sources(package):
 
 def plan_sources(plan):
     """List the inherited sources used by this room's selected check families."""
-    boost = plan.get("capability", {}).get("boost_mode", 0)
+    boost = boost_tree.ranked(plan.get("capability"))
     sanity = {row["track_id"] for row in plan.get("sanity", {}).get("tracks", ())}
     boxes = plan.get("item_boxes", {})
     excluded = {row["track_id"] for row in boxes.get("crate_exclusions", ())}
@@ -269,7 +270,7 @@ def room_version(plan):
                               NORTH_POLE_FINISH_VERSION):
         return RULING_VERSION
     added = []
-    if plan.get("capability", {}).get("boost_mode"):
+    if boost_tree.ranked(plan.get("capability")):
         added.extend(_finish_versions(plan["packages"], RULING_VERSION))
     for package in plan["packages"] if plan.get("sanity") else ():
         # Only rows this package's own revision or review history can select.
@@ -284,7 +285,7 @@ def requires_pinned_lookup(plan):
     """An exact lookup can differ even when no inherited family supplies a row."""
     from . import content_capability, object_rulings
 
-    boost = plan.get("capability", {}).get("boost_mode")
+    boost = boost_tree.ranked(plan.get("capability"))
     if not (plan.get("item_boxes") or plan.get("sanity") or boost):
         return False
     contents = {package["content_id"] for package in plan["packages"]}

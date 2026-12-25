@@ -83,7 +83,9 @@ def _row_rank(row, capability):
         return 0
     if (capability or {}).get("logic_difficulty", 2) == 2:
         return row["hard_rank"]
-    return row["blue_fire_rank"] if capability["boost_blue_fire"] else None
+    # True, or the rank Blue Fire has on this track.
+    fire = capability["boost_blue_fire"]
+    return max(fire, row["blue_fire_rank"]) if fire else None
 
 
 def rank(track, package, kind, ordinal, capability, *, legacy=False):

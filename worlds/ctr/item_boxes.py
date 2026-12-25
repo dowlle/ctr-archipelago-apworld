@@ -109,10 +109,6 @@ SK_REQUIRED_TIER = dict(box_spots.RETAIL_TIERS)
 #: state term. Every term is vacuous while the option that creates its items is
 #: off (spec 2.2). The Tiger Temple door's itemsanity-conditional weapon set is
 #: the spot's `door` field (TIGER_TEMPLE_DOOR_BOXES).
-#:
-#: The three UNCAPTURED Hot Air Skyway boxes (4, 6, 7) carry the ruled
-#: conservative `needs: usf` default (re-arm amendment + 08-10 19:53 ruling;
-#: values confirmed, ruled 2026-10-29).
 BOX_RULES = dict(box_spots.RETAIL_RULES)
 
 #: Boxes the ledger EXPLICITLY cleared as no-gate (reachable backwards from the

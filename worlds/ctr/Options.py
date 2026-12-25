@@ -2,7 +2,7 @@ import random
 from typing import List, Dict, Any
 from dataclasses import dataclass
 from Options import (Choice, FreeText, OptionError, OptionGroup, OptionDict, OptionList, OptionSet, DefaultOnToggle,
-                     Toggle, NamedRange, Range, StartInventoryPool, Visibility)
+                     TextChoice, Toggle, NamedRange, Range, StartInventoryPool, Visibility)
 
 from . import characters, custom_packages, legacy_yaml, relic_boxes
 from .content_playthrough import DEFAULT_REQUIREMENT_WEIGHTS
@@ -169,20 +169,45 @@ class FinalOxideRelicCount(NamedRange):
     special_range_names = {"all": 18}
 
 
-class OxideFinalTrack(Choice):
-    """Choose N. Oxide's Final Challenge race. His first race does not change.
+class OxideChallengeTrack(TextChoice):
+    """Choose the track of N. Oxide's first race.
 
-    - **cortex_vortex** (default): race N. Oxide on Cortex Vortex.
-    - **oxide_station**: race N. Oxide on Oxide Station.
-    - **vanilla_chaos**: on Oxide Station, all five of the seed's bosses race
-      you and take turns attacking. You must finish first.
-    - **vortex_chaos**: the same chaos race on Cortex Vortex.
+    - **oxide_station** (default): Oxide Station.
+    - **random_track**: a random track. Boss Track Pool and Retail Tracks limit
+      it.
+    - A track name, for example `Hot Air Skyway`. Use an original track, Cortex
+      Vortex, or a custom track with computer racers that this seed already
+      races on a warp pad or in a cup.
+
+    Ignored when N. Oxide's races are not in the seed."""
+    display_name = "Oxide Challenge Track"
+    option_oxide_station = 0
+    option_random_track = 1
+    default = 0
+
+
+class OxideFinalTrack(TextChoice):
+    """Choose the track of N. Oxide's Final Challenge.
+
+    - **cortex_vortex** (default): Cortex Vortex.
+    - **oxide_station**: Oxide Station.
+    - `random_track`: a random track. Boss Track Pool and Retail Tracks limit
+      it.
+    - A track name, for example `Hot Air Skyway`. Use an original track, Cortex
+      Vortex, or a custom track with computer racers that this seed already
+      races on a warp pad or in a cup.
+    - **vanilla_chaos**: the five-rival race on Oxide Station.
+    - **vortex_chaos**: the five-rival race on Cortex Vortex.
+
+    The last two choose `chaos` for Oxide Final Rivals too. With Oxide Final
+    Format on `two_races`, Oxide Final Cup Tracks chooses the tracks.
 
     With Nitros Oxide in Boss Character Pool, another racer may take N. Oxide's
     place."""
     # The AP location backing this challenge is 35011105 for every choice --
     # an implementation detail, not something a player needs to know to pick
-    # a venue (issue #355).
+    # a venue (issue #355). `random_track` is free text, not an option_ value:
+    # `random` picks among the option_ values and must keep its old draw.
     display_name = "Oxide Final Challenge Track"
     option_cortex_vortex = 0
     option_oxide_station = 1
@@ -193,12 +218,106 @@ class OxideFinalTrack(Choice):
 
 def final_on_cortex(option) -> bool:
     """Is the Final Challenge raced on Cortex Vortex? (`oxide_final_track`)"""
-    return int(option.value) in (OxideFinalTrack.option_cortex_vortex, OxideFinalTrack.option_vortex_chaos)
+    return option.value in (OxideFinalTrack.option_cortex_vortex, OxideFinalTrack.option_vortex_chaos)
 
 
 def final_chaos(option) -> bool:
-    """Is the Final Challenge the chaos race? (`oxide_final_track`)"""
-    return int(option.value) in (OxideFinalTrack.option_vanilla_chaos, OxideFinalTrack.option_vortex_chaos)
+    """Does `oxide_final_track` ask for the chaos race?"""
+    return option.value in (OxideFinalTrack.option_vanilla_chaos, OxideFinalTrack.option_vortex_chaos)
+
+
+class OxideFinalRivals(Choice):
+    """Choose how many bosses race you in the Final Challenge. You must finish
+    first.
+
+    - **duel** (default): one boss, the racer of N. Oxide's garage.
+    - **duo**: that racer and one of the four garage bosses, picked at random.
+      Both try to win.
+    - **chaos**: that racer and all four garage bosses. They take turns
+      attacking.
+
+    Oxide Final Surprise Racers can put other racers in these places."""
+    display_name = "Oxide Final Rivals"
+    option_duel = 0
+    option_duo = 1
+    option_chaos = 2
+    default = 0
+
+
+class OxideFinalFormat(Choice):
+    """Choose how many races the Final Challenge has.
+
+    - **single_race** (default): one race.
+    - **two_races**: two races in a row, on two different tracks. You must win
+      both. If you lose one, you start again at the first."""
+    display_name = "Oxide Final Format"
+    option_single_race = 0
+    option_two_races = 1
+    default = 0
+
+
+class OxideFinalCupTracks(OptionList):
+    """The two tracks of the Final Challenge when Oxide Final Format is
+    `two_races`. Leave it empty (default) to race Oxide Station and Cortex
+    Vortex in a random order. Ignored with `single_race`.
+
+    List two different tracks, in the order you race them. Each one is a track
+    name or `random_track`, as in Oxide Final Challenge Track.
+
+    Example: [Hot Air Skyway, random_track]"""
+    display_name = "Oxide Final Cup Tracks"
+    supports_weighting = False
+    default = []
+
+
+class OxideFinalGuests(OptionList):
+    """List racers who only appear in the Final Challenge, as a surprise. Leave it
+    empty (default) to have none.
+
+    Example: [Penta Penguin, velo]. Use an original racer's name or a custom
+    racer's short name. A custom racer does not have to be in Custom Racers. If
+    it does not come with the game, describe it in Custom Racer Overrides.
+
+    A surprise racer is nowhere else in the seed: you can't play as them, they
+    are in no other race, and hitting them is no check. The game keeps the name
+    secret until the final race starts. The spoiler log shows it.
+
+    `duel` has room for one, `duo` for two and `chaos` for five. They take the
+    last places first. N. Oxide can only be a surprise when Boss Opponent Shuffle
+    is on and Boss Character Pool has Nitros Oxide, so that another racer takes
+    his garage.
+
+    Players without a custom racer's files see the original racer it is based
+    on."""
+    # Room data and code call them surprises: a "guest" is already an ordinary
+    # race's extra racer (hit_character_encounters).
+    display_name = "Oxide Final Surprise Racers"
+    supports_weighting = False
+    default = []
+
+
+class OxideFinalKits(OptionList):
+    """Choose the weapons of the Final Challenge bosses. Leave it empty (default)
+    to keep the usual ones.
+
+    - `default`: the usual weapons.
+    - `ripper_roo`, `papu_papu`, `komodo_joe`, `pinstripe` or `n_oxide`: that
+      boss's original weapons.
+    - `mixed`: two to four random weapon types from Boss Weapon Pool.
+
+    With `duel` or `chaos`, list one. In `chaos` all five bosses share it. With
+    `duo`, list up to two: first the lead boss, then the partner. The two need
+    different weapon types, so Ripper Roo and Komodo Joe, who both use TNT,
+    can't go together.
+
+    By default the partner keeps the weapons of their garage when Boss Kit
+    Shuffle is on, and otherwise gets those of a random original boss.
+
+    Example: [n_oxide, mixed]"""
+    display_name = "Oxide Final Weapons"
+    supports_weighting = False
+    valid_keys = ("default", "ripper_roo", "papu_papu", "komodo_joe", "pinstripe", "n_oxide", "mixed")
+    default = []
 
 
 class BossTrackShuffle(Toggle):
@@ -342,11 +461,12 @@ class ProgressiveBoostMode(Choice):
 
     - **off** (default): every kart boosts normally.
     - **shared_global**: one set of boost upgrades for every racer.
-    - **per_character**: a set for each of the 16 racers, adding 32 to 48
-      items. Generation fails if they do not fit.
+    - **per_character**: a set for each playable racer, starting with two
+      items each. Generation fails if they do not fit.
 
     The upgrades give normal boost, then Ultimate Sacred Fire, then Blue Fire
-    if Progressive Boost: Blue Fire is on. Some checks need these upgrades, and
+    if Progressive Boost: Blue Fire is on. Progressive Powerslide can add boosts
+    during a slide to them. Some checks need these upgrades, and
     every CTR Challenge needs the first one."""
     # Classification: `useful` (the spine-1 shape) while this option is off,
     # `progression` in every seed that randomizes the chain. It started
@@ -361,20 +481,82 @@ class ProgressiveBoostMode(Choice):
     default = 0
 
 
-class ProgressiveBoostBlueFire(Toggle):
-    """Add a Blue Fire upgrade after Ultimate Sacred Fire, so there is one more
-    Progressive Boost to find. Off by default, and ignored while Progressive
+class MaxPowerslideBoosts(Range):
+    """Set how many boosts a racer can get out of one powerslide, from 1 to 5. The
+    default is 3, as in the original game.
+
+    The fourth and fifth boost add reserves without a stronger fire. Progressive
+    Powerslide decides whether you have to find them."""
+    display_name = "Max Powerslide Boosts"
+    range_start = 1
+    range_end = 5
+    default = 3
+
+
+class ProgressivePowerslide(Choice):
+    """Make the boosts during a powerslide items you find.
+
+    - **off** (default): every racer with boost has all of them.
+    - **shared_global**: one set of upgrades for every racer.
+    - **per_character**: a set for each racer you can play as.
+    - **with_boost**: part of the Progressive Boost upgrades. The first one gives
+      one slide boost, the next one the second, then Ultimate Sacred Fire, then
+      the others. Needs Progressive Boost.
+
+    There is one upgrade for each of the Max Powerslide Boosts. You can always
+    drift. With Progressive Boost on, a racer needs boost before a slide upgrade
+    works, and checks that need boost need slide boosts too. With Progressive
+    Boost off, your slide upgrades work at once."""
+    display_name = "Progressive Powerslide"
+    option_off = 0
+    option_shared_global = 1
+    option_per_character = 2
+    option_with_boost = 3
+    default = 0
+
+
+class ProgressiveBoostBlueFire(Choice):
+    """Add Blue Fire upgrades after Ultimate Sacred Fire. Ignored while Progressive
     Boost is off.
 
-    With the last upgrade, turbo pads give Blue Fire and one second of
-    reserves. Powerslides can build those reserves without losing Blue Fire,
-    U-turns keep them, and the exhaust turns blue."""
+    - **off** (default): no Blue Fire.
+    - **usf_only**: one upgrade. Super turbo pads give Blue Fire, and normal
+      turbo pads keep it going.
+    - **all_pads**: one upgrade. Every turbo pad gives Blue Fire.
+    - **progressive**: two upgrades, first super turbo pads, then every pad.
+
+    Blue Fire comes with one second of reserves. Powerslides can build those
+    reserves without losing Blue Fire, U-turns keep them, and the exhaust turns
+    blue. The old `true` means all_pads and `false` means off."""
     display_name = "Progressive Boost: Blue Fire"
+    option_off = 0
+    option_usf_only = 2
+    option_all_pads = 1
+    option_progressive = 3
+    default = 0
+    # What the option took as a toggle.
+    alias_true = alias_on = alias_yes = alias_1 = 1
+    alias_false = alias_no = alias_none = alias_null = alias_0 = 0
+
+
+class BlueFireTree(Choice):
+    """Choose where the Blue Fire upgrades are. Ignored without Blue Fire.
+
+    - **with_boost** (default): the last Progressive Boost upgrades.
+    - **shared_global**: items of their own, for every racer at once.
+    - **per_character**: items of their own for each racer you can play as.
+
+    A racer needs Ultimate Sacred Fire before a Blue Fire upgrade works."""
+    display_name = "Blue Fire Upgrades"
+    option_with_boost = 0
+    option_shared_global = 1
+    option_per_character = 2
+    default = 0
 
 
 class LogicDifficulty(Choice):
     """Choose how much racing the game expects from you without boost. Only used
-    when Progressive Boost is on.
+    when Progressive Boost is on or Progressive Powerslide has items of its own.
 
     - **easy**: winning a Trophy Race, finishing on the podium and holding 1st
       need boost.
@@ -388,7 +570,8 @@ class LogicDifficulty(Choice):
     and N. Tropy Clock.
 
     Platinum Time Trials need Ultimate Sacred Fire on easy and medium, and Blue
-    Fire on easy when Blue Fire is on. Some tracks need Ultimate Sacred Fire on
+    Fire on easy when Blue Fire is on. With Blue Fire on usf_only that is only on
+    tracks with a super turbo pad. Some tracks need Ultimate Sacred Fire on
     every setting: finishing Cortex Castle, Hot Air Skyway and Cortex Vortex,
     and holding 1st on Cortex Castle and Hot Air Skyway. Oxide Station needs it
     for both, unless Shortcut Knowledge is hard."""
@@ -404,10 +587,10 @@ class ProgressiveStatsMode(Choice):
 
     - **off** (default): karts keep their normal stats.
     - **shared_global**: one set of stat upgrades for every racer.
-    - **per_character**: a set for each of the 16 racers, adding 192 items.
-      Needs a large seed.
+    - **per_character**: a set for each playable racer, up to 12 items each.
 
-    Stats start at their lowest rank and end above the original maximum."""
+    Stats start at their lowest rank and end above the original maximum. With Team
+    Mode on, Team Starting Stats sets where they start."""
     display_name = "Progressive Stats"
     option_off = 0
     option_shared_global = 1
@@ -430,6 +613,13 @@ class TrapFillPercentage(Range):
     default = 10
 
 
+class AllowChaos(Toggle):
+    """Allow players to enable Expanded's random Chaos visuals in the AP hub for this session.
+    Both this setting and the player's local setting must be on. Weighted AP
+    traps run independently of Chaos mode."""
+    display_name = "Allow Chaos Visuals"
+
+
 class TrapWeights(OptionDict):
     """Set how often each trap is picked when Trap Fill Percentage turns filler
     into a trap. A higher weight makes a trap more likely. Traps you leave out
@@ -449,6 +639,11 @@ class TrapWeights(OptionDict):
     - `limp_mode` (3): your top speed is halved, boosts included.
     - `stuck_steering` (1): you cannot steer to one side, picked at random.
     - `wumpa_leak` (4): you lose half of your Wumpa Fruit, rounded down.
+
+    The three Expanded traps default to 0. Give them positive weights to opt in.
+    - `classic_gta` rotates an overhead camera with your kart.
+    - `wrong_kart_game` charges a boost while drifting once you can slide boost.
+    - `tilt_panic` tilts the camera and pulls your kart sideways, even in the air.
 
     `first_person`, `wireframe`, `upside_down`, `mirror_mode`, `demo_camera`
     and `reverse_camera` change the camera or the screen and can be visually
@@ -486,6 +681,26 @@ class Itemsanity(Toggle):
     fruit is another. This changes how the whole game plays."""
     display_name = "Itemsanity"
 
+
+class ItemsanityRollBehavior(Choice):
+    """Choose how item boxes roll weapons when Itemsanity is on.
+
+    Classic keeps the usual position-based roll and unlock rules.
+    Weighted gives each eligible weapon with an open use check three
+    chances for every one chance of a weapon without one.
+    Priority chooses only weapons with an open use check when possible.
+
+    A juiced check counts only while you hold 10 Wumpa Fruit. A weapon
+    with both checks open counts once. If no eligible weapon can earn a
+    check right now, both choices fall back to Classic. You still need
+    to fire the weapon to earn a check."""
+    display_name = "Itemsanity Roll Behavior"
+    option_classic = 0
+    option_weighted = 1
+    option_priority = 2
+    default = option_classic
+
+
 class CupSweepChecks(Toggle):
     """Winning first place in all four races of a cup sends a separate check.
 
@@ -515,13 +730,15 @@ class Crystalsanity(Toggle):
 
 
 class HitCharacter(Toggle):
-    """Add a check for each of the 16 racers, collected the first time you hit
+    """Add a check for each eligible racer, collected the first time you hit
     them in an Adventure race. Off by default.
 
     The eight original Adventure racers can race you from the start. The others
     join once you win the race that unlocks them, and a boss can also be hit in
     their own boss race. If that race is not in your seed, they join another
-    way; the spoiler log lists the racers that need Keys."""
+    way; the spoiler log lists the racers that need Keys.
+
+    Custom racers count too. Teammates and surprise finalists have no Hit check."""
     display_name = "Hit Character Checks"
 
 
@@ -618,6 +835,36 @@ class RelicBoxWeights(OptionDict):
 
     def verify_keys(self):
         relic_boxes.overrides(self.value)
+
+
+class RelicTimeChecks(OptionDict):
+    """Choose which target times award checks on every eligible Relic Race.
+    Sapphire and Gold are on by default. Platinum is off. Omitted tiers keep
+    these defaults. Relic Race Perfect has its own switch.
+
+    Item Pool controls Relic items and goal requirements separately. If an
+    older YAML used zero Gold items to remove Gold times, set gold to false
+    here too. To add Platinum times, set platinum to true, even with no
+    Platinum items. A smaller item count no longer samples a subset of races.
+
+    ```yaml
+    relic_time_checks:
+      sapphire: true
+      gold: false
+      platinum: true
+    ```"""
+    display_name = "Relic Time Checks"
+    default = {"sapphire": True, "gold": True, "platinum": False}
+
+    @classmethod
+    def from_any(cls, data: Any) -> "RelicTimeChecks":
+        if not isinstance(data, dict):
+            raise OptionError("CTR relic_time_checks must map sapphire, gold or platinum to true or false.")
+        for tier, enabled in data.items():
+            if tier not in cls.default or type(enabled) is not bool:
+                raise OptionError(f"CTR relic_time_checks: {tier!r} must be sapphire, gold or platinum "
+                                  "with a true or false value.")
+        return cls({**cls.default, **data})
 
 
 class RelicPerfectChecks(Toggle):
@@ -1018,6 +1265,71 @@ class SpoilerItems(Toggle):
     display_name = "Spoiler Items"
 
 
+class RevealPadRewards(Choice):
+    """Choose when warp pads show the prizes waiting on them.
+
+    - **always** (default): as soon as the pad is open.
+    - **after_unlock**: after you receive Warp Pad Preview, which takes a filler
+      slot and adds no check. Until then a pad with open checks shows one plain
+      Archipelago marker. Spoiler Items on means the same.
+    - **never**: open pads show the plain marker for the whole game."""
+    display_name = "Reveal Pad Rewards"
+    option_always = 0
+    option_after_unlock = 1
+    option_never = 2
+    default = 0
+
+
+class RevealBoxColors(Choice):
+    """Choose when Archipelago item boxes show the colour of the item inside.
+    Only used when Item Box Locations is on.
+
+    - **always** (default): from the start.
+    - **after_unlock**: after you receive AP Box Colours, which takes a filler
+      slot and adds no check. Until then every box is pink.
+    - **never**: every box stays pink, like Item Box Colours off.
+
+    Players can also turn the colours off in the game."""
+    display_name = "Reveal Box Colours"
+    option_always = 0
+    option_after_unlock = 1
+    option_never = 2
+    default = 0
+
+
+class RevealPickups(Choice):
+    """Choose when crates, Wumpa Fruit and CTR letters that are checks show the
+    colour of the item inside. Only used when the seed has such checks
+    (Itemboxsanity, Wumpasanity or Lettersanity).
+
+    - **never** (default): crates and fruit you can collect are green, and
+      letters keep their usual look.
+    - **always**: from the start. Purple is progression, blue is useful, cyan is
+      filler, and a trap is salmon or follows Trap Display.
+    - **after_unlock**: after you receive AP Pickup Colours, which takes a
+      filler slot and adds no check.
+
+    Crates and fruit that are out of logic stay red."""
+    display_name = "Reveal Pickups"
+    option_always = 0
+    option_after_unlock = 1
+    option_never = 2
+    default = 2
+
+
+class HiddenMode(Toggle):
+    """Keep shuffled places secret until you find them. Off by default.
+
+    With this on, a warp pad, boss garage or cup race that the seed shuffled
+    shows ?????? until you go there. You discover a pad or garage by entering
+    it, and a cup race when it starts. Prizes, colours and requirements stay
+    visible. Tracks you placed with Warp Pad Tracks are not secret.
+
+    Trackers outside the game, chat and the spoiler log can give routes away.
+    When the seed shuffles none of these, this option does nothing."""
+    display_name = "Hidden Mode"
+
+
 class PadApproachHints(Toggle):
     """Hint a warp pad's open checks when you drive up to it. Off by default.
 
@@ -1235,7 +1547,7 @@ class WarpPadRules(OptionDict):
     ```
 
     Use the pad's own name without "Warp Pad". Content shuffled onto a pad uses
-    that pad's requirement, and hub doors still need their Keys. `item` is
+    that pad's requirement, and hub doors keep their own. `item` is
     `free` with `count: 0`, or Trophy, Key, a CTR Token colour such as Red CTR
     Token, a Relic colour such as Gold Relic, or a Gem colour such as Red Gem.
     AnyCtrToken, AnyRelic and AnyGem count every colour together. Every item
@@ -1248,6 +1560,71 @@ class WarpPadRules(OptionDict):
     refuse every rule. A pad you name always gets content."""
     display_name = "Warp Pad Rules"
     default = {}
+
+
+class WarpPadTracks(OptionDict):
+    """Put chosen tracks on chosen warp pads. Leave it empty (default) for none.
+    Everything else is drawn around them.
+
+    Example:
+    ```yaml
+    warp_pad_tracks:
+      Crash Cove: cortex-vortex
+      Hot Air Skyway: Coco Park
+    ```
+
+    Use the pad's own name without "Warp Pad", and the names Required Entries
+    takes: an original track, Cortex Vortex or a custom track of this seed. A
+    track named here is always in the seed.
+
+    A track can be on one pad only. Crystal Challenge and Gem Cup pads take a
+    track only with Pad Placement on shuffle, and vanilla Pad Placement keeps
+    the original tracks on their own pads."""
+    display_name = "Warp Pad Tracks"
+    default = {}
+
+
+class HubGateRequirements(Choice):
+    """Choose what opens the doors between the hubs.
+
+    - **vanilla** (default): 1 Key for Gemstone Valley and the Lost Ruins, 2 for
+      Glacier Park, 3 for Citadel City, and 2 for the Gem Cups.
+    - **randomized**: each of the four doors draws an item and a count, as the
+      boss garages do.
+
+    Citadel City still lies behind Glacier Park and the Gem Cups behind Gemstone
+    Valley. N. Oxide's garage always needs 4 Keys."""
+    display_name = "Hub Gate Requirements"
+    option_vanilla = 0
+    option_randomized = 1
+    default = 0
+
+
+class HubGateRequirementLevel(Choice):
+    """Choose how large randomized hub gate requirements are.
+
+    - **standard** (default): small.
+    - **high**: medium, growing from hub to hub.
+    - **very_high**: large.
+    - **chaotic**: any size, on any door."""
+    display_name = "Hub Gate Requirement Level"
+    option_standard = 0
+    option_high = 1
+    option_very_high = 2
+    option_chaotic = 3
+    default = 0
+
+
+class MaxRaceKarts(Range):
+    """Set the most karts a race can have. Above 8, every Trophy Race and CTR
+    Challenge pad and every Gem Cup except the Purple Gem Cup draws its own
+    number of karts, from 8 to this number.
+
+    Relic Races, Crystal Challenges and boss races keep their usual karts."""
+    display_name = "Max Race Karts"
+    range_start = 8
+    range_end = 16
+    default = 8
 
 
 class DeathLink(Choice):
@@ -1368,14 +1745,18 @@ class DeathLinkAmnesty(Range):
     default = 1
 
 
-class StartingCharacter(Choice):
+class StartingCharacter(TextChoice):
     """Choose your starting racer.
 
     - **random_starter** (default): one of the eight original Adventure racers.
-    - **random_any**: any of the 16 racers.
-    - A racer's name: start as that racer.
+    - **random_any**: any of the 16 racers, or one of your custom racers.
+    - A racer's name: start as that racer. For a custom racer, use its name in
+      Custom Racers, for example `velo`.
 
-    With Character Unlocks on, the other 15 racers are items. With it off,
+    With Team Mode on, both random choices pick a racer from your team, and a
+    racer you name has to be on it.
+
+    With Character Unlocks on, the other racers are items. With it off,
     every racer is available in the hub from the start."""
     display_name = "Starting Character"
     option_random_starter = 0
@@ -1399,6 +1780,201 @@ class StartingCharacter(Choice):
     default = 0
 
 
+class TeamMode(Choice):
+    """Choose one team to play for the whole seed.
+
+    - **off** (default): no team. You can play as every racer in the seed.
+    - **random**: draw Team Size racers from the originals and Custom Racers. If
+      you name a Starting Character, that racer is on the team.
+    - **bandicoots**: Crash Bandicoot, Coco Bandicoot, Polar and Pura.
+    - **cortex**: Neo Cortex, N. Gin, Tiny Tiger and Dingodile.
+    - **bosses**: Ripper Roo, Papu Papu, Komodo Joe and Pinstripe.
+    - **misfits**: N. Tropy, Fake Crash, Penta Penguin and Nitros Oxide.
+    - **custom**: the racers in Team Racers.
+
+    You can only play as your team. With Character Unlocks on, you start as one
+    of them and find the others as items. With it off, you have the whole team
+    from the start. Racer locks only ask for your team, and only your team has
+    its own Progressive Boost and Progressive Stats items.
+
+    Your team does not race against you, and hitting them is no check. A garage
+    boss on your team keeps their garage unless Boss Opponent Shuffle gives it to
+    another racer. Racers from Custom Racers who are not on the team race
+    against you, like Rival-Only Racers."""
+    # Archipelago keeps the option name `random` for itself, so the value is
+    # random_team and the word `random` maps to it.
+    display_name = "Team Mode"
+    option_off = 0
+    option_random_team = 1
+    option_bandicoots = 2
+    option_cortex = 3
+    option_bosses = 4
+    option_misfits = 5
+    option_custom = 6
+    default = 0
+
+    @classmethod
+    def from_text(cls, text: str) -> "TeamMode":
+        if text.strip().lower() == "random":
+            return cls(cls.option_random_team)
+        return super().from_text(text)
+
+
+class TeamSize(Choice):
+    """Choose 4, 8, 16, 24 or 32 racers for a random team. Larger teams
+    need enough custom racers to leave seven opponents for every teammate.
+    Original themes always have four racers. A custom team uses its list length."""
+    display_name = "Team Size"
+    option_4 = 4
+    option_8 = 8
+    option_16 = 16
+    option_24 = 24
+    option_32 = 32
+    default = 4
+
+
+class TeamRacers(OptionList):
+    """List 4, 8, 16, 24 or 32 racers for Team Mode `custom`.
+    Leave seven original opponents for every teammate at the start.
+    Empty by default.
+
+    Example: [Crash Bandicoot, Ripper Roo, Polar, velo]. Use an original racer's
+    name or a custom racer's short name. A custom racer does not have to be in
+    Custom Racers. If it does not come with the game, describe it in Custom Racer
+    Overrides."""
+    display_name = "Team Racers"
+    supports_weighting = False
+    default = []
+
+
+class TeamClasses(OptionDict):
+    """Give racers on your team another stat class. Leave it empty (default) to
+    keep each racer's own class. Ignored with Team Mode off or Editable Stats on.
+
+    The classes are `balanced`, `acceleration`, `speed` and `turning`. Use an
+    original racer's name or a custom racer's short name. For your starting racer
+    this goes before Starting Stat Class.
+
+    With Progressive Stats on, the class sets where the racer's stats start, see
+    Team Starting Stats.
+
+    Example:
+    ```yaml
+    team_classes:
+      Ripper Roo: speed
+      velo: turning
+    ```"""
+    display_name = "Team Classes"
+    supports_weighting = False
+    default = {}
+
+
+class TeamStartingStats(Choice):
+    """Choose where the stats of your team start with Progressive Stats on.
+    Ignored with Team Mode or Progressive Stats off.
+
+    - **one_below_class** (default): one rank below the racer's class in each
+      stat, at least VERY LOW.
+    - **class**: the ranks of the racer's class.
+    - **very_low**: every stat starts at VERY LOW.
+
+    There are as many upgrades as it takes to bring every stat of the team
+    to VERY HIGH, so a higher start means fewer items."""
+    display_name = "Team Starting Stats"
+    option_one_below_class = 0
+    option_class = 1
+    option_very_low = 2
+    default = 0
+
+
+class CustomRacers(OptionList):
+    """List the custom racers you can play as. Leave it empty (default) to use
+    none.
+
+    Example: [velo]. Install the racer's files in the game's Custom Characters.
+    Without them, you see the original racer it is based on.
+    With Character Unlocks on, each one is an extra item to find, and a racer
+    lock can ask for it. With Progressive Boost or Progressive Stats per
+    racer, it has its own items for those too.
+
+    velo (Emperor Velo XVII) comes with the game. For any other racer, make up
+    a short name and describe it in Custom Racer Overrides. You can use up to
+    64 of those, and 128 custom racers in total."""
+    display_name = "Custom Racers"
+    supports_weighting = False
+    default = []
+
+
+class RivalOnlyRacers(OptionList):
+    """List the custom racers you only race against and never play as. Leave it
+    empty (default) to use none.
+
+    Example: [velo]. Use the same names as in Custom Racers. A racer can be in
+    one of the two lists, not both, and the limits count both lists together.
+
+    Each one is an item, for example `Rival: Emperor Velo XVII`. Once you have
+    it, that racer can show up in your races. Boss Character Pool can make them
+    a garage boss. With Hit Character Checks on,
+    hitting them is a check. Racers from Custom Racers race against you too, as
+    soon as you can play as them."""
+    display_name = "Rival-Only Racers"
+    supports_weighting = False
+    default = []
+
+
+class SkinUnlocks(OptionList):
+    """List the skins you have to find. Leave it empty (default) to use none.
+
+    Each skin becomes a filler item, for example `Skin: Tuxedo Crash`. You can
+    pick that skin once you have its item. Skins you do not list stay free to
+    use, and nothing you need for the goal is behind one.
+
+    - **id**: the exact `id` from the skin's character.ini.
+    - **name**: the name shown in the item.
+
+    Install the skin's files in the game's Custom Characters. You can list up to
+    64.
+
+    Example:
+    ```yaml
+    skin_unlocks:
+      - id: "author:tuxedo-crash"
+        name: Tuxedo Crash
+    ```"""
+    display_name = "Skin Unlocks"
+    supports_weighting = False
+    default = []
+
+
+class CustomRacerOverrides(OptionDict):
+    """Change a racer from Custom Racers, Rival-Only Racers or Team Racers, or
+    describe your own. Leave it empty (default) to change nothing.
+
+    - **id**: the exact `id` from the racer's character.ini.
+    - **name**: the name shown in the game and in item names.
+    - **base**: the original racer it is based on.
+    - **class**: balanced, acceleration, speed or turning.
+
+    A racer that comes with the game only needs the parts you want to change.
+    Your own racer needs all four.
+
+    Example:
+    ```yaml
+    custom_racers: [velo, my-racer]
+    custom_racer_overrides:
+      velo:
+        class: turning
+      my-racer:
+        id: "author:my-racer"
+        name: My Racer
+        base: Tiny Tiger
+        class: speed
+    ```"""
+    display_name = "Custom Racer Overrides"
+    supports_weighting = False
+    default = {}
+
+
 class StartingStatClass(Choice):
     """Choose your starting racer's kart stats.
 
@@ -1406,8 +1982,9 @@ class StartingStatClass(Choice):
     - **balanced**, **acceleration**, **speed**, **turning**: that stat class
       instead.
 
-    Only your starting racer changes. Progressive Stats overrides this, and the
-    logic never needs a particular value."""
+    Only your starting racer changes. Progressive Stats overrides this, except
+    with Team Mode on: then it sets where your starting racer's stats start. Team
+    Classes goes before this option."""
     display_name = "Starting Stat Class"
     option_vanilla = 0
     option_balanced = 1
@@ -1418,10 +1995,24 @@ class StartingStatClass(Choice):
 
 
 class CharacterUnlocks(DefaultOnToggle):
-    """Start with one racer and find the other 15 as items. On by default. The
+    """Start with one racer and find the others as items. On by default. The
     character select only offers the racers you have. Turn this off to have
     every racer from the start."""
     display_name = "Character Unlocks"
+
+
+class ProgressiveCharacters(Toggle):
+    """Combine each racer's unlock and Progressive Boost items into one item. Off
+    by default.
+
+    Your first `Progressive` item of a racer unlocks them. The next ones give them
+    boost, Ultimate Sacred Fire and, with Progressive Boost: Blue Fire on, Blue
+    Fire. Slide boosts are part of it with Progressive Powerslide on with_boost.
+    Your starting racer is there already, so their first one gives boost.
+
+    Needs Character Unlocks on and Progressive Boost set to `per_character`. Works
+    with and without a team."""
+    display_name = "Progressive Characters"
 
 
 class RemovePlayableOxide(Toggle):
@@ -1431,7 +2022,7 @@ class RemovePlayableOxide(Toggle):
     `random_any` never starts you as him, and no warp pad is locked to him. He
     still races you as a boss, and his Hit Character check stays. Needs
     Character Unlocks on, and cannot be used with Starting Character set to
-    Nitros Oxide."""
+    Nitros Oxide or with a team that has him, such as `misfits`."""
     display_name = "Remove Playable Oxide"
 
 
@@ -1519,7 +2110,7 @@ class EditableStats(Choice):
 
     - **off** (default): the panel only shows your stats.
     - **global**: one setup for every racer.
-    - **per_character**: a separate setup for each of the 16 racers.
+    - **per_character**: a separate setup for each playable racer.
 
     Each stat takes one of five ranks, from VERY LOW to VERY HIGH, the same
     ranks Progressive Stats uses. With Progressive Stats on, the panel is
@@ -1538,9 +2129,10 @@ class ContentItemPool(OptionDict):
     always has 4 Keys.
 
     `base` sets the counts that requirements may ask for. `extra` adds copies
-    in place of filler. A Relic colour gets Time Trial checks on as many Relic
-    Races as it has items, base and extra together, up to the Relic Races in
-    the seed, drawn at random; relic items beyond that land on other checks.
+    in place of filler. Choose the timed checks separately in
+    `relic_time_checks`. A tier can have items without any timed checks, or
+    timed checks without items. Reducing the number of checks leaves fewer
+    places to put items.
     The five terrain items (Ignore Grass, Ignore Dirt, Ignore Snow, Ignore
     Water and Ignore Ice) are dropped together when the items do not fit. Any
     other shortage stops generation.
@@ -1834,16 +2426,16 @@ class BossCups(Range):
 
 
 class GarageRequirementLevel(Choice):
-    """Choose how large the four boss garage requirements are when warp pad
-    requirements are random. Each garage draws an item and a count.
+    """Choose how large the four boss garage requirements are when they are
+    random (Garage Requirements). Each garage draws an item and a count.
 
     - **standard**: small.
     - **high** (default): medium, growing from garage to garage.
     - **very_high**: large.
     - **chaotic**: any size, on any garage.
 
-    With vanilla requirements the garages need 4, 8, 12 and 16 Trophies. N.
-    Oxide's garage always needs 4 Keys."""
+    Vanilla garages need 4, 8, 12 and 16 Trophies. N. Oxide's garage always
+    needs 4 Keys."""
     display_name = "Garage Requirement Level"
     option_standard = 0
     option_high = 1
@@ -1852,9 +2444,27 @@ class GarageRequirementLevel(Choice):
     default = 1
 
 
+class GarageRequirements(Choice):
+    """Choose what the four boss garages need.
+
+    - **same_as_pads** (default): 4, 8, 12 and 16 Trophies with vanilla warp pad
+      requirements, and a drawn item and count with random ones.
+    - **vanilla**: always 4, 8, 12 and 16 Trophies.
+    - **randomized**: always a drawn item and count, sized by Garage Requirement
+      Level.
+
+    N. Oxide's garage always needs 4 Keys."""
+    display_name = "Garage Requirements"
+    option_same_as_pads = 0
+    option_vanilla = 1
+    option_randomized = 2
+    default = 0
+
+
 class BossTrackPool(OptionSet):
     """Limit the tracks Boss Track Shuffle can use. Leave it empty (default) to
-    allow every eligible track. Ignored when Boss Track Shuffle is off.
+    allow every eligible track. Without Boss Track Shuffle it only limits
+    `random_track` in N. Oxide's track options.
 
     List original track names, Cortex Vortex, or custom tracks by track key or
     title. Cortex Vortex and a custom track only count when they are in the
@@ -1875,15 +2485,25 @@ class BossCharacterPool(OptionSet):
     racer except Nitros Oxide. Ignored when Boss Opponent Shuffle is off.
 
     Add Nitros Oxide to let him be a garage boss. Another racer from this list
-    then takes both of N. Oxide's own races."""
+    then takes both of N. Oxide's own races.
+
+    You can also add racers from this YAML's Custom Racers and Rival-Only
+    Racers, by the same short name, for example velo. A custom racer's home
+    track is that of the original racer it is based on. As a garage boss, it
+    joins your other races only after that garage is beaten."""
     display_name = "Boss Character Pool"
     valid_keys = sorted(BOSS_OPPONENT_NAMES)
     default = frozenset(BOSS_GARAGE_OPPONENTS)
 
+    def verify_keys(self) -> None:
+        """The custom racers of a seed are only known from its other options:
+        content_bosses.check_pool checks the names."""
+
 
 class BossWeaponPool(OptionSet):
-    """With Boss Kit Shuffle on, the weapons a garage boss may get. Ignored
-    when Boss Kit Shuffle is off."""
+    """With Boss Kit Shuffle on, the weapons a garage boss may get. It also limits
+    the weapons the seed picks for the Final Challenge bosses (Oxide Final
+    Weapons)."""
     display_name = "Boss Weapon Pool"
     valid_keys = sorted(BOSS_ATTACK_FAMILIES)
     default = frozenset(BOSS_ATTACK_FAMILIES)
@@ -2006,7 +2626,13 @@ class ctrAPOptions(PerGameCommonOptions):
     goal_wumpa: GoalWumpa
     oxide_final_challenge_unlock: FinalOxideUnlock
     oxide_final_challenge_relic_count: FinalOxideRelicCount
+    oxide_challenge_track: OxideChallengeTrack
     oxide_final_track: OxideFinalTrack
+    oxide_final_rivals: OxideFinalRivals
+    oxide_final_format: OxideFinalFormat
+    oxide_final_cup_tracks: OxideFinalCupTracks
+    oxide_final_guests: OxideFinalGuests
+    oxide_final_kits: OxideFinalKits
     # pads and requirements
     pad_placement: PadPlacement
     race_mode_order: RaceModeOrder
@@ -2021,6 +2647,7 @@ class ctrAPOptions(PerGameCommonOptions):
     # checks
     podium_rungs: PodiumRungs
     cup_only_podium_rungs: CupOnlyPodiumRungs
+    relic_time_checks: RelicTimeChecks
     relic_perfect_checks: RelicPerfectChecks
     progressive_time_crates: ProgressiveTimeCrates
     relic_box_preset: RelicBoxPreset
@@ -2041,6 +2668,7 @@ class ctrAPOptions(PerGameCommonOptions):
     itemboxsanity: Itemboxsanity
     wumpasanity: Wumpasanity
     itemsanity: Itemsanity
+    itemsanity_roll_behavior: ItemsanityRollBehavior
     crystalsanity: Crystalsanity
     wumpa_check: WumpaCheck
     hit_character: HitCharacter
@@ -2054,6 +2682,7 @@ class ctrAPOptions(PerGameCommonOptions):
     start_inventory_from_pool: StartInventoryPool
     trap_fill_percentage: TrapFillPercentage
     trap_weights: TrapWeights
+    allow_chaos: AllowChaos
     wumpa_bundles: WumpaBundles
     reserve_top_up: ReserveTopUp
     character_looks: CharacterLooks
@@ -2082,6 +2711,10 @@ class ctrAPOptions(PerGameCommonOptions):
     ap_item_type_colors: ApItemTypeColors
     color_boxes_by_item: ColorBoxesByItem
     spoiler_items: SpoilerItems
+    reveal_pad_rewards: RevealPadRewards
+    reveal_box_colors: RevealBoxColors
+    reveal_pickups: RevealPickups
+    hidden_mode: HiddenMode
     pad_approach_hints: PadApproachHints
     pad_hints_wait_for_spoiler: PadHintsWaitForSpoiler
     pad_hints_progression_only: PadHintsProgressionOnly
@@ -2090,6 +2723,25 @@ class ctrAPOptions(PerGameCommonOptions):
     shop_hints_progression_only: ShopHintsProgressionOnly
     race_type_selector: RaceTypeSelector
     tracker_pad_launch: TrackerPadLaunch
+    # custom racers
+    custom_racers: CustomRacers
+    rival_only_racers: RivalOnlyRacers
+    custom_racer_overrides: CustomRacerOverrides
+    skin_unlocks: SkinUnlocks
+    team_mode: TeamMode
+    team_size: TeamSize
+    team_racers: TeamRacers
+    team_classes: TeamClasses
+    team_starting_stats: TeamStartingStats
+    progressive_characters: ProgressiveCharacters
+    max_powerslide_boosts: MaxPowerslideBoosts
+    progressive_powerslide: ProgressivePowerslide
+    blue_fire_tree: BlueFireTree
+    max_race_karts: MaxRaceKarts
+    hub_gate_requirements: HubGateRequirements
+    hub_gate_requirement_level: HubGateRequirementLevel
+    garage_requirements: GarageRequirements
+    warp_pad_tracks: WarpPadTracks
 
 
 ap_ctr_option_groups: Dict[str, List[Any]] = {
@@ -2097,30 +2749,34 @@ ap_ctr_option_groups: Dict[str, List[Any]] = {
     # it, how it opens, what pays out, then items, racers, boost and cosmetics.
     # Every option must appear in exactly one group. Anything left out lands in
     # an unlabelled bucket at the bottom of the web page.
-    "Tracks": [RetailTracks, TrackModes, CustomTracks, CortexVortexTrack, RequiredEntries],
+    "Tracks": [RetailTracks, TrackModes, CustomTracks, CortexVortexTrack, RequiredEntries, MaxRaceKarts],
     "Relic Boxes": [ProgressiveTimeCrates, RelicBoxPreset, RelicBoxCycling, RelicBoxCycleBehavior, RelicBoxCycleInterval,
                     RelicBoxCycleMinInterval, RelicBoxCycleMaxInterval, RelicBoxWeights],
     "Cups and Arenas": [CupCount, CupTracks, CupTrackVariety, CupCustomLegs, OneLapCups, CrystalChallengeCount, CrystalArenas],
-    "Bosses": [BossGarages, BossCups, GarageRequirementLevel, BossTrackShuffle, BossTrackPool, BossOpponentShuffle,
+    "Bosses": [BossGarages, BossCups, GarageRequirements, GarageRequirementLevel, BossTrackShuffle, BossTrackPool, BossOpponentShuffle,
                BossCharacterPool, BossTrackAssignment, BossKitShuffle, BossAttackAssignment, BossAttackIntensity,
                BossLossEasing, BossWeaponPool, OxideAttackProfile, OxideWeaponPool, PurpleCupBossGauntlet],
     "Goal": [OxideGoal, Oxide1Optional, BossesRequiredGoal, GemsRequiredGoal, GoalWumpa, FinalOxideUnlock,
-             FinalOxideRelicCount, OxideFinalTrack],
+             FinalOxideRelicCount, OxideChallengeTrack, OxideFinalTrack, OxideFinalRivals, OxideFinalFormat,
+             OxideFinalCupTracks, OxideFinalGuests, OxideFinalKits],
     "Pads and Requirements": [PadPlacement, RaceModeOrder, AdventureStructure, WarpPadUnlockRequirements,
-                              RequirementWeights, TwoStageDensity, WarpPadRules, RacerLockedPads, ShuffleKeys,
+                              RequirementWeights, TwoStageDensity, WarpPadRules, WarpPadTracks,
+                              HubGateRequirements, HubGateRequirementLevel, RacerLockedPads, ShuffleKeys,
                               ShuffleGems],
-    "Checks": [PodiumRungs, CupOnlyPodiumRungs, RelicPerfectChecks, Lettersanity, TrackOriginLetters, LettersPerTrack, CupSweepChecks,
-               LapCompletionChecks, ItemBoxCount, Itemboxsanity, Wumpasanity, Itemsanity, Crystalsanity, WumpaCheck, HitCharacter],
+    "Checks": [PodiumRungs, CupOnlyPodiumRungs, RelicTimeChecks, RelicPerfectChecks, Lettersanity, TrackOriginLetters, LettersPerTrack, CupSweepChecks,
+               LapCompletionChecks, ItemBoxCount, Itemboxsanity, Wumpasanity, Itemsanity, ItemsanityRollBehavior,
+               Crystalsanity, WumpaCheck, HitCharacter],
     "Wumpa Shop": [WumpaShopSlots, WumpaShopPrices, WumpaShopLogicScale, WumpaShopProgression, WumpaShopHints,
                     ShopHintsProgressionOnly, ShopTrapItems],
     "Items and Traps": [ContentItemPool, TrapFillPercentage, TrapWeights, WumpaBundles, ReserveTopUp,
                         ProgressiveStartingWumpa, TurboGrant, TiziHelper,
-                        TrapDisplay],
-    "Characters and Stats": [StartingCharacter, CharacterUnlocks, RemovePlayableOxide, StartingStatClass, PentaStats,
+                        TrapDisplay, AllowChaos],
+    "Characters and Stats": [StartingCharacter, TeamMode, TeamSize, TeamRacers, TeamClasses, TeamStartingStats, CustomRacers, RivalOnlyRacers, CustomRacerOverrides, SkinUnlocks, CharacterUnlocks, ProgressiveCharacters, RemovePlayableOxide, StartingStatClass, PentaStats,
                              EditableStats, ProgressiveStatsMode],
-    "Boost": [ProgressiveBoostMode, ProgressiveBoostBlueFire, LogicDifficulty, ShortcutKnowledge],
+    "Boost": [ProgressiveBoostMode, MaxPowerslideBoosts, ProgressivePowerslide, ProgressiveBoostBlueFire, BlueFireTree, LogicDifficulty, ShortcutKnowledge],
     "DeathLink": [DeathLink, DeathLinkSend, DeathLinkAmnesty],
-    "Display": [WarpPadItemDisplay, ApItemTypeColors, ColorBoxesByItem, SpoilerItems, PadApproachHints,
+    "Display": [WarpPadItemDisplay, ApItemTypeColors, ColorBoxesByItem, SpoilerItems, RevealPadRewards,
+                RevealBoxColors, RevealPickups, HiddenMode, PadApproachHints,
                 PadHintsWaitForSpoiler, PadHintsProgressionOnly,
                 RaceTypeSelector,
                 TrackerPadLaunch],

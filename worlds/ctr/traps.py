@@ -106,6 +106,10 @@ TRAP_REGISTRY: Tuple[TrapEntry, ...] = (
     TrapEntry("limp_mode",        "Limp Mode",        3, True, "alpha3"),
     TrapEntry("stuck_steering",   "Stuck Steering",   1, True, "alpha3"),
     TrapEntry("wumpa_leak",       "Wumpa Leak",       4, True, "alpha3"),
+    # Expanded effects use the AP trap scheduler independently of Chaos mode.
+    TrapEntry("classic_gta",      "Classic GTA",      0, True, "expanded"),
+    TrapEntry("wrong_kart_game",  "Wrong Kart Game",  0, True, "expanded"),
+    TrapEntry("tilt_panic",       "Tilt Panic",       0, True, "expanded"),
 )
 
 #: The BUILDABLE draw list, in registry order.
@@ -138,14 +142,15 @@ _KEY_TO_ENTRY: Dict[str, TrapEntry] = {e.key: e for e in TRAP_REGISTRY}
 TRAP_IDENTITIES_VERSION = 1
 
 
-def trap_identities_block(item_name_to_id: Dict[str, int]) -> Dict[str, object]:
+def trap_identities_block(item_name_to_id: Dict[str, int], *, include_expanded: bool = True) -> Dict[str, object]:
     """The slot_data `trap_identities` block: every registered trap item id
     (as a decimal string, JSON object keys being strings) mapped to its stable
     effect key. Emitted on every schema-18 seed, whether or not the pool holds
     traps, so the wire never depends on trap_fill or on the draw."""
     return {
         "version": TRAP_IDENTITIES_VERSION,
-        "items": {str(item_name_to_id[e.name]): e.key for e in TRAP_REGISTRY},
+        "items": {str(item_name_to_id[e.name]): e.key for e in TRAP_REGISTRY
+                  if include_expanded or e.key not in ("classic_gta", "wrong_kart_game", "tilt_panic")},
     }
 
 

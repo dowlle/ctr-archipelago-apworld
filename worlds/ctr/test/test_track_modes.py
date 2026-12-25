@@ -22,9 +22,7 @@ CTR_PACKAGE = "custom/baby-t-park/1.0.2"
 
 
 def mode_pool():
-    """Base items in every counted family, so second-stage draws vary. Relic
-    Time Trial checks follow these counts, so every Relic Race of the full
-    profiles keeps all three tiers."""
+    """Base items in every counted family, so second-stage draws vary."""
     return {"base": {"trophies": 6, "relics": {"sapphire": 18, "gold": 18, "platinum": 18},
                      "tokens": {"red": 2, "green": 2, "blue": 1, "yellow": 0, "purple": 0},
                      "gems": ["red", "green", "blue", "yellow", "purple"], "keys": 4}}
@@ -52,6 +50,7 @@ def mode_options(modes=("trophy", "ctr", "relic"), stages="two", order="fixed", 
         tracks["overrides"] = overrides
     options["pad_layout"] = dict(placement="shuffle", stages=stages, mode_order=order, merge_trophy_ctr=False)
     options["item_pool"] = mode_pool()
+    options["relic_time_checks"] = dict(platinum=True)
     return options
 
 
@@ -404,6 +403,8 @@ def artifact_244_options(stages="two"):
     custom packages: 5 Trophies, 6/4/2 relics, two of each red, green and blue
     Token, all five Gems and the four Keys."""
     options = mode_options(custom=[], stages=stages, order="per_pad")
+    # Keep a narrow opening while allowing all three Relic items as costs.
+    options["relic_time_checks"] = dict(sapphire=True, gold=False, platinum=False)
     options["item_pool"] = {"base": {"trophies": 5, "relics": {"sapphire": 6, "gold": 4, "platinum": 2},
                                      "tokens": {"red": 2, "green": 2, "blue": 2, "yellow": 0, "purple": 0},
                                      "gems": ["red", "green", "blue", "yellow", "purple"], "keys": 4}}
@@ -417,9 +418,8 @@ class TestNarrowStartEarlyOpener(unittest.TestCase):
     def test_a_narrow_start_places_an_early_key_and_fills(self):
         from Fill import distribute_items_restrictive
         from .. import sphere0_guard
-        # Whole-family hub bands restore seed 716's three-check start; seed 700
-        # now has four. Keep the narrow threshold and real early-Key fill test.
-        world = make_world(artifact_244_options(), seed=716, stop_before="pre_fill")
+        # With one timed check per race this profile opens three checks.
+        world = make_world(artifact_244_options(), seed=722, stop_before="pre_fill")
         mw = world.multiworld
         start = [loc for loc in mw.get_reachable_locations(CollectionState(mw), 1) if loc.address]
         self.assertLess(len(start), sphere0_guard.NARROW_START_CHECKS)

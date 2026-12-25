@@ -17,7 +17,7 @@ import heapq
 import itertools
 from collections import Counter
 
-from . import box_spots, content_bosses, content_capability, content_cups, content_fixed, content_laps, content_pickups, content_wumpa
+from . import boost_tree, box_spots, content_bosses, content_capability, content_cups, content_fixed, content_laps, content_pickups, content_wumpa, hub_gates
 
 #: Spots an opening has to leave, or a quarter of the plan's checks on a small one.
 FIT_ROOM = 5
@@ -26,6 +26,9 @@ FIT_ROOM = 5
 KEY_SLACK = 12
 #: Largest group of three or more kinds of item.
 MIXED_GROUP = 4
+#: Spots to spare in front of each drawn hub gate, and the steps that reach the last.
+GATE_SLACK = 3
+GATE_STEPS = 24
 #: `room` calls of one search. A fair search takes a few dozen.
 PROBES = 300
 
@@ -193,13 +196,13 @@ def term_met(node, held):
     return False
 
 
-def gate_names(plan, by_code, boost_item):
+def gate_names(plan, by_code, boost_items):
     """Names of the items an opening can spend on requirements and capabilities.
     Other items open little more than their own check, so an opening
     can do without them, and Lettersanity alone would add over a hundred names to
     the search. That only ever finds less room than the seed has."""
-    from .characters import CHARACTER_ID_TO_NAME
-    from .progressive_capability import boost_item_name
+    from .characters import lock_item_name, racer_name
+    from .progressive_capability import line_items
     from .tizi_madness import MASK_ITEM
     codes = set()
 
@@ -213,10 +216,11 @@ def gate_names(plan, by_code, boost_item):
     for row in plan["requirements"]:
         walk(row["predicate"])
     names = {by_code[code] for code in codes if code in by_code}
-    racers = {CHARACTER_ID_TO_NAME[pad["racer_lock"]] for pad in plan["pads"] if pad["racer_lock"] is not None}
-    names |= racers | ({boost_item} if boost_item else set())
-    if plan.get("capability", {}).get("boost_mode") == 2:
-        names.update(boost_item_name(racer) for racer in racers)
+    locks = {pad["racer_lock"] for pad in plan["pads"] if pad["racer_lock"] is not None}
+    names |= {lock_item_name(plan, lock) for lock in locks} | {name for name in boost_items if name}
+    combined = bool((plan.get("racers") or {}).get("combined"))
+    tree = boost_tree.of_record(plan.get("capability"))
+    names.update(name for lock in locks for name in line_items(tree, racer_name(plan, lock), combined)[:2] if name)
     if (box_spots.MASK_BOOST_FEATURE in plan.get("required_features", ())
             and plan.get("global_checks", {}).get("itemsanity")):
         names.add(MASK_ITEM)
@@ -288,12 +292,14 @@ class PlanReach:
     Itemsanity and Hit checks, whose rules ask for a weapon or a kart, and the
     sanity pickups behind Tiger Temple's weapon-opened door."""
 
-    def __init__(self, plan, rows, excluded, boost_item):
+    def __init__(self, plan, rows, excluded, *lines):
+        """`lines` are the starting racer's Boost, slide and Blue Fire items, None
+        where there are none (progressive_capability.line_items)."""
         self.plan = plan
         from . import sanity
-        from .characters import CHARACTER_ID_TO_NAME
+        from .characters import lock_item_name, racer_name
         from .content_plan import first_race_checks, letter_requirements, merged_race
-        from .progressive_capability import boost_item_name
+        from .progressive_capability import line_items
         self.req = {row["id"]: row["predicate"] for row in plan["requirements"]}
         self.pads = {pad["id"]: pad for pad in plan["pads"]}
         self.encounters = {e["id"]: e for e in plan["encounters"]}
@@ -303,7 +309,7 @@ class PlanReach:
         from . import tizi_madness
         self.mask_gates = tizi_madness.MaskGates(plan)
         self.mask = self.code.get(tizi_madness.MASK_ITEM)
-        self.boost = self.code.get(boost_item)
+        self.lines = tuple(self.code.get(name) for name in (*lines, None, None)[:3])
         self.base = {row.item: row.start_from_pool + row.start_additional for row in rows}
         self.pool = {row.name: row.remaining for row in rows if row.remaining > 0}
         self.letters = letter_requirements(plan)
@@ -314,11 +320,14 @@ class PlanReach:
         tracks = {t["id"]: t for t in plan["tracks"]}
         packages = {p["id"]: p for p in plan["packages"]}
         capability = plan.get("capability", {})
+        tree = boost_tree.of_record(capability)
         entries = {e["id"]: e for e in plan["entries"]}
         goal = content_bosses.goal_location(plan["bosses"]) if plan.get("bosses") else None
         shop = plan.get("wumpa_shop")
         shop_checks = {c["location"]: c for c in plan["checks"] if c["kind"] == content_wumpa.KIND}
-        floors = {code: content_wumpa.key_floor(shop, hub, shop_checks[code])
+        gated = hub_gates.KEY in plan
+        floors = {code: (content_wumpa.key_floor(shop, hub, shop_checks[code], gated),
+                         content_wumpa.GATED.get(hub, "free") if gated else "free")
                   for hub, _n, code, _name in content_wumpa.slots(shop)} if shop else {}
         spare_shop = bool(shop) and shop["progression"] != "excluded"
         by_pad = {}
@@ -342,7 +351,7 @@ class PlanReach:
             track = tracks.get(check["owner"])
             if check["kind"] == content_cups.LEG_KIND:
                 return content_cups.route_boost(entries[route["entry_id"]], route["leg_id"], tracks, capability, packages)
-            if check["kind"] == content_laps.KIND and capability.get("boost_mode"):
+            if check["kind"] == content_laps.KIND and tree.ranked:
                 package = packages.get(track.get("package_id"))
                 need = content_capability.finish_boost(track, capability, package)
                 if route["leg_id"] is not None:
@@ -366,12 +375,19 @@ class PlanReach:
             gates = self.pads[route["own_pad_id"]]["mode_gates"]
             return bool(gates) and gates[0]["mode"] != route["mode"]
 
-        def boost_of(route):
-            # Per racer boost: a locked pad counts that racer's own ranks.
+        combined = bool((plan.get("racers") or {}).get("combined"))
+
+        def copies_of(route, rank):
+            """((item, copies), ...) a boost rank takes on a route."""
+            # A locked pad counts that racer's own copies. The first combined
+            # copy is the unlock: a lock never names the starter.
             lock = self.pads[route["own_pad_id"]]["racer_lock"]
-            if capability.get("boost_mode") != 2 or lock is None:
-                return self.boost
-            return self.code.get(boost_item_name(CHARACTER_ID_TO_NAME[lock]))
+            needs, lines = tree.needs(rank), self.lines
+            if lock is not None:
+                names = line_items(tree, racer_name(plan, lock), combined)
+                lines = [own if name is None else self.code.get(name) for own, name in zip(lines, names)]
+                needs = (needs[0] + (combined and needs[0] > 0), *needs[1:])
+            return tuple((item, need) for item, need in zip(lines, needs) if need)
 
         def boost_arms(check, route):
             need = rank(check, route)
@@ -397,7 +413,7 @@ class PlanReach:
                 spot = spot and spare_shop
                 self.checks.append((code, spot, floors[code], None))
             else:
-                self.checks.append((code, spot, None, [(region(route), later(route), route, need, boost_of(route))
+                self.checks.append((code, spot, None, [(region(route), later(route), route, copies_of(route, need))
                                                        for raw in content_pickups.logic_routes(check, repeatable)
                                                        for route, need in boost_arms(check, raw)]))
         # A track can have many pickup codes with identical access. Evaluate
@@ -410,18 +426,21 @@ class PlanReach:
                 self.shop_checks.append((code, floor))
                 continue
             letters = tuple(self.code.get(name) for name in self.letters.get(code, ()))
-            key = (letters, tuple((own, late, tuple(sorted(route.items())), need, boost)
-                                  for own, late, route, need, boost in routes))
+            key = (letters, tuple((own, late, tuple(sorted(route.items())), spend)
+                                  for own, late, route, spend in routes))
             groups.setdefault(key, ([], letters, routes))[0].append(code)
         self.route_groups = tuple((tuple(codes), letters, tuple(routes)) for codes, letters, routes in groups.values())
+        def spend(pad_id, need):
+            return dict(spend=copies_of(dict(own_pad_id=pad_id), need))
+
         self.income = [dict(own_pad_id=pad_id, mode=mode, later=later(dict(own_pad_id=pad_id, mode=mode)),
-                            boost=boost_of(dict(own_pad_id=pad_id)),
-                            need=content_capability.finish_boost(track, capability, content_wumpa.income_package(plan, track))
-                            if capability.get("boost_mode") else 0)
+                            **spend(pad_id, content_capability.finish_boost(
+                                track, capability, content_wumpa.income_package(plan, track))
+                                if tree.ranked else 0))
                        for _entry, pad_id, mode, track in content_wumpa.income_routes(plan)]
         # A plan with no Trophy or CTR income route banks in its cup legs (A3-7).
-        self.income += [dict(own_pad_id=pad_id, mode="cup", later=False, boost=boost_of(dict(own_pad_id=pad_id)),
-                             need=content_wumpa.cup_income_need(plan, entry_id, leg_id),
+        self.income += [dict(own_pad_id=pad_id, mode="cup", later=False,
+                             **spend(pad_id, content_wumpa.cup_income_need(plan, entry_id, leg_id)),
                              mask=self.mask_gates.route(dict(entry_id=entry_id, leg_id=leg_id)))
                         for entry_id, pad_id, leg_id, _track in content_wumpa.cup_income_routes(plan)]
 
@@ -442,8 +461,8 @@ class PlanReach:
         if not self._mask_held(pad["entry_id"], held):
             return False
         if pad["racer_lock"] is not None:
-            from .characters import CHARACTER_ID_TO_NAME
-            code = self.code.get(CHARACTER_ID_TO_NAME[pad["racer_lock"]])
+            from .characters import lock_item_name
+            code = self.code.get(lock_item_name(self.plan, pad["racer_lock"]))
             if code is not None and not held.get(code, 0):
                 return False
         return all(self._met(gate["requirement_id"], held) for gate in pad["mode_gates"][:1])
@@ -468,6 +487,9 @@ class PlanReach:
                                             and self._met(encounter["requirement_id"], held)
                                             and self._mask_held(encounter["entry_id"], held))
 
+        def paid(spend):
+            return all(held.get(item, 0) >= copies for item, copies in spend)
+
         def stage_met(route, opened):
             pad = self.pads[route["own_pad_id"]]
             if any(g["mode"] == route["mode"] and g["stage"] == 2 and not self._met(g["requirement_id"], held)
@@ -481,8 +503,8 @@ class PlanReach:
         for codes, letters, routes in self.route_groups:
             if letters and not all(held.get(item, 0) for item in letters):
                 continue
-            usable = [(later, route) for own, later, route, need, boost in routes
-                      if need <= held.get(boost, 0) and region_open[own] and self._route_mask(route, held)]
+            usable = [(later, route) for own, later, route, spend in routes
+                      if paid(spend) and region_open[own] and self._route_mask(route, held)]
             if any(not later for later, _route in usable):
                 opened.update(codes)
             elif usable:
@@ -492,12 +514,13 @@ class PlanReach:
             if any(stage_met(route, first) for _later, route in usable):
                 opened.update(codes)
         opened -= {code for code, trophy in self.merged.items() if trophy not in opened}
-        income = any(route["need"] <= held.get(route["boost"], 0) and region_open[route["own_pad_id"]]
+        income = any(paid(route["spend"]) and region_open[route["own_pad_id"]]
                      and (not route["later"] or stage_met(route, first))
                      and (not route.get("mask") or (self.mask is not None and held.get(self.mask, 0) > 0))
                      for route in self.income)
         key = self.code.get("Key")
-        opened.update(code for code, floor in self.shop_checks if income and held.get(key, 0) >= floor)
+        opened.update(code for code, (floor, way) in self.shop_checks
+                      if income and held.get(key, 0) >= floor and self._met(way, held))
         return opened
 
     def _held(self, held):
@@ -557,7 +580,7 @@ class PlanReach:
         from .content_plan import ITEM_BY_CODE
         key = self.code.get("Key")
         saved_base, saved_pins = self.base, self.pins
-        gates = gate_names(self.plan, ITEM_BY_CODE, ITEM_BY_CODE.get(self.boost))
+        gates = gate_names(self.plan, ITEM_BY_CODE, map(ITEM_BY_CODE.get, self.lines[:2]))
         eligible = {name: count for name, count in self.pool.items() if name not in non_local}
         bundles = letter_bundles(self.plan, eligible)
         names = gates | {name for bundle in bundles for name in bundle}
@@ -569,8 +592,9 @@ class PlanReach:
                 if saved_pins.get(encounter["completion_location"]) != key:
                     continue
                 self.base = dict(saved_base)
-                requirement = self.pads[encounter["pad_id"]]["entrance_req"]
-                self.base[key] = int(requirement.removeprefix("keys:")) if requirement != "free" else 0
+                self.base[key] = 0
+                for item, count in way_items(self.req[self.pads[encounter["pad_id"]]["entrance_req"]], self.base).items():
+                    self.base[item] = max(count, self.base.get(item, 0))
 
                 def reached(held):
                     # Winning the target garage also needs its venue's
@@ -584,6 +608,44 @@ class PlanReach:
         finally:
             self.base, self.pins = saved_base, saved_pins
 
+    def gate_slack(self, opening, non_local=()):
+        """Checks to spare at the tightest of the drawn hub gates, or -1 when one
+        cannot be paid. The items `opening` holds are paid first; then the cheapest
+        gate, or without one the pad or garage that opens most for its items."""
+        held, spent = Counter(self._held(opening)), len(opening)
+        supply = Counter({self.code[name]: count for name, count in self.pool.items() if name not in non_local})
+        supply.subtract(self.code[name] for name in opening)
+        gates, out = list(self.plan[hub_gates.KEY].values()), GATE_SLACK
+        asks = [self.req[pad["mode_gates"][0]["requirement_id"]] for pad in self.pads.values() if pad["mode_gates"]]
+        asks += [self.req[encounter["requirement_id"]] for encounter in self.encounters.values()]
+        for _ in range(GATE_STEPS):
+            now = Counter(held)
+            spots = self._spots(self._sweep(now)) - spent
+            closed = [node for node in gates if not term_met(node, now)]
+            if not closed:
+                return out
+            costs = [cost for node in closed if (cost := hub_gates.missing(node, now, supply)) is not None]
+            cost = min(costs, key=len, default=None)
+            if cost is not None and len(cost) <= spots:
+                out = min(out, spots - len(cost))
+            else:
+                best, cost = 0, None
+                for node in asks:
+                    if node["op"] not in ("count", "sum", "distinct") or term_met(node, now):
+                        continue
+                    ask = hub_gates.missing(node, now, supply)
+                    if ask is None or not 0 < len(ask) <= spots:
+                        continue
+                    gain = self._spots(self._sweep(held + Counter(ask))) - spent - len(ask) - spots
+                    if gain > best:
+                        best, cost = gain, ask
+                if cost is None:
+                    return -1
+            held.update(cost)
+            supply.subtract(cost)
+            spent += len(cost)
+        return -1
+
     def holds(self, held, name):
         """With `held`, does the slot hold `name`, on a fixed check or in `held`?"""
         counts = self._held(held)
@@ -591,42 +653,61 @@ class PlanReach:
         return counts.get(self.code[name], 0) > 0
 
 
+def way_items(node, held):
+    """{item code: copies} that meet a way in, beside `held` for a sum."""
+    out = Counter()
+    for term in node.get("terms", (node,)):
+        if term["op"] == "count":
+            out[term["item"]] = max(out[term["item"]], term["count"])
+        elif term["op"] == "sum":
+            lack = term["count"] - sum(max(held.get(code, 0), out[code]) for code in term["items"])
+            if lack > 0:
+                out[term["items"][0]] = max(held.get(term["items"][0], 0), out[term["items"][0]]) + lack
+    return out
+
+
 def plan_reach(world, plan):
     """PlanReach of this slot's finished plan, with its exclude_locations and the
-    starting racer's first boost item (`boost_item`, None without boost)."""
+    items of the starting racer's first boost rank (`boost_items`)."""
     from .content_plan import LOCATION_BY_CODE
-    from .sphere0_guard import starting_boost_item
+    from .sphere0_guard import starting_lines
     excluded = set(world.options.exclude_locations.value)
     excluded = {code for code, name in LOCATION_BY_CODE.items() if name in excluded}
-    boost = starting_boost_item(world) if plan.get("capability", {}).get("boost_mode") else None
-    reach = PlanReach(plan, world.ctr_content_items.rows, excluded, boost)
-    reach.boost_item = boost
+    lines = starting_lines(world)
+    reach = PlanReach(plan, world.ctr_content_items.rows, excluded, *lines)
+    reach.boost_items = tuple(name for name in lines[:2] if name)
     return reach
 
 
 def fit(world, plan):
     """(how the plan's best opening does, what fits), comparing spare spots
-    first, then first-win capacity or fixed Key slack. With Keys fixed the opening has
-    to reach the first Key, or it leaves none. Neither counts above what fits."""
+    first, then first-win capacity or fixed Key slack, then the slack of drawn hub
+    gates. With Keys fixed the opening has to reach the first Key, or it leaves none.
+    Neither counts above what fits."""
     from .content_plan import ITEM_BY_CODE
     from .sphere0_guard import BOOTSTRAP_START_CHECKS
     reach = plan_reach(world, plan)
-    boost = reach.boost_item
     checks = sum(check["kind"] != content_wumpa.KIND for check in plan["checks"])
     need = min(FIT_ROOM, BOOTSTRAP_START_CHECKS, checks // 4)
-    gates = gate_names(plan, ITEM_BY_CODE, boost)
+    gates = gate_names(plan, ITEM_BY_CODE, reach.boost_items)
     non_local = world.options.non_local_items.value
     pool = {name: count for name, count in reach.pool.items() if name in gates and name not in non_local}
     bundles = letter_bundles(plan, {name: count for name, count in reach.pool.items() if name not in non_local})
     pool.update((name, reach.pool[name]) for bundle in bundles for name in bundle)
     first_key = (lambda held: reach.holds(held, "Key")) if plan.get("fixed_items", {}).get("keys") else None
     names, room = search(pool, reach.room, need, first_key, bundles=bundles)
+
+    def with_gates(found, wanted):
+        if plan.get(hub_gates.KEY, hub_gates.USUAL) == hub_gates.USUAL:
+            return found, wanted
+        return (*found, reach.gate_slack(names, non_local)), (*wanted, GATE_SLACK)
+
     if first_key is None:
         # Prefer another layout only among otherwise fitting draws. Keep
         # the original as fallback and let AP place the early items.
         tight = room >= need and reach.tight_first_win(pool, need)
-        return (min(room, need), not tight), (need, True)
+        return with_gates((min(room, need), not tight), (need, True))
     room = room if first_key(tuple(sorted(names))) else 0
     # Vanilla garages ask a fixed table: a redraw could not change what they ask.
-    slack = None if plan["pad_requirements"]["mode"] == "vanilla" else reach.key_slack(non_local)
-    return (min(room, need), KEY_SLACK if slack is None else min(slack, KEY_SLACK)), (need, KEY_SLACK)
+    slack = None if hub_gates.garage_mode(plan) == "vanilla" else reach.key_slack(non_local)
+    return with_gates((min(room, need), KEY_SLACK if slack is None else min(slack, KEY_SLACK)), (need, KEY_SLACK))

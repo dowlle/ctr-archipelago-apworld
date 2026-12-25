@@ -13,7 +13,7 @@ from random import Random
 
 from Options import OptionError
 
-from . import (box_spots, content_item_boxes, content_pickups, country_speedway,
+from . import (boost_tree, box_spots, content_item_boxes, content_pickups, country_speedway,
                crate_exclusions, destinations, green_hill_raceway, object_rulings,
                royal_raceway, toasty_terrace, track_fill, track_rulings)
 from .item_boxes import BOX_TRACKS
@@ -191,6 +191,15 @@ def object_needs(inv, kind, ordinal, record):
     return fields if fields.get("since", 0) <= record.get("rules_version", 0) else {}
 
 
+def _ruling_settings(record, capability, track, package):
+    """What object_rulings reads: the room's own settings, with Blue Fire as the
+    rank it has on this track (boost_tree.track_fire)."""
+    settings = record if "logic_difficulty" in record else capability
+    if not (settings or {}).get("boost_blue_fire"):
+        return settings
+    return dict(settings, boost_blue_fire=boost_tree.track_fire(dict(capability or {}, boost_blue_fire=True), track, package))
+
+
 def eligible(track, family, record, item_boxes, package, capability=None, *, legacy_rulings=False):
     inv = inventory(track, package, record)
     if inv is None:
@@ -230,7 +239,7 @@ def eligible(track, family, record, item_boxes, package, capability=None, *, leg
                 excluded.update(all_crates[i] for i in content_item_boxes.seat_indices(len(all_crates), slots))
     out = [n for n in out if n not in excluded]
     tier = record["shortcut_knowledge"]
-    ruling_settings = record if "logic_difficulty" in record else capability
+    ruling_settings = _ruling_settings(record, capability, track, package)
     # A filled crate takes its rank from its fill row only: an inherited
     # ruling names the LEV's own objects by ordinal (WF1).
     return [n for n in out if object_needs(inv, KINDS[family], n, record).get("shortcut", 0) <= tier
@@ -289,7 +298,7 @@ def add_tracks(record, tracks, packages, item_boxes, seed, player, tier, standal
         # Select the version before drawing from the expanded pool. The floor
         # can change with Boost on, and inherited pools can grow even with it off.
         review = DRIVEN_CRATES.get(row["lev_sha256"])
-        if review and ((capability or {}).get("boost_mode") or reviewed_counts(package) is not None):
+        if review and (boost_tree.ranked(capability) or reviewed_counts(package) is not None):
             if any(review.get(kind) for kind in enabled):
                 record["rules_version"] = DRIVEN_RULES_VERSION
         for f, kind in enumerate(KINDS):
@@ -301,7 +310,7 @@ def add_tracks(record, tracks, packages, item_boxes, seed, player, tier, standal
             elif not record["wumpasanity"] & f:
                 numbers = []
             row[kind] = numbers
-        if ((capability or {}).get("boost_mode") and row["lev_sha256"] == SUNKEN_SPRINT_LEV
+        if (boost_tree.ranked(capability) and row["lev_sha256"] == SUNKEN_SPRINT_LEV
                 and any(ordinals.intersection(row[kind]) for kind, ordinals in SUNKEN_CRATES.items())):
             record["rules_version"] = max(record.get("rules_version", 0), SUNKEN_RULES_VERSION)
         record["tracks"].append(row)
@@ -359,12 +368,12 @@ def checks(record, tracks, entries, pads, encounters, capability, packages=None,
                 if (not filled_crate and source == green_hill_raceway.LEV_SHA256 and kind in ("weapon_crate", "wumpa_crate")
                         and record.get("rules_version", 0) >= green_hill_raceway.RULES_VERSION):
                     fields = dict(needs="none")
-                if capability and capability.get("boost_mode") and fields.get("needs", "none") != "none":
+                if boost_tree.ranked(capability) and fields.get("needs", "none") != "none":
                     c["boost"] = 2 if fields.get("needs") == "usf" else 1
                 saved_ruling = "logic_difficulty" in record
                 rank = 0 if fill_needs(t, package, f, n) else object_rulings.rank(
-                    t, package, kind, n, record if saved_ruling else capability, legacy=legacy_rulings and saved_ruling)
-                if rank and (capability or {}).get("boost_mode"):
+                    t, package, kind, n, _ruling_settings(record, capability, t, package), legacy=legacy_rulings and saved_ruling)
+                if rank and boost_tree.ranked(capability):
                     c["boost"] = max(c.get("boost", 0), rank)
                 if capability and capability.get("stats_mode") and fields.get("shortcut") == 2:
                     c["stats"] = True

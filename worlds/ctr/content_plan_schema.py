@@ -61,19 +61,20 @@ def validate_shape(plan):
         elif kind == "integer":
             require(shape.get("minimum", -(2**53-1)) <= value <= shape.get("maximum", 2**53-1), path, "integer bounds")
 
-    stack = [(plan, 0)]
+    stack = [(plan, 0, 128)]
     nodes = 0
     while stack:
-        value, depth = stack.pop()
+        value, depth, limit = stack.pop()
         nodes += 1
         require(depth <= 32 and nodes <= 500000, "content_plan", "nesting/node budget")
         require(type(value) is not float, "content_plan", "float token")
         if isinstance(value, str):
-            require(len(value.encode("utf-8")) <= 128, "content_plan", "UTF-8 string budget")
+            require(len(value.encode("utf-8")) <= limit, "content_plan", "UTF-8 string budget")
         elif isinstance(value, dict):
-            stack.extend((v, depth + 1) for v in value.values())
+            # A custom racer's library id may be longer. The shapes below bound every other `id`.
+            stack.extend((v, depth + 1, 255 if depth == 2 and k == "id" else 128) for k, v in value.items())
         elif isinstance(value, list):
-            stack.extend((v, depth + 1) for v in value)
+            stack.extend((v, depth + 1, 128) for v in value)
     require(len(json.dumps(plan, ensure_ascii=False, separators=(",", ":")).encode()) <= 16*1024*1024,
             "content_plan", "byte budget")
     check(plan, SCHEMA, "content_plan")

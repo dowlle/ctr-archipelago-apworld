@@ -72,7 +72,7 @@ SURFACE_ITEM_NAMES = frozenset({
 def create_item(world, name: str) -> "ctrAPItem":
     """The world's create_item (moved from item_creation in one generator row 12).
     Imports are local because Items loads before the modules it reads."""
-    from . import characters, item_boxes, progressive_capability
+    from . import characters, custom_racers, item_boxes, progressive_capability
     from .item_boxes import ITEM_BOX_CLASS
     from .Types import ctrAPItem
     item_id: int = world.item_name_to_id[name]
@@ -110,18 +110,15 @@ def create_item(world, name: str) -> "ctrAPItem":
     # finish -- and its time trials, token challenge and finish rungs --
     # would sit permanently outside logic, the same FillError class the
     # #145 upgrade was written for.
-    _boost_mode = int(world.options.progressive_boost.value)
-    _boost_names = ({progressive_capability.BOOST_CHAIN} if _boost_mode == 1
-                    else {progressive_capability.boost_item_name(c)
-                          for c in progressive_capability.ROSTER}
-                    if _boost_mode == 2 else set())
-    if name in _boost_names:
+    # The combined items carry both the unlock and the boost chain. Slide items
+    # count for every boost rank, Blue Fire items only where a check needs it.
+    if progressive_capability.boost_is_progression(world, name):
         classification = ItemClassification.progression
     _stats_mode = int(world.options.progressive_stats.value)
     _stat_names = (set(progressive_capability.STAT_CHAINS)
                    if _stats_mode == 1 else
                    {progressive_capability.stat_item_name(chain, character)
-                    for character in progressive_capability.ROSTER
+                    for character in characters.racers(world)
                     for chain in progressive_capability.STAT_CHAINS}
                    if _stats_mode == 2 else set())
     if (name in _stat_names
@@ -135,8 +132,12 @@ def create_item(world, name: str) -> "ctrAPItem":
     # unlock items are genuine progression. Locks off leaves them `useful`,
     # which is both the correct AP semantics for an item that gates nothing
     # and a deliberate relaxation of an already ~98%-progression pool.
-    if name in characters.ROSTER_CHARACTER_ID:
+    if name in characters.racers(world):
         classification = characters.unlock_classification(world)
+    # A rivals-only racer's item opens his Hit check, and nothing without one.
+    if name in custom_racers.RIVAL_ITEMS:
+        classification = (ItemClassification.progression if world.options.hit_character.value
+                          else ItemClassification.filler)
     return ctrAPItem(
         name=name,
         classification=classification,

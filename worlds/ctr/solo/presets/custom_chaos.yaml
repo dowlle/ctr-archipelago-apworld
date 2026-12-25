@@ -1,0 +1,35 @@
+# Custom Chaos fills the pool from the Play Solo track library.
+# In a plain player YAML, list your own Trophy-ready tracks under custom_tracks.
+name: Player
+game: Crash Team Racing
+Crash Team Racing:
+  retail_tracks: []
+  custom_tracks: []
+  cortex_vortex_track: "off"
+  track_modes:
+    default: [trophy, ctr]
+  accessibility: full
+  oxide_goal: disabled
+  boss_garages: false
+  gems_required_goal: 5
+  cup_count: 0
+  crystal_challenge_count: 0
+  character_unlocks: false
+  racer_locked_pads: 0
+  two_stage_density: "off"
+  podium_rungs: [held_1st, held_3rd, held_5th, finish_on_podium, finish_any]
+  item_pool:
+    base:
+      trophies: 3
+      keys: 4
+      gems: [red, green, blue, yellow, purple]
+      relics: {sapphire: 0, gold: 0, platinum: 0}
+      tokens: {red: 0, green: 0, blue: 0, yellow: 0, purple: 0}
+  wumpa_shop_slots: 0
+  goal_wumpa: 0
+  item_box_count: 0
+  itemboxsanity: 0
+  wumpasanity: "off"
+  trap_fill_percentage: 60
+  allow_chaos: true
+  death_link: "off"

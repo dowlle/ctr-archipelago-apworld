@@ -148,8 +148,8 @@ class _Encoder:
         return ["items", mode, int(count), ids]
 
     def cap(self, boost: int, racer: Optional[str]):
-        from .characters import ROSTER_CHARACTER_ID
-        return ["cap", int(boost), -1 if racer is None else ROSTER_CHARACTER_ID[racer]]
+        from .characters import racer_ids
+        return ["cap", int(boost), -1 if racer is None else racer_ids(getattr(self.world, "ctr_custom_racers", ()))[racer]]
 
     def families(self, families, count: int):
         if tuple(tuple(f) for f in families) != weapon_families():

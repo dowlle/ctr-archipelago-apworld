@@ -40,7 +40,7 @@ Runs in `generate_basic`, after every rule exists. Takes no random draw.
 """
 from Options import OptionError
 
-from . import content_opening
+from . import boost_tree, content_opening
 
 
 def _reachable_empty(world, state) -> int:
@@ -143,20 +143,21 @@ def _unseen_checks_shut(world, plan) -> bool:
 
 
 def start_opener(world, plan):
-    """The boost item a finished plan should start with, or None. Only when
-    no check open at the start can hold progression, Progressive Boost is on,
+    """The boost items a finished plan should start with, () for none. Only when
+    no check open at the start can hold progression, checks have boost ranks,
     no warp_pad_rules are set, every check the plan model cannot see is shut,
-    a copy is left in the pool, and that copy opens such a check."""
+    a copy is left in the pool, and that copy opens such a check. With separate
+    slide items the first rank can take one of each."""
     from . import content_opening
-    if not plan.get("capability", {}).get("boost_mode") or world.options.warp_pad_rules.value:
-        return None
+    if not boost_tree.ranked(plan.get("capability")) or world.options.warp_pad_rules.value:
+        return ()
     if not _unseen_checks_shut(world, plan):
-        return None
+        return ()
     reach = content_opening.plan_reach(world, plan)
-    item = reach.boost_item
-    if reach.room(()) or not reach.pool.get(item, 0) or not reach.room((item,)):
-        return None
-    return item
+    if reach.room(()):
+        return ()
+    items = [item for item in reach.boost_items if reach.pool.get(item, 0)]
+    return next((held for held in (*((item,) for item in items), tuple(items)) if held and reach.room(held)), ())
 
 
 def openers(world):
@@ -269,11 +270,15 @@ def mark_early_opener(world) -> None:
 BOOST_NARROW_START_CHECKS = 5
 
 
+def starting_lines(world):
+    """The starting racer's (Boost, slide, Blue Fire) items, None where there are none."""
+    from .progressive_capability import combined, line_items
+    return line_items(boost_tree.of_options(world.options), world.ctr_starting_character, combined(world))
+
+
 def starting_boost_item(world):
     """The boost item that gives the starting racer its first rank."""
-    from .progressive_capability import BOOST_CHAIN, boost_item_name
-    mode = int(world.options.progressive_boost.value)
-    return boost_item_name(world.ctr_starting_character) if mode == 2 else BOOST_CHAIN
+    return starting_lines(world)[0]
 
 
 def mark_early_boost(world) -> None:
@@ -283,17 +288,18 @@ def mark_early_boost(world) -> None:
     widest opener is marked early too (second ruling 2026-10-18). Takes no
     random draw."""
     plan = world.ctr_content_plan
-    if not plan.get("capability", {}).get("boost_mode"):
+    if not boost_tree.ranked(plan.get("capability")):
         return
     if sphere0_breadth(world) >= BOOST_NARROW_START_CHECKS:
         return
-    name = starting_boost_item(world)
     mw, player = world.multiworld, world.player
-    target = (mw.early_items if name in world.options.non_local_items.value
-              else mw.local_early_items)
-    slot = target.setdefault(player, {})
-    slot[name] = max(slot.get(name, 0), 1)
-    world._ctr_early_boost = name
+    names = [name for name in starting_lines(world)[:2] if name]
+    for name in names:
+        target = (mw.early_items if name in world.options.non_local_items.value
+                  else mw.local_early_items)
+        slot = target.setdefault(player, {})
+        slot[name] = max(slot.get(name, 0), 1)
+    world._ctr_early_boost = names[0]
     from .characters import racer_locks_effective
     if racer_locks_effective(world):
         _mark_second_opener(world)
@@ -608,7 +614,8 @@ def _seat_first_key(world, state):
         items, _spots = plan_opening(world, state, 1, non_local, "Key")
         tight = bool(items) and _first_key_tight(world, state, items)
     else:
-        if state.has("Key", player):
+        # With drawn hub gates a Key is an item like the others.
+        if state.has("Key", player) or "hub_gates" in world.ctr_content_plan:
             return state
         if "Key" in non_local or not any(_own_item(world, item) and item.name == "Key"
                                          and item.location is None for item in mw.itempool):
@@ -878,8 +885,7 @@ def plan_opening(world, state, target, non_local, reach=None, condition=None):
     from .content_plan import ITEM_BY_CODE
     mw, player = world.multiworld, world.player
     plan = world.ctr_content_plan
-    gates = content_opening.gate_names(plan, ITEM_BY_CODE, starting_boost_item(world)
-                                       if plan.get("capability", {}).get("boost_mode") else None)
+    gates = content_opening.gate_names(plan, ITEM_BY_CODE, starting_lines(world)[:2])
     pool, spare = {}, {}
     for item in mw.itempool:
         if _own_item(world, item) and item.advancement and item.location is None and item.name not in non_local:

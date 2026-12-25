@@ -21,7 +21,8 @@ boss_garages boss_cups garage_requirement_level boss_track_shuffle boss_track_po
 boss_character_pool boss_track_assignment boss_kit_shuffle boss_attack_assignment boss_attack_intensity
 boss_loss_easing boss_weapon_pool oxide_attack_profile oxide_weapon_pool purple_cup_boss_gauntlet
 oxide_goal oxide_1_optional bosses_required_goal gems_required_goal goal_wumpa oxide_final_challenge_unlock
-oxide_final_challenge_relic_count oxide_final_track
+oxide_final_challenge_relic_count oxide_challenge_track oxide_final_track oxide_final_rivals oxide_final_format
+oxide_final_cup_tracks oxide_final_guests oxide_final_kits
 pad_placement race_mode_order adventure_structure warppad_unlock_requirements requirement_weights two_stage_density
 warp_pad_rules racer_locked_pads shuffle_keys shuffle_gems
 podium_rungs cup_only_podium_rungs relic_perfect_checks lettersanity letters_per_track track_origin_letters placed_track_letters cup_sweep_checks
@@ -36,6 +37,11 @@ death_link death_link_send deathlink_amnesty
 warp_pad_item_display ap_item_type_colors color_boxes_by_item spoiler_items pad_approach_hints pad_hints_wait_for_spoiler pad_hints_progression_only
 shop_hints_progression_only shop_trap_items race_type_selector
 tracker_pad_launch
+custom_racers rival_only_racers custom_racer_overrides team_mode team_size team_racers
+team_classes team_starting_stats progressive_characters
+max_powerslide_boosts progressive_powerslide blue_fire_tree
+max_race_karts hub_gate_requirements hub_gate_requirement_level garage_requirements warp_pad_tracks
+reveal_pad_rewards reveal_box_colors reveal_pickups hidden_mode skin_unlocks allow_chaos
 """.split()
 #: Plan section 2, what happens to every current option: the names that go.
 RETIRED = """
@@ -62,7 +68,7 @@ def own_options():
 class TestOptionSet(unittest.TestCase):
     def test_section_2_is_the_option_set(self):
         self.assertEqual(own_options(), set(SECTION_2))
-        self.assertEqual(len(SECTION_2), 113)
+        self.assertEqual(len(SECTION_2), 142)
 
     def test_every_retired_name_is_gone(self):
         self.assertFalse(own_options() & set(RETIRED))
@@ -275,7 +281,7 @@ class TestFirstKeyPath(unittest.TestCase):
         record = dict(requirement_level="chaotic")
         world = make_world({}, stop_before="create_regions")
         for _ in range(40):
-            out = content_fixed.draw_garages(world, record, rows, False, {35011100: "Key"}, [], 6)
+            out = content_fixed.draw_garages(world.random, record, rows, False, {35011100: "Key"}, [], 6)
             self.assertLessEqual(out[0]["count"], 3)
 
     def test_redraws_stay_a_draw(self):

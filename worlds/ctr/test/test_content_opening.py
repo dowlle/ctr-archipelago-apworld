@@ -254,9 +254,9 @@ class TestPlanReach(unittest.TestCase):
         locked = [pad["id"] for pad in plan["pads"] if pad["racer_lock"] is not None]
         self.assertTrue(locked)
         for _code, _spot, _floor, routes in reach.checks:
-            for _own, _later, route, _need, boost in routes or ():
+            for _own, _later, route, spend in routes or ():
                 if route["own_pad_id"] in locked:
-                    self.assertNotEqual(boost, reach.code[start])
+                    self.assertNotIn(reach.code[start], dict(spend))
 
     def test_it_reads_a_fixed_first_key(self):
         self.assert_matches(TIGHT, range(3))

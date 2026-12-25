@@ -1,7 +1,19 @@
-"""Private Relic trial. Profile 1 retains the original box gate."""
+"""Version 1 gated times on stats. Version 2 keeps only Perfect's stat gate."""
 from . import relic_boxes
 
 FEATURE = "relic_ranks_v1"
+TIMED_BOOST_FEATURE = "relic_ranks_v2"
+CURRENT = 2
+
+
+def uses_stats(version, kind):
+    return kind == "perfect" or (version == 1 and kind == "relic")
+
+
+def feature(version):
+    return FEATURE if version == 1 else TIMED_BOOST_FEATURE
+
+
 PROFILES = {"sapphire": 2, "gold": 3, "platinum": 4, "perfect": 5}
 MINIMA = {1: (1, 1, 1), 2: (1, 1, 0), 3: (2, 2, 1), 4: (3, 3, 2), 5: (1, 1, 2)}
 

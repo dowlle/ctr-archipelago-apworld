@@ -12,7 +12,9 @@ WHAT THE OPTIONS DO. Three Toggles, all off by default, any combination:
     pool (`POOL`, built so custom characters can join later) is
     `boss_character_pool`, by default the 15 retail racers other than N. Oxide.
     With N. Oxide listed (decision 7 of 2026-10-28) N. Oxide's own garage (both races) also races a drawn racer other than N. Oxide, and
-    all five bosses differ. With track shuffle off the venue stays the
+    all five bosses differ. The pool may also name the seed's own custom
+    racers, by key; one uses the home track of the racer he is based on.
+    With track shuffle off the venue stays the
     garage's own track (design ruling 2026-10-13, answer 1). With both on,
     `boss_track_assignment: character_home_track` (default) races the drawn
     racer on their one home track (the Wayfinder B0 table) and
@@ -103,12 +105,9 @@ HOME_TRACK: Dict[str, str] = {
 assert set(HOME_TRACK) == set(ROSTER_CHARACTER_ID)
 assert set(HOME_TRACK.values()) <= set(bts.VENUES)
 
-#: The boss character pool (decision 7 of 2026-10-28: built so custom
-#: characters can join later). One record per racer: roster name, wire key,
-#: engine character id, home track, and where it comes from. Retail racers
-#: only today; a custom character will add a record with its own frozen
-#: identity and package pin, and every draw below reads this table, never a
-#: hard-coded roster.
+#: The original racers of the boss character pool. One record per racer: roster
+#: name, wire key, engine character id, home track, and where it comes from. A
+#: seed's custom racers join them in `racer_table`, which every draw reads.
 POOL: Tuple[Tuple[str, str, int, str, str], ...] = tuple(
     (name, _option_key(name), cid, HOME_TRACK[name], "retail")
     for name, cid in ROSTER_CHARACTER_ID.items())
@@ -193,6 +192,14 @@ SIGNATURES: Dict[str, Tuple[Tuple[int, int, int, int, int], ...]] = {
 #: Every (weapon, throw, path, juice) a composed segment may carry: the
 #: family variants and the signature rows. The cooldown is free within its
 #: range because intensity scales it. Native AP_BossKitRowCertified is the twin.
+#: N. Oxide's own rows, data.BossWeaponOxide, on OXIDE_CHECKPOINTS. The first
+#: two cooldowns are his alone, so a set of his is compared as a whole.
+OXIDE_RETAIL: Tuple[Tuple[int, int, int, int, int], ...] = (
+    (0x66, 2, 1, 0x02, 0), (0x64, 2, 1, 0x02, 0), (0x03, 3, 1, 0x0C, 1), (0x01, 3, 1, 0x0C, 0),
+    (0x0F, 2, 1, 0x0C, 1), (0x01, 3, 1, 0x0C, 0), (0x04, 2, 1, 0x0C, 1), (0x0F, 2, 1, 0x0C, 1),
+    (0x04, 2, 1, 0x0C, 1), (0x0F, 2, 1, 0x0C, 1), (0x04, 2, 1, 0x0C, 1), (0x0F, 2, 1, 0x0C, 1),
+    (0x04, 2, 1, 0x0C, 1))
+
 CERTIFIED_ROWS = frozenset(
     (w, t, p, j) for rows in tuple(FAMILY_VARIANTS.values()) + tuple(SIGNATURES.values())
     for w, t, p, _c, j in rows)
@@ -275,16 +282,32 @@ def family_of(weapon: int) -> Optional[str]:
 
 # --------------------------------------------------------------------- options
 
-def opponent_pool(options) -> List[str]:
-    """`boss_character_pool` in pool order. N. Oxide only when it lists him
-    (decision 7)."""
-    return [n for n in POOL_NAMES if n in options.boss_character_pool.value]
+def racer_table(customs=()) -> Dict[str, Tuple[int, str]]:
+    """{name: (racer number, home track)} of every racer a boss race can seat:
+    the originals, then the seed's custom racers (`custom_racers` rows) by their
+    own name, on the home track of the racer they are based on."""
+    out = {name: (cid, home) for name, _key, cid, home, _source in POOL}
+    homes = dict(out.values())
+    out.update((row["name"], (row["index"], homes[row["base"]])) for row in customs)
+    return out
 
 
-def final_pool(options) -> List[str]:
+def unknown_pool_names(options, customs=()) -> List[str]:
+    """Names in `boss_character_pool` that are no racer of this seed."""
+    return sorted(map(str, options.boss_character_pool.value - set(POOL_NAMES) - {row["key"] for row in customs}))
+
+
+def opponent_pool(options, customs=()) -> List[str]:
+    """`boss_character_pool` in pool order, then its custom racers by their own
+    name. N. Oxide only when it lists him (decision 7)."""
+    listed = options.boss_character_pool.value
+    return [n for n in POOL_NAMES if n in listed] + [row["name"] for row in customs if row["key"] in listed]
+
+
+def final_pool(options, customs=()) -> List[str]:
     """Racers N. Oxide's garage may draw: the garage pool without N. Oxide
     ("then the final boss should be different", decision 7)."""
-    return [n for n in opponent_pool(options) if n != OXIDE_NAME]
+    return [n for n in opponent_pool(options, customs) if n != OXIDE_NAME]
 
 
 def allowed_families(options) -> List[str]:
@@ -307,27 +330,45 @@ def allowed_signatures(options) -> List[str]:
 
 # ------------------------------------------------------------------------ draw
 
-def _feasible_distinct(pools: Sequence[Sequence[str]]) -> bool:
-    """Is there a pick of one value per pool, all different? (At most five
-    pools of at most 18 values: plain backtracking.)"""
-    def go(i, used):
-        if i == len(pools):
+def _feasible_distinct(pools: Sequence[Sequence[str]], homes: Sequence[Mapping[str, str]] = ()) -> bool:
+    """Is there a pick of one value per pool, all different, and with different
+    home tracks (`_distinct_draw`)? Plain backtracking over at most five pools.
+    Per pool as many racers of one home track as there are pools are enough: the
+    other pools can never take them all."""
+    homes = homes or [{}] * len(pools)
+    short = []
+    for pool, home in zip(pools, homes):
+        seen: Dict[Optional[str], List[str]] = {}
+        for v in pool:
+            seen.setdefault(home.get(v), []).append(v)
+        short.append([(v, h) for h, names in seen.items() for v in names[:len(pools)]])
+    short.sort(key=len)
+
+    def go(i, used, taken):
+        if i == len(short):
             return True
-        return any(v not in used and go(i + 1, used | {v}) for v in pools[i])
-    return go(0, frozenset())
+        return any(v not in used and h not in taken and go(i + 1, used | {v}, taken | ({h} - {None}))
+                   for v, h in short[i])
+    return go(0, frozenset(), frozenset())
 
 
-def _distinct_draw(rng, pools: Sequence[Sequence[str]]) -> Optional[List[str]]:
+def _distinct_draw(rng, pools: Sequence[Sequence[str]],
+                   homes: Sequence[Mapping[str, str]] = ()) -> Optional[List[str]]:
     """A uniform pick over every all-different assignment, or None when none
     exists. Rejection sampling of independent uniform picks is uniform over
     the accepted set; the feasibility test first keeps it from looping on an
-    empty set. Never lists the assignments (0.3.0 review finding 2)."""
+    empty set. Never lists the assignments (0.3.0 review finding 2).
+
+    `homes` holds one {racer: home track} per pool, empty where the racer does
+    not race at home: two custom racers can share a home track, and two garages
+    never do."""
     pools = [list(p) for p in pools]
-    if not all(pools) or not _feasible_distinct(pools):
+    if not all(pools) or not _feasible_distinct(pools, homes):
         return None
     while True:
         picked = [rng.choice(p) for p in pools]
-        if len(set(picked)) == len(picked):
+        tracks = [home[name] for name, home in zip(picked, homes) if home]
+        if len(set(picked)) == len(picked) and len(set(tracks)) == len(tracks):
             return picked
 
 

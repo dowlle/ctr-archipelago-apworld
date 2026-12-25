@@ -1,0 +1,38 @@
+# Relic Mix. Start with five open pads and race the clock.
+# Time crates change every two seconds on staggered timers. Positive
+# numbers freeze the clock, zero has no effect, and penalties add time.
+# Every crate counts for Perfect. Platinum checks are optional bonuses.
+name: Player
+game: Crash Team Racing
+Crash Team Racing:
+  accessibility: full
+  death_link: "off"
+  track_modes:
+    default: [relic]
+  relic_box_preset: risky
+  relic_box_cycling: true
+  relic_box_cycle_behavior: staggered
+  relic_box_cycle_interval: "2"
+  relic_time_checks: {sapphire: true, gold: true, platinum: true}
+  relic_perfect_checks: true
+  logic_difficulty: easy
+  progressive_time_crates: 3
+  item_box_count: 3
+  itemboxsanity: 0
+  wumpasanity: "off"
+  wumpa_shop_slots: 0
+  goal_wumpa: 0
+  cup_count: 0
+  crystal_challenge_count: 0
+  racer_locked_pads: 0
+  two_stage_density: "off"
+  warp_pad_rules:
+    Crash Cove: {item: free, count: 0}
+    Roo's Tubes: {item: free, count: 0}
+    Mystery Caves: {item: free, count: 0}
+    Sewer Speedway: {item: free, count: 0}
+    Skull Rock: {item: free, count: 0}
+  oxide_goal: 101_percent
+  oxide_final_challenge_unlock: total_relics
+  oxide_final_challenge_relic_count: 18
+  trap_fill_percentage: 5

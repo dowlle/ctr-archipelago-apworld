@@ -209,6 +209,9 @@ class TestFinalOnlyVenue(unittest.TestCase):
         # Generated on main before A6-48 with options(), seed 3: Cortex Vortex
         # carries lap, Reach 10 Wumpa and pickup checks from the final alone.
         wire = json.loads(FIXTURE.read_text())
+        with self.assertRaisesRegex(OptionError, "0.3.0 apworld"):
+            make_world(options(), seed=3, passthrough=wire)
+        wire["schema_version"] = wire["ctr_options"]["schema_version"] = 20
         world = make_world(options(), seed=3, passthrough=wire)
         plan = world.ctr_content_plan
         self.assertFalse(pickups.final_enabled(plan))

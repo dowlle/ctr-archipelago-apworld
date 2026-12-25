@@ -1,5 +1,4 @@
-# Full Adventure: everything on, Oxide's Final Challenge as the goal, and
-# every location reachable.
+# Earn upgrades for individual racers and return for missing letters.
 name: Player
 game: Crash Team Racing
 Crash Team Racing:
@@ -8,6 +7,16 @@ Crash Team Racing:
   accessibility: full
   oxide_goal: 101_percent
   itemsanity: true
+  itemsanity_roll_behavior: weighted
+  adventure_structure: classic
+  progressive_boost: per_character
+  progressive_stats: per_character
+  progressive_powerslide: per_character
+  max_powerslide_boosts: 3
+  relic_time_checks: {sapphire: true, gold: true, platinum: true}
+  relic_perfect_checks: true
+  boss_opponent_shuffle: true
+  boss_track_shuffle: true
   lettersanity: locations_and_items
   item_box_count: 15
   death_link: "off"

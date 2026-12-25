@@ -194,8 +194,8 @@ def unlock_triggers_for(bosses) -> Dict[int, Tuple[Tuple[int, ...], str]]:
     boss raced nowhere gets an empty set: it took the seat of the racer that
     took its garage, so it races from the start and needs no Keys
     (`fallback_guests`). The retail table gives the retail `UNLOCK_TRIGGERS`
-    exactly. A default racer drawn as a boss has no entry here because the
-    wire has none: both sides read it from `bosses` (`boss_codes`)."""
+    exactly. A default racer or a custom racer drawn as a boss has no entry here
+    because the wire has none: both sides read it from `bosses` (`boss_codes`)."""
     out: Dict[int, Tuple[Tuple[int, ...], str]] = {}
     for guest in GUEST_RACER_IDS:
         track = RETAIL_TRACK_WINS.get(guest, ())
@@ -541,8 +541,8 @@ def _validate_block(block, table=None, content_cups=(), bosses=None, seats=None)
     those keys, each one order. A normal room passes nothing and is refused
     the key.
 
-    `bosses` is the room's {boss win code -> raced engine id} table
-    (decision 9); when given, the block's `bosses` must equal it exactly and
+    `bosses` is the room's {boss win code -> raced racer number} table
+    (decision 9), 16 and up for a custom racer; when given, the block's `bosses` must equal it exactly and
     the triggers must be `unlock_triggers_for` it. None keeps the retail
     trigger sets and only range-checks `bosses` (content plans). `seats`, when
     given, is the table the triggers derive from (`build_encounters`).
@@ -664,8 +664,8 @@ def _validate_block(block, table=None, content_cups=(), bosses=None, seats=None)
         _fail("bosses must map exactly the six canonical boss-win AP codes "
               f"{sorted(canonical_boss_keys)}")
     for code, opponent in block["bosses"].items():
-        if type(opponent) is not int or not 0 <= opponent <= 15:
-            _fail(f"bosses[{code!r}] must be an engine id 0..15")
+        if type(opponent) is not int or not (0 <= opponent <= 15 or opponent in (bosses or {}).values()):
+            _fail(f"bosses[{code!r}] must be an engine id 0..15, or a custom racer that boss race seats")
     if bosses is not None and {int(c): o for c, o in block["bosses"].items()} != {
             int(c): int(o) for c, o in dict(bosses).items()}:
         _fail("bosses must name the racer each boss race actually seats "
@@ -821,9 +821,8 @@ def _tuples_to_lists(value):
 #      racer, never the target itself (`never_seat_player`). Owning the target's
 #      playable unlock item is never an appearance proof, and the starting
 #      racer is never assumed to be the only choice;
-#   4. a player-attributable hit method exists (Bomb / Missile / Bomb x3 /
-#      Missile x3 while Itemsanity models weapons; ordinary vanilla supply when
-#      it does not).
+#   4. a reachable hit method exists (HIT_METHOD_ITEMS with Itemsanity, ordinary
+#      vanilla supply otherwise).
 #
 # ORDINARY ROUTES (pool draw, block schema 3). Every Hit-supported ordinary
 # destination (the sixteen retail tracks and the two trial Trophy tracks) is a
@@ -877,12 +876,43 @@ def _tuples_to_lists(value):
 # Ordinary missing inventory stays a False predicate, because
 # receiving the missing items can resolve it. No target is ever omitted.
 
-#: The player-attributed hit methods accepted while Itemsanity models weapons.
-#: Turbo and N. Tropy Clock alone are deliberately insufficient; the contract
-#: records no boss-race exception, so the same rule applies to boss routes.
+#: Turbo can earn a squash, but progression never requires that collision.
+#: N. Tropy Clock has no attributed attacker. Both still have their use checks.
 HIT_METHOD_ITEMS: Tuple[str, ...] = (
-    "Bomb", "Missile", "Bomb x3", "Missile x3",
+    "Bomb", "Missile", "TNT", "Beaker", "Shield Bubble", "Mask", "Warpball",
+    "Bomb x3", "Missile x3",
 )
+LEGACY_HIT_METHOD_ITEMS = ("Bomb", "Missile", "Bomb x3", "Missile x3")
+
+
+def hit_methods_for(world, code: int) -> Tuple[str, ...]:
+    """UT regenerates the connected room. Read its exported Hit gate so old
+    rooms keep their original four weapons even with the updated world.
+
+    AP persistence can change lists to tuples. The weapon order is immaterial.
+    Look only at the mandatory gate, never at an optional route alternative.
+    Rooms without exported hint rows conservatively use the original rule.
+    """
+    slot_data = getattr(world.multiworld, "re_gen_passthrough", {}).get(world.game)
+    if not slot_data:
+        return HIT_METHOD_ITEMS
+    logic = slot_data.get("win_logic")
+    rows = logic.get("checks") if isinstance(logic, dict) else None
+    row = rows.get(str(code)) if isinstance(rows, dict) else None
+    if not isinstance(row, dict) or row.get("kind") != "hint":
+        return LEGACY_HIT_METHOD_ITEMS
+    rule = row.get("rule")
+    if not isinstance(rule, (list, tuple)) or not rule:
+        return LEGACY_HIT_METHOD_ITEMS
+    expected = {world.item_name_to_id[name] for name in HIT_METHOD_ITEMS}
+    for term in (rule[1:] if rule[0] == "all" else (rule,)):
+        if (isinstance(term, (list, tuple)) and len(term) == 4
+                and tuple(term[:3]) == ("items", "sum", 1)
+                and isinstance(term[3], (list, tuple)) and len(term[3]) == len(expected)
+                and all(type(i) is int for i in term[3]) and set(term[3]) == expected):
+            return HIT_METHOD_ITEMS
+    return LEGACY_HIT_METHOD_ITEMS
+
 
 #: AI opponents in an ordinary/trial race: eight drivers including the player.
 ORDINARY_FIELD_SIZE = 7

@@ -27,9 +27,9 @@ REMOVED_OPTIONS: Dict[str, str] = {
     "podium_any_position_rung": "use podium_rungs",
     "podium_held_rungs": "use podium_rungs",
     "podium_held_fifth_rung": "use podium_rungs",
-    "sapphire_relic_count": "set relic counts in item_pool",
-    "gold_relic_count": "set relic counts in item_pool",
-    "platinum_relic_count": "set relic counts in item_pool",
+    "sapphire_relic_count": "set item_pool.base.relics.sapphire and choose relic_time_checks.sapphire separately",
+    "gold_relic_count": "set item_pool.base.relics.gold and choose relic_time_checks.gold separately",
+    "platinum_relic_count": "set item_pool.base.relics.platinum and choose relic_time_checks.platinum separately",
 }
 
 # Options that still exist but whose 0.2.x value is refused: option -> (the

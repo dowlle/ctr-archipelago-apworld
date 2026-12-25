@@ -18,8 +18,8 @@ OXIDE_FIRST = LOCATION[content_bosses.OXIDE_FIRST]
 #: Oxide Station sits on a pad of the retail pool, so every race that is not his first reaches it.
 OXIDE_STATION_PAD = 13
 #: Every racer, N. Oxide included: he can take a garage, and another racer takes his races.
-EVERYONE = ["Nitros Oxide", "Crash Bandicoot", "Coco Bandicoot", "Dr. Neo Cortex", "Tiny Tiger", "Dingodile", "Polar",
-            "Pura", "Ripper Roo", "Papu Papu", "Komodo Joe", "Pinstripe Potoroo", "N. Gin"]
+EVERYONE = ["Nitros Oxide", "Crash Bandicoot", "Coco Bandicoot", "Neo Cortex", "Tiny Tiger", "Dingodile", "Polar",
+            "Pura", "Ripper Roo", "Papu Papu", "Komodo Joe", "Pinstripe", "N. Gin"]
 
 
 def build(value="filler", station_on_a_pad=False, seed=420, **extra):

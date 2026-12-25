@@ -131,8 +131,9 @@ class TestLocationGroups(CTRTestBase):
 
     def test_hit_characters_and_item_boxes(self) -> None:
         self.assertEqual(self.groups["Hit Characters"],
-                         set(HIT_CHARACTER_CLASS.names()))
-        self.assertEqual(len(self.groups["Hit Characters"]), 16)
+                         set(HIT_CHARACTER_CLASS.names()) | {"Hit Emperor Velo XVII"}
+                         | {f"Hit Custom Racer {n}" for n in range(1, 65)})
+        self.assertEqual(len(self.groups["Hit Characters"]), 16 + 65)
         self.assertEqual(self.groups["Item Boxes"],
                          self._where(lambda t, s: re.fullmatch(r"Item Box \d+", s)))
         # 270 retail + 86 x 15 named + 132 x 15 generic, plus the alpha3 Item

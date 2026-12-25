@@ -9,6 +9,8 @@ from functools import lru_cache
 
 
 FEATURE = "track_fill_v1"
+#: The 0.3.0 room schema of a track-fill room. 0.4.0 rooms use
+#: content_plan.SCHEMA and declare FEATURE instead.
 SCHEMA = 19
 TIERS = ("sapphire", "gold", "platinum")
 MAX_TICKS = 960 * 60 * 60

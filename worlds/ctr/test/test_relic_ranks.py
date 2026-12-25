@@ -64,5 +64,33 @@ class RelicTrial(unittest.TestCase):
         for tier in ("sapphire", "gold"):
             c = check_of(plan, LOOP, "relic", tier)
             self.assertEqual(c["boost"], 2)
-            self.assertTrue(c["stats"])
+            self.assertNotIn("stats", c)
             self.assertEqual(LOCATION_BY_CODE[c["location"]] in w.options.exclude_locations.value, tier == "gold")
+        self.assertTrue(check_of(plan, LOOP, "perfect")["stats"])
+
+    def test_timed_stat_removal_preserves_perfect_and_existing_rooms(self):
+        from .. import content_plan
+        from Options import OptionError
+        for difficulty in ("easy", "medium", "hard"):
+            w = first_world(cap_options(stats="shared_global", difficulty=difficulty, loop_pads=False,
+                                        relic_perfect_checks=True, relic_time_checks={"platinum": True}))
+            plan = w.ctr_content_plan
+            self.assertEqual(plan["capability"]["relic_ranks"], 2)
+            self.assertIn("relic_ranks_v2", plan["required_features"])
+            self.assertNotIn("relic_ranks_v1", plan["required_features"])
+            for c in plan["checks"]:
+                if c["kind"] == "relic":
+                    self.assertNotIn("stats", c)
+                elif c["kind"] == "perfect":
+                    self.assertIs(c.get("stats"), True)
+            self.assertEqual(check_of(plan, LOOP, "relic", "platinum")["boost"], 2)
+            self.assertTrue(check_of(plan, LOOP, "perfect")["stats"])
+        for v in (1, 2):
+            record = dict(RECORD, stats_mode=1, relic_ranks=v)
+            content_capability.check_settings(record)
+            checks = content_plan.track_checks(retail("Crash Cove") | {"id": "retail:0", "modes": ["relic"]},
+                                               "entry/retail:0", "pad:0", ["relic"], capability=record)
+            self.assertTrue(checks)
+            self.assertTrue(all(bool(c.get("stats")) == (v == 1) for c in checks))
+        with self.assertRaises(OptionError):
+            content_capability.check_settings(dict(RECORD, relic_ranks=3))

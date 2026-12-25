@@ -17,6 +17,7 @@ Commands:
     tracks                    installed custom tracks a new seed can include
     describe                  options of the loaded world plus the overlay
     preview-pads --yaml F     preview pad capacity for each player without generating
+    preview-pool --yaml F     count selected items and checks in one sample draw
     validate  --yaml F        roll the settings and run the option checks
     generate  --yaml F        generate a room into solo/rooms/<room id>/
     regenerate --room ID      roll a fresh solo room from that room's saved settings
@@ -56,6 +57,9 @@ sys.dont_write_bytecode = True
 
 GAME = "Crash Team Racing"
 PROTOCOL = 1
+#: slot_data.SLOT_DATA_SCHEMA of the paired apworld. Every slot of a room
+#: must carry it before the room is installed or served.
+ROOM_SCHEMA = 20
 PORT_FIRST = 38301
 PORT_LAST = 38320
 HOST = "127.0.0.1"
@@ -67,6 +71,7 @@ SOLO_FORCED = {"death_link": "off", "death_link_send": ["follow_death_link"]}
 #: The Custom Tracks page: a row is off, in the pool or guaranteed a pad.
 PICK_POOL, PICK_OWN_PAD = 1, 2
 CORTEX_ID = CORTEX_FOLDER = "cortex-vortex"
+CUSTOM_CHAOS_MINIMUM = 3  # Six Trophy checks each. Two tracks leave no room for traps.
 
 # The protocol stream. Everything else printed by Archipelago goes to stderr.
 _PROTOCOL_OUT = sys.stdout
@@ -112,6 +117,7 @@ class Paths:
         self.tracks = os.path.join(self.solo, "tracks")
         self.presets = os.path.join(self.runtime, "presets")
         self.overlay = os.path.join(self.runtime, "options-overlay.json")
+        self.track_folders = False  # see LooseTracks
 
     def ensure(self) -> None:
         # Parents before children, each checked before anything is created
@@ -311,9 +317,9 @@ def _option_kind(option) -> str:
 
 RELIC_COUNTS_DOC = (
     "How many Sapphire, Gold and Platinum Relics the seed has, 0 to 18 each. "
-    "A tier gets Time Trial checks on as many Relic Races as it has relics: "
-    "Platinum is 0 by default, so there are no Platinum Time Trials until you "
-    "raise it. These are the base counts, so a pad or garage requirement can "
+    "Use Checks > Relic Time Checks to choose which times send checks. "
+    "Changing these item counts leaves the checks unchanged. "
+    "These are the base counts, so a pad or garage requirement can "
     "ask for them. Extra copies, Trophies, Keys, CTR Tokens and Gems are set "
     "in a YAML (Item Pool).")
 
@@ -360,6 +366,11 @@ def describe_option(name: str, option) -> dict:
     entry = {"name": name, "display_name": getattr(option, "display_name", name), "kind": kind,
              "doc": _clean_doc(option.__doc__)}
     default = option.default
+    if name == "relic_time_checks":
+        # Use the existing checklist protocol. Keep the public YAML a boolean mapping.
+        entry["kind"] = "set"
+        entry["default"] = _canonical(option, default, name=name)
+        return entry
     if issubclass(option, Options.Choice):
         names = {}
         for key, value in option.options.items():
@@ -405,6 +416,8 @@ def _canonical(option, raw, order=(), name=None):
     and for a dict the default table overlaid with the YAML's entries."""
     import Options
     value = option.from_any(raw)
+    if name == "relic_time_checks":
+        return [tier for tier in _relic_tiers()[0] if value.value.get(tier, option.default[tier])]
     if isinstance(value, Options.Choice):
         return value.current_key
     if isinstance(value, Options.Toggle):
@@ -454,8 +467,8 @@ def _preview_unresolved(name: str, option, raw) -> bool:
     """Distinguish AP expressions from concrete values named random_*.
 
     OptionSet mappings are literal iterables of keys, not weighted choices.
-    Cup Tracks also has a documented deterministic `random` alias which its
-    from_text override handles before the generic Choice random expression.
+    Cup Tracks and Team Mode also have a documented deterministic `random` alias
+    which their from_text override handles before the generic Choice random expression.
     """
     import Options
     if isinstance(raw, (dict, list)):
@@ -464,7 +477,7 @@ def _preview_unresolved(name: str, option, raw) -> bool:
         return False
     text = raw.strip().lower()
     if issubclass(option, Options.Choice):
-        if text in option.options or (name == "cup_tracks" and text == "random"):
+        if text in option.options or (name in ("cup_tracks", "team_mode") and text == "random"):
             return False
     return True
 
@@ -652,6 +665,11 @@ def apply_overrides(doc: dict, name: str | None, settings: list[str]) -> dict:
         if not sep or key not in known:
             raise SoloError("option", f"Unknown option {key!r}.", option=key)
         parsed = yaml.safe_load(raw)
+        if key == "relic_time_checks" and isinstance(parsed, list):
+            tiers = _relic_tiers()[0]
+            if any(tier not in tiers for tier in parsed):
+                raise SoloError("option", "Unknown Relic time tier.", option=key)
+            parsed = {tier: tier in parsed for tier in tiers}
         if key == "item_pool" and _is_relic_table(parsed):
             _set_relic_counts(section, parsed)
             continue
@@ -719,8 +737,34 @@ def _option_error(error: Exception) -> SoloError:
     return SoloError("generate", text, error=error.__class__.__name__)
 
 
+def _pool_rows(multiworld):
+    """Run CTR's real option roll and ledger, stopping before AP places any items."""
+    from Options import OptionError
+    from worlds import AutoWorld
+    for player in multiworld.player_ids:
+        world = multiworld.worlds[player]
+        counts = world.ctr_pool_preview = {}
+        try:
+            AutoWorld.call_single(multiworld, "generate_early", player)
+        except OptionError as error:
+            # Only a measured shortage can be displayed as a number. The
+            # provisional exclusion reserve may still be an upper bound.
+            if ("items" not in counts or counts.get("pending_exclusions")
+                    or counts["items"] + counts["reserved"] <= counts["locations"]):
+                yield dict(ok=False, error=str(error))
+                continue
+        finally:
+            del world.ctr_pool_preview
+        if "items" not in counts:
+            yield dict(ok=False, error="This world does not provide item counts.")
+        else:
+            yield dict(ok=True, schema=1, items=counts["items"], locations=counts["locations"],
+                       reserved=counts["reserved"])
+
+
 def _run_generation(player_yaml: str, out_dir: str, seed: int | None, stop_after_options: bool,
-                    spoiler: int, skip_output: bool = False, names: list[str] | None = None) -> str | None:
+                    spoiler: int, skip_output: bool = False, names: list[str] | None = None,
+                    pool_rows: list | None = None) -> str | None:
     """Run Generate and Main in process. Returns the room zip path (None for
     skip_output: everything up to and including fill, no room file)."""
     import Generate
@@ -765,6 +809,9 @@ def _run_generation(player_yaml: str, out_dir: str, seed: int | None, stop_after
         if phase and phase not in seen:
             seen.add(phase)
             emit("progress", phase=phase)
+        if pool_rows is not None and method_name == "generate_early":
+            pool_rows.extend(_pool_rows(multiworld))
+            raise _StopAfterOptions()
         result = original_call_all(multiworld, method_name, *args, **kwargs)
         if stop_after_options and method_name == "generate_early":
             raise _StopAfterOptions()
@@ -838,7 +885,9 @@ def _prepare_document(paths, original, source, name, settings, stamp, tracks):
     _expand_track_keys(doc[GAME], source)
     for key in ("track_fill", "placed_track_letters"):
         doc[GAME].pop(key, None)
-    if tracks:
+    if _is_custom_chaos(paths, source):
+        doc = _apply_custom_chaos(paths, doc, tracks)
+    elif tracks:
         doc = apply_tracks(paths, doc, tracks["assets"], tracks["picked"], tracks["guaranteed"], tracks["page"])
     doc[GAME].update(json.loads(json.dumps(SOLO_FORCED)))
     presets = os.path.realpath(paths.presets)
@@ -889,7 +938,20 @@ def prepared_players(paths, source, name, settings, stamp, tracks, players_file,
         raise SoloError("players", "Enter a literal AP name of 1 to 16 characters for each player.")
     if len({n.casefold() for n in names}) != len(names):
         raise SoloError("players", "Each player needs a different name.")
-    docs = [_prepare_document(paths, doc, path, player, settings, stamp, tracks) for path, doc, player in rows]
+    # Each source keeps its own defaults. The track page replaces picks
+    # only for players using the edited source. Older clients and CLI
+    # players files default to the first player's source.
+    docs = []
+    for i, (path, doc, player) in enumerate(rows):
+        choices = tracks
+        if players_file and tracks:
+            use_picks = picks[i].get("use_track_picks", path == rows[0][0])
+            if not isinstance(use_picks, bool):
+                raise SoloError("players", "Invalid track selection in the player settings.")
+            if not use_picks:
+                # The assets folder lets Custom Chaos build its own library.
+                choices = dict(tracks, picked=[], guaranteed=[], page=False)
+        docs.append(_prepare_document(paths, doc, path, player, settings, stamp, choices))
     if preview:
         yield docs, None, names
         return
@@ -936,6 +998,23 @@ def preview_pads(paths, args, tracks):
             with prepared_players(paths, args.yaml, args.name, args.set, args.stamp_requires, tracks,
                                   args.players_file, preview=True) as (docs, _, _names):
                 return {"players": [_preview_player(doc, preview) for doc in docs]}
+        finally:
+            os.chdir(startup)
+            paths.ap_home = home
+
+
+def preview_pool(paths, args, tracks):
+    """Sample a plan with the same settings, without filling, saving or hosting it."""
+    startup, home = os.getcwd(), paths.ap_home
+    with tempfile.TemporaryDirectory(prefix="pool-", dir=paths.tmp) as paths.ap_home:
+        try:
+            bootstrap_core(paths, load_worlds=True)
+            with prepared_players(paths, args.yaml, args.name, args.set, args.stamp_requires, tracks,
+                                  args.players_file) as (_, tmp, names):
+                rows = []
+                _run_generation(tmp, paths.ap_home, args.seed, False, 0, skip_output=True,
+                                names=names, pool_rows=rows)
+                return {"players": rows}
         finally:
             os.chdir(startup)
             paths.ap_home = home
@@ -989,11 +1068,21 @@ def room_facts(multidata: dict) -> dict:
         slot_data = multidata.get("slot_data", {}).get(slot_id)
         if not isinstance(slot_data, dict) or not isinstance(slot_data.get("content_plan"), dict):
             raise SoloError("room", "This room was made with v0.2.x. Play it on the v0.2.4 client.")
+        options = slot_data.get("ctr_options")
+        schema = slot_data.get("schema_version")
+        if (type(schema) is not int or not isinstance(options, dict)
+                or type(options.get("schema_version")) is not int or options["schema_version"] != schema
+                or options.get("content_plan") is not True):
+            raise SoloError("room", f"{info.name} has inconsistent CTR room data.")
+        if schema in (18, 19):
+            raise SoloError("room", f"Play {info.name}'s room on the 0.3.0 client.")
+        if schema != ROOM_SCHEMA:
+            raise SoloError("room", f"{info.name} uses unsupported CTR room version {schema}.")
         facts.append({"name": info.name, "slot_id": int(slot_id),
                       "locations_total": len(multidata.get("locations", {}).get(slot_id, {}))})
     first = facts[0]
     version = multidata.get("version")
-    return {"seed_name": multidata.get("seed_name"), "slot": first["name"], "slot_id": first["slot_id"],
+    return {"room_schema": ROOM_SCHEMA, "seed_name": multidata.get("seed_name"), "slot": first["name"], "slot_id": first["slot_id"],
             "locations_total": first["locations_total"], "slots": facts,
             "ap_version": ".".join(map(str, version)) if version else None,
             "room_world_version": _room_world_version(multidata, first["slot_id"])}
@@ -1117,13 +1206,14 @@ def _check_saved_tracks(paths: Paths, assets: str, doc: dict) -> None:
         candidates = [row["descriptor"] for row in _installed_cuts(paths, assets, listed)]
         root = os.path.join(assets, "tracks")
         index = _store_index(root)
+        loose = _loose_tracks(paths, assets)
         for track in listed:
             if not any(_same_package(track, candidate) for candidate in candidates):
                 raise SoloError("track", f"Install the saved track first: {track.get('display_name', 'unknown')}")
-            if ("relic_files" in track and track.get("relic_revision") not in
-                    _installed_versions_by_pins(root, track["relic_files"], index)):
+            if ("relic_files" in track and not (loose and loose.has(track["relic_files"]))
+                    and track.get("relic_revision") not in _installed_versions_by_pins(root, track["relic_files"], index)):
                 raise SoloError("track", f"Install the Relic files for {track['display_name']} first.")
-    if _cortex_pick(_section(doc)) and not _cortex_installed(assets):
+    if _cortex_pick(_section(doc)) and not _cortex_installed(assets, _loose_tracks(paths, assets)):
         raise SoloError("track", "Restore the bundled Cortex Vortex files first.")
 
 
@@ -1364,6 +1454,58 @@ def _build_origin(folder: str | None, descriptor: dict) -> dict:
     return {"kind": "local"}
 
 
+class LooseTracks:
+    """The library of a client without a package store (--track-folders): every
+    folder in assets/tracks holds one track's files, under any names, and a
+    `.ctr-disabled` file switches the folder off. Files are listed once and
+    hashed only when a pin asks for their size."""
+
+    def __init__(self, tracks_root: str):
+        self.files, self.hashes = {}, {}
+        try:
+            folders = sorted(os.scandir(tracks_root), key=lambda entry: entry.name)
+        except OSError:
+            return
+        for folder in folders:
+            try:
+                if (not folder.is_dir(follow_symlinks=False)
+                        or os.path.lexists(os.path.join(folder.path, ".ctr-disabled"))):
+                    continue
+                for file in sorted(os.scandir(folder.path), key=lambda entry: entry.name):
+                    suffix = os.path.splitext(file.name)[1].lower()
+                    if suffix in TRACK_FILE_SUFFIX.values() and file.is_file(follow_symlinks=False):
+                        self.files.setdefault((suffix, file.stat().st_size), []).append(file.path)
+            except OSError:  # gone or unreadable meanwhile
+                continue
+
+    def has(self, pins) -> bool:
+        return isinstance(pins, list) and bool(pins) and all(self._has_one(pin) for pin in pins)
+
+    def _has_one(self, pin) -> bool:
+        if not isinstance(pin, dict) or pin.get("role") not in TRACK_FILE_SUFFIX or type(pin.get("bytes")) is not int:
+            return False
+        for path in self.files.get((TRACK_FILE_SUFFIX[pin["role"]], pin["bytes"]), ()):
+            try:
+                if path not in self.hashes:
+                    self.hashes[path] = sha256_file(path)
+            except OSError:
+                continue
+            if self.hashes[path] == pin.get("sha256"):
+                return True
+        return False
+
+
+def _loose_tracks(paths: Paths, assets: str) -> LooseTracks | None:
+    return LooseTracks(os.path.join(assets, "tracks")) if paths.track_folders else None
+
+
+def _downloadable(entry: dict) -> bool:
+    """The client found these exact files on Project Saphi and wrote it down."""
+    pins = {pin["sha256"] for pin in entry["files"]}
+    return any(row["verifier"] == "projectsaphi" and row["capability"] == "download" and set(row["file_hashes"]) == pins
+               for row in entry.get("evidence", ()))
+
+
 def _pinned_file(folders: list, pin: dict) -> str | None:
     """A file in one of the folders with the pin's suffix, size and SHA-256,
     whatever its name (the client's own rule, LocateContentFiles)."""
@@ -1599,6 +1741,7 @@ def _installed_cuts(paths: Paths, assets: str, listed) -> list:
         sources.sort(key=priority)
     seen, result = set(), []
     relic_only = _relic_only_pins(paths)
+    loose = _loose_tracks(paths, assets)
     index = None
     for raw, source in sources:
         try:
@@ -1621,7 +1764,7 @@ def _installed_cuts(paths: Paths, assets: str, listed) -> list:
         if index is None:
             index = _store_index(tracks_root)
         shared = _package_folder(tracks_root, descriptor, index)
-        if shared is None and not any(all(_pinned_file([folder], pin) for pin in descriptor["files"])
+        if shared is None and not (loose and loose.has(descriptor["files"])) and not any(all(_pinned_file([folder], pin) for pin in descriptor["files"])
                                       for folder in folders):
             continue
         seen.add(identity)
@@ -1692,9 +1835,16 @@ def installed_tracks(paths: Paths, assets: str, listed=()) -> list:
 CORTEX_FILES = ("cvortex arcade all.lev", "cvortex arcade all.vrm", "cvortex relic.lev", "cvortex relic.vrm")
 
 
-def _cortex_installed(assets: str) -> bool:
+CORTEX_PINS = (("lev", "LEV", 2484904), ("vrm", "VRM", 458808), ("lev", "RELIC_LEV", 2490444), ("vrm", "RELIC_VRM", 458808))
+
+
+def _cortex_installed(assets: str, loose: LooseTracks | None = None) -> bool:
     """The client's Cortex Vortex: both bundled pairs in assets/tracks/cortex-vortex.
     An older client folder with only the all-in-one pair is not offered."""
+    if loose is not None:
+        cortex = _world_module("cortex_vortex")
+        return loose.has([dict(role=role, sha256=getattr(cortex, f"CORTEX_{pin}_SHA256"), bytes=size)
+                          for role, pin, size in CORTEX_PINS])
     try:
         names = {name.lower() for name in os.listdir(os.path.join(assets, "tracks", CORTEX_FOLDER))}
     except OSError:
@@ -1702,9 +1852,71 @@ def _cortex_installed(assets: str) -> bool:
     return all(name in names for name in CORTEX_FILES)
 
 
+def _is_custom_chaos(paths, source):
+    # Saved rooms and imported YAMLs must keep their pins, even under the same filename.
+    return bool(source and os.path.realpath(source) == os.path.realpath(os.path.join(paths.presets, "custom_chaos.yaml")))
+
+
+def _chaos_library(paths, assets):
+    """Share one eligibility rule across the picker, previews, export and generation."""
+    canonical = _world_module("destinations").canonical_track_key
+    limit = _world_module("custom_packages").MAX_PACKAGES
+    tracks = installed_tracks(paths, assets)
+    seen = set()
+    available = 0
+    for row in tracks:
+        descriptor = row["descriptor"]
+        row["start"] = 0
+        if "trophy" not in row["modes"]:
+            row["seed_usable"] = False
+            row["mode_reason"] = "Custom Chaos needs a Trophy race with AI paths and eight kart starts."
+            continue
+        # This preset offers Trophy and optional CTR races. A separate Relic
+        # build must never become an install requirement for the saved room.
+        if "relic_files" in descriptor:
+            row["descriptor"] = _without_relic_pair(descriptor)
+        row["modes"] = [mode for mode in row["modes"] if mode in ("trophy", "ctr")]
+        row["mode_reason"] = "" if "ctr" in row["modes"] else "Trophy only. CTR Challenge needs verified letters."
+        identities = {("key", canonical(descriptor["content_id"])), ("uuid", descriptor["uuid"]),
+                      ("pair", tuple(_pins(descriptor)))}
+        if seen.isdisjoint(identities):
+            seen.update(identities)
+            available += 1
+            if available <= limit:
+                row["start"] = PICK_POOL
+    return tracks, {"minimum": CUSTOM_CHAOS_MINIMUM, "available": available}
+
+
+def _apply_custom_chaos(paths, doc, tracks):
+    if not tracks:
+        raise SoloError("track", "Open Track Library to select custom tracks for Custom Chaos.")
+    rows, counts = _chaos_library(paths, tracks["assets"])
+    by_id = {row["id"]: row for row in rows}
+    picked = tracks["picked"]
+    if not tracks["page"] and not picked:
+        picked = [row["id"] for row in rows if row["start"]]
+    for key in picked:
+        row = by_id.get(key)
+        if not row:
+            raise SoloError("track", "A selected track is unavailable. Reopen Track Library and check its files.", track=key)
+        if not row["seed_usable"]:
+            raise SoloError("track", f"{row['display_name']}: {row['mode_reason']}", track=key)
+    if len(set(picked)) < CUSTOM_CHAOS_MINIMUM:
+        raise SoloError("track", f"Custom Chaos needs {CUSTOM_CHAOS_MINIMUM} custom Trophy tracks. "
+                        f"{len(set(picked))} picked, {counts['available']} available. "
+                        "Select or install tracks with AI and eight kart starts in Track Library.", **counts)
+    if len(picked) > _world_module("custom_packages").MAX_PACKAGES:
+        raise SoloError("track", "Too many tracks. Remove some picks in Track Library.")
+    return _apply_installed_tracks(doc, picked, tracks["guaranteed"], True, by_id)
+
+
 def list_tracks(paths: Paths, assets: str, yaml_path: str | None = None) -> dict:
     """The Custom Tracks page. With a YAML each row starts as that YAML has it
     (`custom_tracks`, `required_entries`, `cortex_vortex_track`)."""
+    if _is_custom_chaos(paths, yaml_path):
+        tracks, counts = _chaos_library(paths, assets)
+        rows = [{k: v for k, v in t.items() if k != "descriptor"} for t in tracks]
+        return {"tracks": rows, "tracks_path": paths.tracks, "custom_chaos": counts}
     section = _section(read_player_yaml(yaml_path)) if yaml_path else {}
     _expand_track_keys(section, yaml_path)
     listed = _custom_tracks({GAME: section})
@@ -1712,7 +1924,7 @@ def list_tracks(paths: Paths, assets: str, yaml_path: str | None = None) -> dict
     rows = [{**{k: v for k, v in t.items() if k != "descriptor"}, "start": _start_pick(section, t["descriptor"])}
             for t in tracks]
     cortex = _cortex_pick(section)
-    if cortex or _cortex_installed(assets):
+    if cortex or _cortex_installed(assets, _loose_tracks(paths, assets)):
         # Collapse byte-identical copies. Different pins remain selectable so
         # a YAML asking for a patched copy keeps the files it pins.
         bundled_copy = _world_module("cortex_vortex").bundled_copy
@@ -1849,10 +2061,14 @@ def apply_tracks(paths: Paths, doc: dict, assets: str, picked: list[str], guaran
     YAML said about the tracks on that page. Without it the YAML keeps what it has."""
     if not picked and not guaranteed and not page:
         return doc
+    by_id = {t["id"]: t for t in installed_tracks(paths, assets, _custom_tracks(doc))}
+    return _apply_installed_tracks(doc, picked, guaranteed, page, by_id)
+
+
+def _apply_installed_tracks(doc, picked, guaranteed, page, by_id):
     if set(guaranteed) - set(picked):
         raise SoloError("track", "A guaranteed track must also be picked.")
     listed = _custom_tracks(doc)
-    by_id = {t["id"]: t for t in installed_tracks(paths, assets, listed)}
     packages = [p for p in picked if p != CORTEX_ID]
     missing = [p for p in packages if p not in by_id]
     if missing:
@@ -2091,7 +2307,7 @@ def save_room_yaml(paths: Paths, assets: str, picked: list[str], guaranteed: lis
         folder = _package_folder(tracks_root, entry, index)  # the entry's own package first (PS2)
         manifest = _small_json(os.path.join(folder, "manifest.json"), DESCRIPTOR_MAX_BYTES, folder) if folder else None
         files = manifest.get("files", []) if isinstance(manifest, dict) else []
-        public = any(_same_package(entry, package) for package in known_packages)
+        public = any(_same_package(entry, package) for package in known_packages) or _downloadable(entry)
         for file in files:
             if file["role"] != "presentation":
                 continue
@@ -2400,6 +2616,19 @@ def check_ports(ports: tuple[int, int], *, allow_test_ports: bool = False) -> tu
     return first, last
 
 
+def verify_room_players(room: str, meta: dict) -> list:
+    # Check every player in the actual archive before acquiring a save lock.
+    facts = room_facts(read_multidata(room_file_path(room, meta)))
+    # The original single-player metadata predates the slots array. Validate
+    # its complete player record, just as we do for the current format.
+    if "slots" not in meta and not {"slot", "slot_id", "locations_total"} <= meta.keys():
+        raise SoloError("room", "The installed CTR room is missing player metadata.")
+    if (type(meta.get("room_schema")) is not int or meta["room_schema"] != ROOM_SCHEMA
+            or facts["seed_name"] != meta.get("seed_name") or facts["slots"] != room_players(meta)):
+        raise SoloError("room", "The installed CTR room metadata does not match the room file.")
+    return facts["slots"]
+
+
 def serve(paths: Paths, room_id: str, game_pid: int | None, ports: tuple[int, int],
           password: str | None, *, player: str | None = None, allow_test_ports: bool = False) -> int:
     ports = check_ports(ports, allow_test_ports=allow_test_ports)
@@ -2408,7 +2637,7 @@ def serve(paths: Paths, room_id: str, game_pid: int | None, ports: tuple[int, in
     if not os.path.isfile(meta_path):
         raise SoloError("bad_room", "That solo room does not exist.", room_id=room_id)
     meta = read_json(meta_path)
-    players = room_players(meta)
+    players = verify_room_players(room, meta)
     selected = player if player is not None else players[0]["name"]
     slot = next((row for row in players if row["name"] == selected), None)
     if slot is None:
@@ -2580,6 +2809,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--solo", default=None, help="writable solo folder (default <client>/solo)")
     parser.add_argument("--apworld", default=None, help="ctr.apworld (default <client>/ctr.apworld)")
     parser.add_argument("--core", default=None, help="Archipelago core (default <runtime>/archipelago)")
+    parser.add_argument("--track-folders", action="store_true",
+                        help="the client keeps each track in its own folder in assets/tracks")
     parser.add_argument("--apworld-sha256", default=None, help="expected ctr.apworld SHA-256")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("list")
@@ -2596,7 +2827,7 @@ def build_parser() -> argparse.ArgumentParser:
     cmd.add_argument("--guarantee", action="append", default=[])
     cmd = sub.add_parser("describe")
     cmd.add_argument("--yaml", default=None, help="report the overlay options' values in this YAML")
-    for name in ("validate", "generate", "preview-pads"):
+    for name in ("validate", "generate", "preview-pads", "preview-pool"):
         cmd = sub.add_parser(name)
         inputs = cmd.add_mutually_exclusive_group(required=True)
         inputs.add_argument("--yaml")
@@ -2613,7 +2844,7 @@ def build_parser() -> argparse.ArgumentParser:
                          help="give this picked track an Adventure pad (repeatable)")
         cmd.add_argument("--tracks-page", action="store_true",
                          help="the Custom Tracks page was shown: the picks replace the YAML's own")
-        if name in ("generate", "preview-pads"):
+        if name in ("generate", "preview-pads", "preview-pool"):
             cmd.add_argument("--seed", type=int, default=None)
             cmd.add_argument("--preset", default=None)
     cmd = sub.add_parser("import-yaml")
@@ -2637,6 +2868,7 @@ def main(argv: list[str] | None = None, *, allow_test_ports: bool = False) -> in
     paths = Paths(runtime, args.solo or os.path.join(client, "solo"),
                   args.apworld or os.path.join(client, "ctr.apworld"),
                   args.core or os.path.join(runtime, "archipelago"))
+    paths.track_folders = args.track_folders
     try:
         paths.ensure()
         if args.command == "list":
@@ -2651,10 +2883,10 @@ def main(argv: list[str] | None = None, *, allow_test_ports: bool = False) -> in
         emit("progress", phase="Starting runtime")
         if args.command in ("validate", "generate", "regenerate", "import-yaml", "import-room"):
             clear_tmp(paths)
-        if args.command != "preview-pads":
+        if args.command not in ("preview-pads", "preview-pool"):
             bootstrap_core(paths, load_worlds=True)
         assets = os.path.abspath(getattr(args, "assets", None) or os.path.join(client, "assets"))
-        setup = args.command in ("validate", "generate", "preview-pads")
+        setup = args.command in ("validate", "generate", "preview-pads", "preview-pool")
         if setup and args.set_file:
             settings = read_json(args.set_file)
             if not isinstance(settings, list) or not all(isinstance(s, str) for s in settings):
@@ -2663,12 +2895,13 @@ def main(argv: list[str] | None = None, *, allow_test_ports: bool = False) -> in
         tracks = ({"assets": assets, "picked": args.track, "guaranteed": args.guarantee,
                    "page": args.tracks_page}
                   if setup else None)
-        if args.command == "preview-pads":
+        if args.command in ("preview-pads", "preview-pool"):
             if args.yaml:
                 args.yaml = os.path.abspath(args.yaml)
             if args.players_file:
                 args.players_file = os.path.abspath(args.players_file)
-            emit("result", **preview_pads(paths, args, tracks))
+            preview = preview_pool if args.command == "preview-pool" else preview_pads
+            emit("result", **preview(paths, args, tracks))
         elif args.command == "describe":
             emit("result", **describe(paths, args.yaml))
         elif args.command == "tracks":

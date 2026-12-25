@@ -1,0 +1,35 @@
+# Bounded rolls keep enough pads for standalone races and upgrades.
+name: Player
+game: Crash Team Racing
+Crash Team Racing:
+  accessibility: full
+  death_link: "off"
+  oxide_goal: {any_percent: 1, 101_percent: 3}
+  oxide_final_challenge_unlock: total_relics
+  oxide_final_challenge_relic_count: random-range-10-24
+  adventure_structure: {classic: 1, trophy_ctr_combined: 2}
+  cup_count: random-range-3-7
+  crystal_challenge_count: random-range-2-5
+  boss_cups: random-range-0-4
+  boss_track_shuffle: true
+  boss_opponent_shuffle: true
+  boss_kit_shuffle: true
+  boss_attack_intensity: {standard: 2, intense: 3, mayhem: 1}
+  garage_requirement_level: chaotic
+  max_race_karts: 16
+  progressive_boost: shared_global
+  progressive_stats: {shared_global: 3, "off": 1}
+  progressive_powerslide: shared_global
+  max_powerslide_boosts: random-range-3-5
+  item_box_count: 10
+  lap_completion_checks: true
+  cup_sweep_checks: true
+  itemsanity: true
+  itemsanity_roll_behavior: priority
+  lettersanity: locations_only
+  relic_box_preset: {extended: 2, risky: 3, chaos: 1}
+  relic_box_cycling: true
+  relic_box_cycle_behavior: random
+  relic_time_checks: {sapphire: true, gold: true, platinum: true}
+  relic_perfect_checks: true
+  trap_fill_percentage: 35

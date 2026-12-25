@@ -65,26 +65,26 @@ def test_automatic_catalogue_rejects_mismatched_and_unreviewed_pairs():
 
 
 @pytest.mark.parametrize("modes,laps", [(["trophy"], 3), (["trophy", "relic"], 7)])
-def test_unused_fill_preserves_schema_18_slot_data(modes, laps):
+def test_unused_fill_preserves_schema_20_slot_data(modes, laps):
     options = fill_options()
     options["content_pool"]["tracks"]["modes"] = modes
     options["content_pool"]["tracks"]["custom"][0]["laps"] = laps
     ordinary = make_world(options).fill_slot_data()
     opted_in = make_world(dict(options, track_fill=True)).fill_slot_data()
     assert opted_in == ordinary
-    assert opted_in["schema_version"] == 18
+    assert opted_in["schema_version"] == 20
 
 
-def test_fill_room_is_frozen_and_schema_bump_is_conditional():
+def test_fill_room_is_frozen_and_feature_is_conditional():
     wire = make_world(fill_options()).fill_slot_data()
-    assert wire["schema_version"] == wire["ctr_options"]["schema_version"] == 19
+    assert wire["schema_version"] == wire["ctr_options"]["schema_version"] == 20
     package, = wire["content_plan"]["packages"]
     assert package["capabilities"]["relic"]
     assert wire["content_plan"]["required_features"][-1] == track_fill.FEATURE
     assert len(package["fill"]["families"]["time_crates"]) == 66
     with patch.object(track_fill, "for_new_room", return_value=None):
         ordinary = make_world(fill_options()).fill_slot_data()
-    assert ordinary["schema_version"] == ordinary["ctr_options"]["schema_version"] == 18
+    assert ordinary["schema_version"] == ordinary["ctr_options"]["schema_version"] == 20
     assert "fill" not in ordinary["content_plan"]["packages"][0]
     assert track_fill.FEATURE not in ordinary["content_plan"]["required_features"]
     with patch.object(track_fill, "for_new_room", side_effect=AssertionError("room must use its frozen content")):

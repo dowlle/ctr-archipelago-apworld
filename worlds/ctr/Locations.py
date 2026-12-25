@@ -90,6 +90,9 @@ from .wumpa_shop import WUMPA_SHOP_CLASS
 CTR_LOCATION_CLASSES.register(WUMPA_SHOP_CLASS)
 from .sanity import SANITY_CLASS
 CTR_LOCATION_CLASSES.register(SANITY_CLASS)
+# Custom racers: `Hit <name>` for the indexed racers and the 64 general places.
+from .custom_racers import HIT_CLASS
+CTR_LOCATION_CLASSES.register(HIT_CLASS)
 
 _LOCATION_DATA = json.loads(
     pkgutil.get_data(__package__, "data/locations.json").decode("utf-8")

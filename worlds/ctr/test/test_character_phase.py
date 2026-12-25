@@ -424,7 +424,7 @@ class TestCharacterSlotData(unittest.TestCase):
         """Every key here is additive under the current unconditional schema
         (Q28), and native reads ctr_options by explicit named key."""
         self.assertEqual(_build(1).worlds[1].fill_slot_data()["ctr_options"]
-                         ["schema_version"], 18)
+                         ["schema_version"], 20)
 
 
 # ---------------------------------------------------------------------------

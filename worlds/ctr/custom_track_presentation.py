@@ -23,7 +23,8 @@ def location_aliases(world, *, escape_markup: bool = True) -> dict[int, str]:
 
 
 def item_aliases(world) -> dict[int, str]:
-    """Room titles for this seed's generic custom letter items (#306 B+).
+    """Room names for this seed's custom racer items and its generic custom
+    letter items (#306 B+).
 
     `Letter C (Custom Track 3)` becomes `Letter C (<room title>)`. Plain text:
     only the room datapackage copy uses it; Universal Tracker has no item alias
@@ -35,7 +36,9 @@ def item_aliases(world) -> dict[int, str]:
     from .content_plan import plan_letter_items
     plan = world.ctr_content_plan
     pooled = plan_letter_items(plan)
-    aliases = {}
+    from .custom_racers import item_aliases as racer_aliases
+    from .skins import item_aliases as skin_aliases
+    aliases = {**racer_aliases(plan.get("custom_racers", ())), **skin_aliases(plan.get("skins", ()))}
     for track in plan["tracks"]:
         if track["origin"] != "custom" or "named_block" in track:
             continue

@@ -53,7 +53,7 @@ stand-ins, so a pad only asks for what the simulated player holds there.
 """
 from Options import OptionError
 
-from . import content_bosses, content_cups, content_item_pool, content_requirements, hit_character, sphere0_guard
+from . import content_bosses, content_cups, content_item_pool, content_requirements, custom_racers, hub_gates, sphere0_guard
 
 FEATURE = "fixed_items_v1"
 KEYS = ("keys", "gems", "oxide_1_filler")
@@ -93,7 +93,7 @@ def settings(options, bosses, gem_cups):
     return out
 
 
-def first_key_path(pads, shop=0, boost_ladder=False):
+def first_key_path(pads, shop=0, boost_ladder=False, cost=range(5)):
     """The items to seat, in order, to reach a first Key fixed behind
     FIRST_KEY_TROPHIES Trophies: a list of `TROPHY` and `BOOST`, or None when there
     is no room. `pads` lists the pads open before the Key, as (Trophies the pad
@@ -102,7 +102,8 @@ def first_key_path(pads, shop=0, boost_ladder=False):
     while a check is free, and the start needs its own minimum of open checks.
     `shop` slots of the first hub join once a pad banks fruit. With `boost_ladder`
     the first rank has to fit too, or the first Key opens races nobody can win.
-    Arenas, cups and boost terms on the near pads can leave too few."""
+    Arenas, cups and boost terms on the near pads can leave too few. `cost` is the
+    number of items each boost rank takes (boost_tree.BoostTree.cost)."""
     if sum(not rank for asked, ranks, _track in pads if not asked for rank in ranks) < sphere0_guard.MIN_STARTING_CHECKS:
         return None
     top = max([rank for _trophies, ranks, _track in pads for rank in ranks] + [int(boost_ladder)])
@@ -114,11 +115,10 @@ def first_key_path(pads, shop=0, boost_ladder=False):
             return paths[(trophies, boost)]
         open_ranks = [(rank, track) for asked, ranks, track in pads if asked <= trophies for rank in ranks
                       if rank <= boost]
-        free = len(open_ranks) + (shop if any(track for _rank, track in open_ranks) else 0) - trophies - boost
-        if free <= 0:
-            continue
+        free = len(open_ranks) + (shop if any(track for _rank, track in open_ranks) else 0) - trophies - cost[boost]
         for step, item in (((trophies + 1, boost), TROPHY), ((trophies, boost + 1), BOOST)):
-            if step not in paths and step[1] <= top and step[0] <= FIRST_KEY_TROPHIES:
+            if (step not in paths and step[1] <= top and step[0] <= FIRST_KEY_TROPHIES
+                    and free >= (cost[step[1]] - cost[boost] or 1)):
                 paths[step] = paths[(trophies, boost)] + [item]
                 todo.append(step)
     return None
@@ -157,7 +157,7 @@ def placements(record, base, copies):
     return out
 
 
-def filler_pins(oxide_1_racer, garage_racers, hit_checked, lap_code, raced_elsewhere):
+def filler_pins(oxide_1_racer, garage_racers, hit_checked, lap_code, raced_elsewhere, customs=()):
     """{location code: FILLER} of the checks only N. Oxide's Challenge can pay,
     before the plan's checks exist (`plan_filler_pins` reads the finished plan).
 
@@ -166,10 +166,10 @@ def filler_pins(oxide_1_racer, garage_racers, hit_checked, lap_code, raced_elsew
     that racer: a garage racer joins the pads only once their own garage is
     beaten, and the first race is then the only way to meet the other. The Final
     Challenge ends the seed, so it is no other route. Oxide Station's lap when no
-    pad, cup or garage races the track."""
+    pad, cup or garage races the track. `customs` is the seed's custom racers."""
     out = {}
     if hit_checked and oxide_1_racer not in garage_racers:
-        out[hit_character.HIT_CHARACTER_CODE_BASE + oxide_1_racer] = FILLER
+        out[custom_racers.racer_hit_code(oxide_1_racer, customs)] = FILLER
     if lap_code is not None and not raced_elsewhere:
         out[lap_code] = FILLER
     return out
@@ -177,9 +177,9 @@ def filler_pins(oxide_1_racer, garage_racers, hit_checked, lap_code, raced_elsew
 
 def plan_filler_pins(plan):
     """`filler_pins` read from a finished plan: the same checks, from its
-    encounters, boss entries and routes. Any check of Oxide Station whose every
-    route is one of N. Oxide's two races, the first among them, counts, so a
-    check the track keeps after the rules of 2026-11-18 and 2026-11-20 follows."""
+    encounters, boss entries and routes. Any check of the first race's track
+    whose every route is one of N. Oxide's two races, the first among them,
+    counts, so a check the track keeps after the rules of 2026-11-18 and 2026-11-20 follows."""
     if not plan.get("fixed_items", {}).get("oxide_1_filler"):
         return {}
     entries = {e["id"]: e for e in plan["entries"]}
@@ -190,8 +190,10 @@ def plan_filler_pins(plan):
     racer = lambda enc: entries[enc["entry_id"]]["opponent"]["character_id"]
     garages = {racer(enc) for enc in plan["encounters"] if enc not in own}
     codes = {check["location"] for check in plan["checks"]}
-    out = filler_pins(racer(first), garages, hit_character.HIT_CHARACTER_CODE_BASE + racer(first) in codes, None, True)
-    track = content_bosses.track_id_of(content_bosses.OXIDE_STATION)
+    customs = plan.get("custom_racers", ())
+    out = filler_pins(racer(first), garages, custom_racers.racer_hit_code(racer(first), customs) in codes, None, True,
+                      customs)
+    track = entries[first["entry_id"]]["track_id"]
     races = {enc["id"] for enc in own}
     for check in plan["checks"]:
         encounters = {route.get("encounter_id") for route in check["routes"]}
@@ -228,17 +230,23 @@ def guarded_track(mode, record, pads, entries):
     return entry["track_id"] if entry is not None and entry["kind"] == "track" and "relic" in entry["modes"] else None
 
 
-def stuck_garages(requirements, rows, pins, pads):
+def stuck_garages(requirements, rows, pins, pads, rules=None):
     """Garages that stay shut with every free copy held, when a pinned Key or Gem
     only comes from its check. A pad is taken as open once its hub Keys are held:
-    a pad's requirement is drawn after the garages, around them."""
+    a pad's requirement is drawn after the garages, around them. `rules` {pad id:
+    predicate} names those that are not (vanilla pads). Drawn hub gates are proven
+    around the garages (hub_gates.payable), so the usual Keys count here too."""
+    from .content_opening import term_met
+    way = {"free": dict(op="always"), **hub_gates.ways()}
     held = {row.item: row.remaining + row.start_from_pool + row.start_additional for row in rows}
     key = content_item_pool.ITEMS["Key"]
-    gem_keys = {}
+    gem_gates = {}
     for pad in pads:
         colour = content_cups.gem_colour(pad["entry_id"]) if pad["entry_id"] else None
         if colour is not None:
-            gem_keys[GEM_CHECK + colour] = int(pad["entrance_req"].removeprefix("keys:")) if pad["entrance_req"] != "free" else 0
+            physical = int(pad["id"].removeprefix("pad:"))
+            gem_gates[GEM_CHECK + colour] = (way[hub_gates.way_in(int(pad["hub_id"].removeprefix("hub:")), physical)],
+                                             (rules or {}).get(pad["id"], way["free"]))
     waiting = {code: name for code, name in pins.items() if name != FILLER}
 
     def met(predicate):
@@ -249,7 +257,7 @@ def stuck_garages(requirements, rows, pins, pads):
     while True:
         shut = {g for g, predicate in requirements.items()
                 if content_bosses.GARAGES[g][2] > held.get(key, 0) or not met(predicate)}
-        gained = [code for code in waiting if (gem_keys[code] <= held.get(key, 0) if code in gem_keys
+        gained = [code for code in waiting if (all(term_met(node, held) for node in gem_gates[code]) if code in gem_gates
                                                else content_bosses.BOSS_CODES.index(code) not in shut)]
         if not gained:
             return sorted(shut)
@@ -258,15 +266,16 @@ def stuck_garages(requirements, rows, pins, pads):
             held[item] = held.get(item, 0) + 1
 
 
-def draw_garages(world, record, rows, vanilla, pins, pads, near=None):
+def draw_garages(rng, record, rows, vanilla, pins, pads, near=None, rules=None):
     """{garage: predicate} of the four ordinary garages. Without a pin, or with
     the Trophy table of vanilla requirements, this is the plain draw. Otherwise a
     roll that leaves a garage stuck behind its own pins is drawn again, at most
     GARAGE_REDRAWS times. A garage still stuck asks for the first kind no pin holds,
     Trophies when the seed has them, and a pool with no such kind is refused.
     `near` counts the checks in front of a fixed first Key: its garage may ask at
-    most half of them (the final capacity check, see `first_key_path`)."""
-    out = content_bosses.draw_requirements(world, record, rows, vanilla)
+    most half of them (the final capacity check, see `first_key_path`). `rules` as
+    in `stuck_garages`."""
+    out = content_bosses.draw_requirements(rng, record, rows, vanilla)
     if vanilla or not locked_copies(pins):
         return out
     limit = max(1, near // 2) if near is not None and "Key" in pins.values() else None
@@ -275,24 +284,24 @@ def draw_garages(world, record, rows, vanilla, pins, pads, near=None):
         return limit is not None and drawn[0]["count"] > limit
 
     for _ in range(GARAGE_REDRAWS):
-        if not stuck_garages(out, rows, pins, pads) and not too_wide(out):
+        if not stuck_garages(out, rows, pins, pads, rules) and not too_wide(out):
             return out
-        out = content_bosses.draw_requirements(world, record, rows, vanilla)
+        out = content_bosses.draw_requirements(rng, record, rows, vanilla)
     by_name = {row.name: row for row in rows}
     pinned = set(locked_copies(pins))
-    for g in stuck_garages(out, rows, pins, pads):
+    for g in stuck_garages(out, rows, pins, pads, rules):
         kinds = [o for o in content_bosses.garage_options(by_name, g, record["requirement_level"]) if not pinned & set(o[1])]
         if not kinds:
             error("a boss garage can only ask for Keys or Gems that sit behind the garages themselves. Add other "
                   "items to item_pool or shuffle the Keys or Gems. No content was changed.")
         _label, names, _weight, low, high = kinds[0]
-        out[g] = content_bosses._predicate(by_name, names, world.random.randint(low, high))
+        out[g] = content_bosses._predicate(by_name, names, rng.randint(low, high))
     if too_wide(out):
         kinds = [o for o in content_bosses.garage_options(by_name, 0, record["requirement_level"])
                  if not pinned & set(o[1]) and o[3] <= limit]
         if kinds:
             _label, names, _weight, low, high = min(kinds, key=lambda o: o[3])
-            out[0] = content_bosses._predicate(by_name, names, world.random.randint(low, min(high, limit)))
+            out[0] = content_bosses._predicate(by_name, names, rng.randint(low, min(high, limit)))
     return out
 
 

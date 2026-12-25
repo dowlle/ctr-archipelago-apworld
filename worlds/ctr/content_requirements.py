@@ -128,9 +128,12 @@ def home_pad(item):
     return item.get("retail_id")
 
 
-def _seat(world, chosen, seats, placement, manual):
-    """{physical: content}. `seats` is the shuffled pad list."""
+def _seat(world, chosen, seats, placement, manual, pinned):
+    """{physical: content}. `seats` is the shuffled pad list, `pinned` the content of
+    the pads the player filled (pad_tracks)."""
     rnd = world.random
+    chosen = [item for item in chosen if not any(item is own for own in pinned.values())]
+    seats = [seat for seat in seats if seat[0] not in pinned]
     out, left = {}, []
     if placement == "vanilla":
         for item in chosen:
@@ -158,9 +161,10 @@ def _seat(world, chosen, seats, placement, manual):
         out[(own or free)[0]] = item
     # A manual rule's seat always hosts content (warp_pad_rules rule 8).
     for physical in sorted(manual):
-        if physical not in out:
+        if physical not in out and physical not in pinned:
             donors = sorted(p for p in out if p not in manual)
             out[physical] = out.pop(rnd.choice(donors))
+    out.update(pinned)
     return out
 
 
@@ -184,7 +188,7 @@ def capacity_met(seated, seats, rungs):
 
 
 def seat_content(world, chosen, seats, placement, manual, rungs, reach, start_checks, cycle=None, near_floor=0,
-                 key_fits=None):
+                 key_fits=None, pinned=None):
     """(content in pad order, seats with the occupied ones first): `seats[i]`
     holds `chosen[i]`. A draw that leaves all content at home, too many cups on
     early pads, too few checks open at the start or content on a pad that needs
@@ -200,14 +204,16 @@ def seat_content(world, chosen, seats, placement, manual, rungs, reach, start_ch
     pads. Vanilla placement never redraws. `near_floor` asks that many checks of
     the pads with `reach`, for a fixed first Key behind a Trophy garage, and
     `key_fits(seated)` is the final capacity check in front of that Key. It only
-    ever draws again, up to FIRST_KEY_REDRAWS times: the best draw stands."""
-    seats = list(seats)
+    ever draws again, up to FIRST_KEY_REDRAWS times: the best draw stands. The content
+    of `pinned` {physical: content} keeps its pad throughout."""
+    seats, pinned = list(seats), pinned or {}
+    settled = manual.keys() | pinned.keys()
     weight = {seat[0]: reach(seat) if reach else 0 for seat in seats}
     need = min(sphere0_guard.NARROW_START_CHECKS, sum(start_checks(item) for item in chosen)) if reach else 0
     best, best_score = None, (False, False, False, -1)
     for _ in range(FIRST_KEY_REDRAWS if key_fits else PLACEMENT_REDRAWS):
         world.random.shuffle(seats)
-        seated = _seat(world, chosen, seats, placement, manual)
+        seated = _seat(world, chosen, seats, placement, manual, pinned)
         start = sum(start_checks(item) for physical, item in seated.items() if weight[physical] == 2)
         fits = not own_content(seated) and capacity_met(seated, seats, rungs)
         clear = not (cycle and any(cycle(physical, item) for physical, item in seated.items()))
@@ -227,16 +233,16 @@ def seat_content(world, chosen, seats, placement, manual, rungs, reach, start_ch
         for physical in [p for p in seated if weight[p] == 2]:
             if sum(start_checks(seated[p]) for p in seated if weight[p] == 2) >= need:
                 break
-            donors = sorted((p for p in seated if weight[p] < 2 and p not in manual
+            donors = sorted((p for p in seated if weight[p] < 2 and p not in settled
                              and start_checks(seated[p]) > start_checks(seated[physical])
                              and not (cycle and cycle(p, seated[physical]))),
                             key=lambda p: (-start_checks(seated[p]), p))
-            if donors and physical not in manual:
+            if donors and physical not in settled:
                 seated[physical], seated[donors[0]] = seated[donors[0]], seated[physical]
     # No redraw cleared a cycle: its content trades places, the deepest pad first.
     for physical in [p for p, item in seated.items() if cycle and cycle(p, item)]:
         others = sorted((p for p in seated if not cycle(p, seated[physical]) and not cycle(physical, seated[p])
-                         and p not in manual), key=lambda p: (weight[p], p))
+                         and p not in settled), key=lambda p: (weight[p], p))
         if others:
             seated[physical], seated[others[0]] = seated[others[0]], seated[physical]
         else:
@@ -248,7 +254,7 @@ def seat_content(world, chosen, seats, placement, manual, rungs, reach, start_ch
 
 # Reference placement
 
-def stand_ins(world, checks, entries, pads, pad_modes, rows, skip, pins=None):
+def stand_ins(world, checks, entries, pads, pad_modes, rows, skip, pins=None, prices=None):
     """{check location: stand-in item name}. Fixed items stand on their own checks
     (`pins`, {location code: item name}). Then the Keys: the n-th Key goes on a
     check open with n - 1 Keys, a first race on a pad of that hub depth, so
@@ -258,7 +264,8 @@ def stand_ins(world, checks, entries, pads, pad_modes, rows, skip, pins=None):
     holds the original reward where its content matches, while the seed has
     copies, and the other copies are spread over the remaining checks. Only
     the base items take part, as a requirement never asks above them. `skip`
-    lists checks that hold no progression (the Oxide goal, excluded checks)."""
+    lists checks that hold no progression (the Oxide goal, excluded checks). With
+    drawn hub gates (`prices`) the items they ask stand there instead of the Keys."""
     supply = {row.name: row.requirement_ceiling for row in rows if row.name in content_item_pool.COUNTED_NAMES}
     out = {code: name for code, name in (pins or {}).items() if name in supply}
     for name in out.values():
@@ -272,15 +279,23 @@ def stand_ins(world, checks, entries, pads, pad_modes, rows, skip, pins=None):
                 and own != {f"garage:{content_bosses.OXIDE_GARAGE}"}):
             usable.append(check)
 
-    def hub_keys(check):
-        """Keys that open a first-race check of a normal pad, else None."""
+    def way_in(check):
+        """The entrance requirement of a first-race check of a normal pad, else None."""
         pad = pad_by_id[check["routes"][0]["own_pad_id"]]
         modes = pad_modes.get(int(pad["id"].split(":")[1]), ()) if pad["kind"] == "normal" else None
         if modes is None or (len(modes) > 1 and not any(r["mode"] == modes[0] for r in check["routes"])):
             return None
-        return 0 if pad["entrance_req"] == "free" else int(pad["entrance_req"].removeprefix("keys:"))
+        return pad["entrance_req"]
 
-    for keys in range(supply.get("Key", 0)):
+    def hub_keys(check):
+        way = way_in(check)
+        return None if way is None else 0 if way == "free" else int(way.removeprefix("keys:"))
+
+    if prices:
+        from . import hub_gates
+        hub_gates.seat_prices(world, prices, [(c["location"], way) for c in usable if (way := way_in(c)) is not None],
+                              supply, out)
+    for keys in range(0 if prices else supply.get("Key", 0)):
         open_here = sorted(c["location"] for c in usable
                            if c["location"] not in out and hub_keys(c) is not None and hub_keys(c) <= keys)
         if open_here:
@@ -391,7 +406,7 @@ class ReferenceWorld:
     start_region = None
     measuring = False
 
-    def __init__(self, world, pads, pad_modes, checks, encounters, requirements, stands, relics, by_code, pins=()):
+    def __init__(self, world, pads, pad_modes, checks, encounters, requirements, stands, relics, by_code, pins=(), prices=None):
         self.random = world.random
         self.options = _Options(world.options)
         self.player = world.player
@@ -401,6 +416,9 @@ class ReferenceWorld:
         self._ctr_relic_created = relics
         self._ctr_pad_rules = getattr(world, "_ctr_pad_rules", None)
         self.stands, self.pins = stands, pins
+        from . import hub_gates
+        ways = {"free": dict(op="always"), **{f"keys:{n}": dict(op="count", item=content_bosses.KEY_ITEM, count=n)
+                                               for n in range(1, 5)}, **(hub_gates.ways(prices) if prices else {})}
         menu = _Region("Menu")
         regions = [menu]
         by_pad = {}
@@ -416,8 +434,7 @@ class ReferenceWorld:
             region = _Region(title)
             regions.append(region)
             occupied.append(title)
-            keys = pad["entrance_req"].removeprefix("keys:") if pad["entrance_req"] != "free" else None
-            menu.exits.append(_Exit(title + " Warp Pad", region, f"has('Key', {keys})" if keys else "True"))
+            menu.exits.append(_Exit(title + " Warp Pad", region, _gate_text(ways[pad["entrance_req"]], by_code)))
             modes = pad_modes.get(int(physical), ())
             if len(modes) > 1:
                 multi.add(title)
@@ -428,10 +445,9 @@ class ReferenceWorld:
                 continue
             region = _Region(encounter["pad_id"], "boss")
             regions.append(region)
-            keys = content_bosses.GARAGES[garage][2]
-            gates = [f"has('Key', {keys})"] if keys else []
-            gates.append(_gate_text(requirements[encounter["requirement_id"]], by_code))
-            menu.exits.append(_Exit(encounter["pad_id"], region, " and ".join(gates)))
+            gate = dict(op="all", terms=[ways[content_bosses.garage_gate(garage, True, bool(prices))],
+                                         requirements[encounter["requirement_id"]]])
+            menu.exits.append(_Exit(encounter["pad_id"], region, _gate_text(gate, by_code)))
             region.locations += [_Location(self, f"{encounter['pad_id']}: {c['location']}", c)
                                  for c in by_pad.get(encounter["pad_id"], ())]
         self.multiworld = _Multiworld(regions)
@@ -466,7 +482,12 @@ class ReferenceWorld:
 
 
 def _gate_text(predicate, by_code):
-    """A garage predicate as the `has(...)` text the simulation parses."""
+    """A garage or hub gate predicate as the `has(...)` text the simulation parses."""
+    if predicate["op"] == "always":
+        return "True"
+    if predicate["op"] == "all":
+        texts = [_gate_text(term, by_code) for term in predicate["terms"]]
+        return " and ".join(text for text in texts if text != "True") or "True"
     if predicate["op"] == "count":
         return f"has('{by_code[predicate['item']]}', {predicate['count']})"
     names = {by_code[code] for code in predicate["items"]}

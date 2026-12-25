@@ -49,6 +49,10 @@ FIXTURE_PATHS = (
     FIXTURE_DIR / "item_id_stability_2026_10_15_minting_030.json",
     # The alpha3 data package (ruled 2026-11-06): seven traps.
     FIXTURE_DIR / "item_id_stability_2026_11_06_alpha3.json",
+    # Custom racers: one indexed racer and 64 general places, eight names each.
+    FIXTURE_DIR / "item_id_stability_2026_12_22_custom_racers.json",
+    # Their Rival items.
+    FIXTURE_DIR / "item_id_stability_2026_12_23_rivals.json",
 )
 
 
@@ -101,6 +105,17 @@ class TestItemIdStability(unittest.TestCase):
         # The first character look (JL2, 2026-11-24).
         minted.update({"Joe Mama": 35010215})
         minted.update({"Progressive Time Crates": 35010216})
+        # The combined racer items of the 16 originals, in roster order.
+        minted.update({f"Progressive {racer}": 35010217 + slot for slot, racer in enumerate((
+            "Crash Bandicoot", "Coco Bandicoot", "Polar", "Pura", "Neo Cortex", "N. Tropy", "Ripper Roo", "Papu Papu",
+            "Komodo Joe", "Pinstripe", "Dingodile", "Tiny Tiger", "N. Gin", "Fake Crash", "Nitros Oxide", "Penta Penguin"))})
+        # Slide boosts and Blue Fire: a shared item, then one per original.
+        for name, code in (("Progressive Powerslide", 35010233), ("Progressive Blue Fire", 35010250)):
+            minted.update({name: code, **{f"{name} ({racer.removeprefix('Progressive ')})": code + 1 + number - 35010217
+                                          for racer, number in list(minted.items()) if 35010217 <= number <= 35010232}})
+        minted["AP Pickup Colours"] = 35010267
+        minted.update({"Classic GTA": 35010268, "Wrong Kart Game": 35010269, "Tilt Panic": 35010270})
+        minted.update({f"Skin: Custom Skin {n + 1}": 35195000 + n for n in range(64)})
         named_doc = json.loads(pkgutil.get_data(
             "worlds.ctr", "data/named_tracks.json").decode("utf-8"))
         named = {f"Letter {letter} ({row['ap_name']})": 35100000 + 5 * row["block_index"] + li
@@ -110,8 +125,17 @@ class TestItemIdStability(unittest.TestCase):
         origin_letters = {f"Letter {letter} ({row['ap_name']})": 38500000 + 36 * row["block_index"] + glyph
                           for row in named_doc["tracks"] for letter, glyph in (("K", 10), ("N", 13))}
         self.assertEqual(len(origin_letters), 89 * 2)
+        # Custom racers: 16 codes per block from 35150000, nine of them named.
+        racers = {pattern.format(name): 35150000 + 16 * block + offset
+                  for block, name in ((0, "Emperor Velo XVII"),
+                                      *((2500 + n, f"Custom Racer {n + 1}") for n in range(64)))
+                  for offset, pattern in enumerate((
+                      "{}", "Progressive {}", "Progressive Boost ({})", "Progressive Powerslide ({})",
+                      "Progressive Blue Fire ({})", "Progressive Top Speed ({})", "Progressive Acceleration ({})",
+                      "Progressive Turning ({})", "Rival: {}"))}
+        self.assertEqual(len(racers), 65 * 9)
         self.assertEqual(world_type.item_name_to_id,
-                         {**explicit, **custom, **vortex, **minted, **named, **origin_letters})
+                         {**explicit, **custom, **vortex, **minted, **named, **origin_letters, **racers})
 
     def test_existing_items_keep_their_frozen_id(self) -> None:
         frozen: dict = {}

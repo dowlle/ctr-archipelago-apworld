@@ -31,7 +31,7 @@ ALPHA3 = {
 
 class TestAlpha3TrapRegistry(unittest.TestCase):
     def test_rows_keys_weights_in_native_order(self):
-        tail = TRAP_REGISTRY[-7:]
+        tail = [e for e in TRAP_REGISTRY if e.origin == "alpha3"]
         self.assertEqual([e.key for e in tail], list(ALPHA3))
         for entry in tail:
             name, _code, weight = ALPHA3[entry.key]

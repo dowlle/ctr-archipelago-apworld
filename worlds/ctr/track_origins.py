@@ -8,7 +8,8 @@ from typing import NamedTuple
 
 from worlds.AutoWorld import data_package_checksum
 
-from . import destinations, named_tracks
+from . import boost_tree, custom_racers, destinations, named_tracks, skins, spoiler_items
+from .progressive_capability import COMBINED_CODES, COMBINED_FEATURE, TREE_CODES
 
 FEATURE = "origin_letters_v1"
 PLACEMENT_FEATURE = "placed_track_letters_v1"
@@ -69,6 +70,28 @@ def _origin_item(code):
     return first <= code <= last
 
 
+def _late_item(code):
+    """An item added to the registry after released YAMLs could name a group or
+    roll a random name: the origin letters, the custom racers, the combined racer items,
+    the slide boost and Blue Fire items, AP Pickup Colours and the skins."""
+    return _origin_item(code) or _new_item(code)
+
+
+def _new_item(code):
+    return custom_racers.is_item(code) or code in COMBINED_CODES.values() or code in TREE_CODES.values() \
+        or code == spoiler_items.AP_PICKUP_COLOURS_CODE or skins.is_item(code) \
+        or code in (35010268, 35010269, 35010270)
+
+
+def late_location(code):
+    return is_origin_location(code) or custom_racers.is_location(code or 0)
+
+
+def _uses_late_items(plan):
+    return any(feature in plan["required_features"] for feature in (FEATURE, custom_racers.FEATURE, COMBINED_FEATURE,
+                                                                  boost_tree.FEATURE, spoiler_items.PICKUPS_FEATURE, skins.FEATURE))
+
+
 def is_origin_location(code):
     row = named_tracks.block_of_location(code)
     return row is not None and 141 <= row[1] <= 176
@@ -101,7 +124,7 @@ def legacy_option_world(world, *, for_random=False):
     new_named_items = {name for name, code in world.item_name_to_id.items()
                        if for_random and named_min <= code <= named_max}
     item_ids = {name: code for name, code in world.item_name_to_id.items()
-                if not _origin_item(code) and name not in LOOKS and name not in new_named_items}
+                if not _late_item(code) and name not in LOOKS and name not in new_named_items}
     item_names = frozenset(item_ids)
     def random_location_name(code):
         block = named_tracks.block_of_location(code)
@@ -110,12 +133,14 @@ def legacy_option_world(world, *, for_random=False):
         return (block is None or block[0] < first_hs3_block) and not new_sanity
 
     locations = frozenset(name for name, code in world.location_name_to_id.items()
-                          if not is_origin_location(code) and (not for_random or random_location_name(code)))
+                          if not late_location(code) and (not for_random or random_location_name(code)))
     named_items = [row for row in named_tracks.NAMED_TRACK_ITEM_DATA if row["name"] in item_names]
     item_groups = {group: (members if group == LOOK_GROUP else frozenset(members) - set(LOOKS))
                    for group, members in world.item_name_groups.items()}
     item_groups["Everything"] = item_names
     item_groups["CTR Letters"] = frozenset(letter_item_names(named_items))
+    late_names = {name for name, code in world.item_name_to_id.items() if _new_item(code)}
+    item_groups = {group: members - late_names for group, members in item_groups.items()}
     if new_named_items:
         item_groups = {group: members - new_named_items for group, members in item_groups.items()}
     return _OptionWorld(world.game, item_names, locations, item_groups, world.location_name_groups)
@@ -137,19 +162,19 @@ def prune_unused_option_names(world):
     items = {row["item"] for row in plan["items"]["rows"]}
     for field in ("exclude_locations", "priority_locations", "start_location_hints"):
         names = {name for name in getattr(world.options, field).value
-                 if not is_origin_location(world.location_name_to_id.get(name))
+                 if not late_location(world.location_name_to_id.get(name))
                  or world.location_name_to_id[name] in locations}
         _set_slot_option(world.options, field, names)
     for field in ("start_hints", "local_items", "non_local_items"):
         names = {name for name in getattr(world.options, field).value
-                 if not _origin_item(world.item_name_to_id.get(name, 0))
+                 if not _late_item(world.item_name_to_id.get(name, 0))
                  or world.item_name_to_id[name] in items}
         _set_slot_option(world.options, field, names)
     links = world.options.item_links
-    if FEATURE not in plan["required_features"] and hasattr(links, "legacy_value"):
+    if not _uses_late_items(plan) and hasattr(links, "legacy_value"):
         _set_slot_option(world.options, "item_links", links.legacy_value)
     elif hasattr(links, "legacy_value"):
-        links.verify_origin_locality(type(world), {world.item_id_to_name[code] for code in items if _origin_item(code)})
+        links.verify_origin_locality(type(world), {world.item_id_to_name[code] for code in items if _late_item(code)})
 
 
 def restore_legacy_link_pools(multiworld, world_type):
@@ -158,7 +183,7 @@ def restore_legacy_link_pools(multiworld, world_type):
         if group["game"] != world_type.game:
             continue
         worlds = [multiworld.worlds[s] for s in sorted(group["players"])]
-        if any(FEATURE in w.ctr_content_plan["required_features"] for w in worlds):
+        if any(_uses_late_items(w.ctr_content_plan) for w in worlds):
             continue
         links = [link for w in worlds for link in w.options.item_links.value if link["name"] == group["name"]]
         if not links or not any(hasattr(w.options.item_links, "legacy_value") for w in worlds):

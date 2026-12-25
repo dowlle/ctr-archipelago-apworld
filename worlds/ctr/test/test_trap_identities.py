@@ -1,4 +1,4 @@
-"""Trap identities on the wire (issue #307, slot_data schema 18).
+"""Trap identities on the wire (issue #307, slot_data schema 20).
 
 Every seed carries a `trap_identities` block mapping each trap item id to the
 trap's stable key, and native applies a received trap only when that key is
@@ -49,11 +49,11 @@ class TestEmitted(CTRTestBase):
     run_default_tests = False
     options = {"trap_fill_percentage": 50}
 
-    def test_every_seed_carries_the_block_at_schema_18(self):
+    def test_every_seed_carries_the_block_at_schema_20(self):
         sd = self.world.fill_slot_data()
-        self.assertEqual(SLOT_DATA_SCHEMA, 18)
-        self.assertEqual(sd["schema_version"], 18)
-        self.assertEqual(sd["ctr_options"]["schema_version"], 18)
+        self.assertEqual(SLOT_DATA_SCHEMA, 20)
+        self.assertEqual(sd["schema_version"], 20)
+        self.assertEqual(sd["ctr_options"]["schema_version"], 20)
         self.assertEqual(sd["trap_identities"], trap_identities_block(ctrAPWorld.item_name_to_id))
 
     def test_every_drawn_trap_has_an_identity(self):

@@ -3,7 +3,7 @@
 Covers the YAML contract (every accepted family, every refusal), the resolved
 wire for the legacy generator, the AP access rules, behaviour under destination
 shuffle, and the content-plan path (reserved seats, requirement records,
-the schema-18 envelope and the Universal Tracker round trip).
+the schema-20 envelope and the Universal Tracker round trip).
 """
 import copy
 import json
@@ -334,11 +334,11 @@ class TestContentPlan(unittest.TestCase):
         self.assertEqual(cup["mode_gates"][0]["requirement_id"],
                          f"manual:{destinations.BY_KEY['Red Cup'].level_id}")
 
-    def test_schema_18_envelope_and_tracker_round_trip(self):
+    def test_schema_20_envelope_and_tracker_round_trip(self):
         world = self.world()
         wire = json.loads(json.dumps(world.fill_slot_data()))
-        self.assertEqual(wire["schema_version"], 18)
-        self.assertEqual(wire["ctr_options"]["schema_version"], 18)
+        self.assertEqual(wire["schema_version"], 20)
+        self.assertEqual(wire["ctr_options"]["schema_version"], 20)
         other = make_world({}, seed=999, passthrough=wire)
         self.assertEqual(other.ctr_content_plan, world.ctr_content_plan)
         self.assertEqual(other.fill_slot_data(), wire)

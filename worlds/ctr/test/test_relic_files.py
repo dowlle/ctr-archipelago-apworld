@@ -224,6 +224,7 @@ class TestRelicFilesPlan(unittest.TestCase):
             options = toasty_options()
             options["content_pool"]["tracks"]["modes"] = ["trophy", "ctr", "relic"]
             options["item_pool"] = mode_pool()
+            options["relic_time_checks"] = {"sapphire": False, "gold": True, "platinum": True}
             options["content_pool"]["tracks"]["custom"] = [package]
             options["content_pool"]["required_entries"] = [TRACK]
             return make_world(options, seed=3, stop_before="pre_fill")

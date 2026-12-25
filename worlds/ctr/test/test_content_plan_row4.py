@@ -235,6 +235,17 @@ class TestRelicGuard(unittest.TestCase):
         self.assertEqual(pool(world, "Sapphire Relic"), 18)
         self.assertEqual(pool(world, "Gold Relic"), 18)
 
+    def test_independent_tiers_keep_the_guard(self):
+        world = self.guarded(relic_time_checks={"gold": False, "platinum": True})
+        plan = world.ctr_content_plan
+        guarded = occupied(plan)[content_fixed.GEM_PAD]["track_id"]
+        checks = [c for c in plan["checks"] if c["kind"] == "relic"]
+        self.assertEqual(len(checks), 34)
+        self.assertTrue(all(c["owner"] != guarded for c in checks))
+        self.assertEqual({c["routes"][0]["award"] for c in checks}, {"sapphire", "platinum"})
+        self.assertIn(content_plan.RELIC_TIME_FEATURE, plan["required_features"])
+        self.assertTrue(content_plan.validate(plan))
+
     def test_turbo_track_elsewhere_keeps_its_checks(self):
         for seed in range(40):
             world = make_world(options(shuffle_gems=False, **VANILLA), seed=seed)
@@ -357,12 +368,10 @@ class TestGarages(unittest.TestCase):
         pins = dict.fromkeys(content_bosses.BOSS_CODES, "Key")
         key = dict(op="count", item=KEY, count=1)
 
-        class Stuck:
-            random = world.random
         original = content_bosses.draw_requirements
         content_bosses.draw_requirements = lambda *_args: {g: dict(key) for g in range(4)}
         try:
-            out = content_fixed.draw_garages(Stuck, world.ctr_content_plan["bosses"], rows, False, pins, [])
+            out = content_fixed.draw_garages(world.random, world.ctr_content_plan["bosses"], rows, False, pins, [])
         finally:
             content_bosses.draw_requirements = original
         self.assertEqual(content_fixed.stuck_garages(out, rows, pins, []), [])
