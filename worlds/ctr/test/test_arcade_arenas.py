@@ -5,7 +5,7 @@ import unittest
 from Options import OptionError
 from BaseClasses import CollectionState
 from .test_content_plan import make_world, profile_options
-from .. import arena_content as ac
+from .. import arena_content as ac, content_plan
 from ..Locations import CTR_LOCATION_IDS
 
 def arena_options(count=7, pickups=True):
@@ -34,11 +34,21 @@ class TestArcadeArenas(unittest.TestCase):
         self.assertEqual(p['required_features'],['content_plan_v1','crystal_entries_v1','crystal_pickups_v1','arcade_crystals_v1','surface_items_v1','pad_requirements_v1','pad_client_v1'])
 
     def test_added_arena_timers(self):
-        # Decision 6, 2026-10-29: Parking Lot 1:05, Lab Basement 0:50, The North Bowl 1:30 (960 ticks per second).
-        self.assertEqual({lid:ac.TIMERS[lid] for lid in (20,22,24)},{20:62400,22:86400,24:48000})
-        self.assertEqual(ac.TIMERS[20]//960,65)
+        # Parking Lot 1:15 (was 1:05 until 2026-12-26), Lab Basement 0:50, The North Bowl 1:30 (960 ticks per second).
+        self.assertEqual({lid:ac.TIMERS[lid] for lid in (20,22,24)},{20:72000,22:86400,24:48000})
+        self.assertEqual(ac.TIMERS[20]//960,75)
         self.assertEqual(ac.TIMERS[24]//960,50)
         self.assertEqual(ac.TIMERS[22]//960,90)
+
+    def test_older_parking_lot_limit_restores(self):
+        plan=copy.deepcopy(make_world(arena_options()).ctr_content_plan)
+        lot=next(e for e in plan['entries'] if e.get('arena_id')==20)
+        self.assertEqual(lot['time_limit_ticks'],72000)
+        lot['time_limit_ticks']=62400
+        self.assertTrue(content_plan.validate(plan,restoring=True))
+        with self.assertRaises(ValueError):content_plan.validate(plan)
+        lot['time_limit_ticks']=62401
+        with self.assertRaises(ValueError):content_plan.validate(plan,restoring=True)
 
     def test_completion_only_and_retail_only(self):
         o=arena_options(pickups=False)

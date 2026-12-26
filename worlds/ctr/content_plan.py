@@ -3704,7 +3704,9 @@ def _validate(plan, *, restoring=False):
             lid=entry['arena_id']
             require(lid in arena_content.ARENAS and lid not in arena_ids,'unknown or repeated arena')
             arena_ids.add(lid)
-            require(entry['id']==f'entry/arena:{lid}' and entry['target']==20 and entry['time_limit_ticks']==arena_content.TIMERS[lid],
+            require(entry['id']==f'entry/arena:{lid}' and entry['target']==20 and
+                    (entry['time_limit_ticks']==arena_content.TIMERS[lid] or
+                     restoring and entry['time_limit_ticks'] in arena_content.OLD_TIMERS.get(lid,())),
                     'arena metadata mismatch')
             pad_id=next(p['id'] for p in pads.values() if p['entry_id']==entry['id'])
             expected_checks.update({c['location']:c for c in arena_content.checks(entry,pad_id,crystalsanity)})
