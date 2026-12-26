@@ -14,11 +14,12 @@ have no boss encounters yet. The paired native parser reads the same records
 import copy
 import json
 import unittest
+from unittest import mock
 
 from BaseClasses import CollectionState
 from Options import OptionError
 
-from .. import content_global_checks, content_item_pool, content_plan, hit_character, itemsanity
+from .. import content_global_checks, content_item_pool, content_plan, hit_character, itemsanity, sphere0_guard
 from .test_content_plan import make_world
 from .test_track_checks import check_options
 
@@ -121,6 +122,8 @@ class TestItemsanity(unittest.TestCase):
         # One weapon type is seeded early, as on the legacy path.
         self.assertEqual(len(set(world.multiworld.early_items[1]) & set(itemsanity.WEAPONS)), 1)
 
+    # The early items are what is tested, not the first boost a narrow start gets.
+    @mock.patch.object(sphere0_guard, "NARROW_BOOST_CHECKS", 0)
     def test_rules_need_the_weapon_and_turbo_needs_the_first_boost(self):
         world = first_world(global_options(hits=False, progressive_boost="shared_global"), seed=2)
         turbo = world.multiworld.get_location("Itemsanity: Turbo", 1)

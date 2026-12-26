@@ -1392,14 +1392,15 @@ def generate(world):
     what decides it (content_opening), and the best draw stands: no seed is refused
     for this. A plan that fits at once takes no extra draw, so it is unchanged.
 
-    A plan whose start holds no check that can take progression gets its first
-    boost as a start (sphere0_guard.start_opener, A4-82), and the whole draw runs
+    A plan whose start holds no check that can take progression, or only very few
+    checks, gets its first boost as a start (sphere0_guard.start_opener, A4-82 and
+    the ruling of 2026-12-26), and the whole draw runs
     again from the same random state, as if the YAML had asked for that start."""
     from .notices import adjusted
 
     state = world.random.getstate()
     plan = _draw_fitting(world)
-    opener = sphere0_guard.start_opener(world, plan)
+    opener, open_checks = sphere0_guard.start_opener(world, plan)
     if opener:
         world.random.setstate(state)
         starts = dict(world.options.start_inventory_from_pool.value)
@@ -1408,8 +1409,9 @@ def generate(world):
         track_origins._set_slot_option(world.options, "start_inventory_from_pool", starts)
         world.ctr_start_opener = opener
         adjusted(world, "start_opener",
-                 f"Starting items: no check open at the start can hold progression, so the slot starts "
-                 f"with {' and '.join(opener)}.")
+                 "Starting items: " + ("only very few checks are open at the start" if open_checks
+                                       else "no check open at the start can hold progression")
+                 + f", so the slot starts with {' and '.join(opener)}.")
         plan = _draw_fitting(world)
     # Roll only for the final layout. Opening redraws must not consume
     # cosmetic or gameplay modifier seeds for discarded layouts.
@@ -3316,10 +3318,16 @@ def win_kinds(plan):
 
 def set_rules(world):
     world.multiworld.completion_condition[world.player] = predicate(world, world.ctr_content_plan["goal"])
+    set_access_rules(world)
+    add_racer_unlock_placement_rules(world)
+
+
+def set_access_rules(world):
+    """The access rules that need every location to exist. pad_relief builds them
+    again when it drops a racer lock."""
     for check, location, route_tests in getattr(world, "ctr_global_routes", ()):
         content_global_checks.install(world, check, location, route_tests)
     content_global_checks.tiger_temple_door(world)
-    add_racer_unlock_placement_rules(world)
 
 
 def add_racer_unlock_placement_rules(world):
@@ -3329,7 +3337,8 @@ def add_racer_unlock_placement_rules(world):
     on that pad is already out of logic without the racer; this also covers a
     shared check (`wumpa: global`) that the locked pad is one route of, so the
     pad that says "requires X" never glows with X's own unlock. Item links
-    count, as on the legacy path. No rule when no pad is locked."""
+    count, as on the legacy path. No rule when no pad is locked. The rule reads
+    the locks when it is asked, as pad_relief may drop one before the fill."""
     from worlds.generic.Rules import add_item_rule
     plan, player = world.ctr_content_plan, world.player
     locks = {pad["id"]: characters.lock_item_name(plan, pad["racer_lock"])
@@ -3349,7 +3358,9 @@ def add_racer_unlock_placement_rules(world):
         location = world.multiworld.get_location(LOCATION_BY_CODE[check["location"]], player)
         for racer in racers:
             owners = (player,) + characters.racer_link_groups(world.multiworld, player, racer)
-            add_item_rule(location, lambda item, n=racer, o=owners: not (item.name == n and item.player in o))
+            pads = tuple(r["own_pad_id"] for r in check["routes"] if locks.get(r["own_pad_id"]) == racer)
+            add_item_rule(location, lambda item, n=racer, o=owners, ps=pads: not (
+                item.name == n and item.player in o and any(p in world.ctr_racer_locks for p in ps)))
 
 
 def wire(world):

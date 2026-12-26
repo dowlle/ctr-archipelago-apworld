@@ -1218,12 +1218,14 @@ class TestToastyDeckSpots(unittest.TestCase):
         self.assertTrue(_Location(view, "ledge", check).logic_text)
 
     def test_opening_search_can_spend_a_mask_to_open_ledge_boxes(self):
-        from .. import content_opening
+        from .. import content_opening, sphere0_guard
 
         options = self.options(item_box_count=7, itemsanity=True, progressive_boost_blue_fire=False,
                                itemboxsanity=0, wumpasanity="off", wumpa_check="off", lap_completion_checks=False)
         options["content_pool"]["tracks"]["retail"] = []
-        with mock.patch.object(content_plan, "draw_plan", wraps=content_plan.draw_plan) as draws:
+        # The first boost a narrow start gets would draw the plan a second time.
+        with mock.patch.object(sphere0_guard, "NARROW_BOOST_CHECKS", 0), \
+                mock.patch.object(content_plan, "draw_plan", wraps=content_plan.draw_plan) as draws:
             world = make_world(options, seed=0)
         self.assertEqual(sum(bool(c.get("boost_with_mask")) for c in world.ctr_content_plan["checks"]), 4)
         score, target = content_opening.fit(world, world.ctr_content_plan)
