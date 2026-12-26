@@ -18,6 +18,8 @@ ARCADE_DATA = json.loads(pkgutil.get_data(__package__, 'data/arcade_arenas_v1.js
 ARCADE = {row['level_id']: row for row in ARCADE_DATA['arenas']}
 ARENAS = dict(zip(ARENA_LEVELS, CRYSTAL_ARENAS)) | {lid: row['name'] for lid,row in ARCADE.items()}
 TIMERS = dict(zip(ARENA_LEVELS, (79680,81600,76800,115200))) | {lid: row['time_limit_ticks'] for lid,row in ARCADE.items()}
+# Limits of older rooms: Parking Lot had 65 seconds. The tracker still opens those rooms.
+OLD_TIMERS = {20: (62400,)}
 
 def completion_code(level):
     return ARCADE[level]['completion_location'] if level in ARCADE else 35013000+ARENA_LEVELS.index(level)
