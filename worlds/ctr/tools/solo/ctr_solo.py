@@ -1835,7 +1835,7 @@ def installed_tracks(paths: Paths, assets: str, listed=()) -> list:
 CORTEX_FILES = ("cvortex arcade all.lev", "cvortex arcade all.vrm", "cvortex relic.lev", "cvortex relic.vrm")
 
 
-CORTEX_PINS = (("lev", "LEV", 2484904), ("vrm", "VRM", 458808), ("lev", "RELIC_LEV", 2490444), ("vrm", "RELIC_VRM", 458808))
+CORTEX_PINS = (("lev", "LEV", 2484904), ("vrm", "VRM", 458808), ("lev", "RELIC_LEV", 2494240), ("vrm", "RELIC_VRM", 458808))
 
 
 def _cortex_installed(assets: str, loose: LooseTracks | None = None) -> bool:
