@@ -1,5 +1,5 @@
-"""CV1: the bundled Cortex Vortex as a merged mode build (Saphi 1.1.5 main pair,
-1.1.6 relic pair), with the A6-15b crate rulings carried by position."""
+"""CV1: the bundled Cortex Vortex as a merged mode build (both pairs
+Saphi 1.2.0), with the A6-15b crate rulings carried by position."""
 import copy
 import json
 import unittest
@@ -20,21 +20,20 @@ class TestCortexVortexMerged(unittest.TestCase):
     def test_pins_are_distinct_digests(self):
         pins = (cortex_vortex.CORTEX_LEV_SHA256, cortex_vortex.CORTEX_VRM_SHA256,
                 cortex_vortex.CORTEX_RELIC_LEV_SHA256, cortex_vortex.CORTEX_RELIC_VRM_SHA256,
+                cortex_vortex.CORTEX_PREVIOUS_LEV_SHA256, cortex_vortex.CORTEX_PREVIOUS_RELIC_LEV_SHA256,
                 cortex_vortex.CORTEX_LEGACY_LEV_SHA256)
-        self.assertEqual(len(set(pins)), 5)
+        self.assertEqual(len(set(pins)), 7)
         for pin in pins:
             self.assertRegex(pin, r"^[0-9a-f]{64}$")
         self.assertEqual(sanity.CORTEX_LEV_SHA256, cortex_vortex.CORTEX_LEV_SHA256)
 
     def test_rulings_carry_by_position(self):
-        # 1.1.5's weapon and Wumpa crates are the ruled build's crates at the
-        # same places in the same order, so the row is the ruled row re-keyed.
+        # Every bundled main LEV has the ruled build's weapon and Wumpa crates at
+        # the same places in the same order, so its row is the ruled row re-keyed.
         new = sanity.CATALOG[cortex_vortex.CORTEX_LEV_SHA256]
-        old = sanity.CATALOG[cortex_vortex.CORTEX_LEGACY_LEV_SHA256]
-        self.assertEqual(new["lev_sha256"], cortex_vortex.CORTEX_LEV_SHA256)
-        self.assertEqual(old["lev_sha256"], cortex_vortex.CORTEX_LEGACY_LEV_SHA256)
         self.assertEqual(new["counts"], [69, 7, 0])
-        self.assertEqual(dict(new, lev_sha256=None), dict(old, lev_sha256=None))
+        for pin in cortex_vortex.CORTEX_SANITY_PINS:
+            self.assertEqual(sanity.CATALOG[pin], dict(new, lev_sha256=pin))
         # The nine Boost 0 exceptions (weapon 62 to 69, Wumpa crate 1) stay
         # out of the needs table; everything else keeps the Boost 2 floor.
         self.assertEqual(set(map(int, new["needs"]["weapon_crate"])), set(range(1, 62)))
@@ -43,9 +42,9 @@ class TestCortexVortexMerged(unittest.TestCase):
     def test_inventory_follows_the_room(self):
         track = dict(id="cortex_vortex", origin="cortex_vortex", display_name="Cortex Vortex")
         self.assertEqual(sanity.inventory(track)["lev_sha256"], cortex_vortex.CORTEX_LEV_SHA256)
-        legacy = dict(rules_version=4, tracks=[dict(track_id="cortex_vortex",
-                                                    lev_sha256=cortex_vortex.CORTEX_LEGACY_LEV_SHA256)])
-        self.assertEqual(sanity.inventory(track, record=legacy)["lev_sha256"], cortex_vortex.CORTEX_LEGACY_LEV_SHA256)
+        for pin in cortex_vortex.CORTEX_SANITY_PINS:
+            room = dict(rules_version=4, tracks=[dict(track_id="cortex_vortex", lev_sha256=pin)])
+            self.assertEqual(sanity.inventory(track, record=room)["lev_sha256"], pin)
         other = dict(rules_version=4, tracks=[dict(track_id="cortex_vortex", lev_sha256=SAPHI_1_1_2_LEV)])
         self.assertEqual(sanity.inventory(track, record=other)["lev_sha256"], cortex_vortex.CORTEX_LEV_SHA256)
         self.assertEqual(sanity.inventory(track, record=dict(rules_version=1))["lev_sha256"],
@@ -57,20 +56,22 @@ class TestCortexVortexMerged(unittest.TestCase):
             wire = json.loads(json.dumps(world.fill_slot_data()))
             plan = wire["content_plan"]
             self.assertEqual(cortex_row(plan)["lev_sha256"], cortex_vortex.CORTEX_LEV_SHA256)
-            # A room generated before CV1 carries the all-in-one build's pin.
-            older = copy.deepcopy(wire)
-            cortex_row(older["content_plan"])["lev_sha256"] = cortex_vortex.CORTEX_LEGACY_LEV_SHA256
-            with self.subTest(mode=mode, room="before CV1"):
-                self.assertTrue(content_plan.validate(older["content_plan"]))
-                tracker = make_world({}, passthrough=older, stop_before="pre_fill")
-                self.assertEqual(older["content_plan"], tracker.ctr_content_plan)
-            # Same checks, same terms: recomputed from the older row's catalog entry.
-            p = older["content_plan"]
-            recomputed = sanity.checks(p["sanity"], p["tracks"], p["entries"], p["pads"], p["encounters"],
-                                       p.get("capability"), {pkg["id"]: pkg for pkg in p["packages"]})
-            self.assertEqual(recomputed, [c for c in plan["checks"] if c["kind"] in sanity.KINDS])
-            self.assertTrue(any(c["owner"] == "cortex_vortex" for c in recomputed))
-            for digest in (SAPHI_1_1_2_LEV, cortex_vortex.CORTEX_RELIC_LEV_SHA256, "0" * 64):
+            # A room generated on an earlier bundled build carries that build's pin.
+            for pin in (cortex_vortex.CORTEX_PREVIOUS_LEV_SHA256, cortex_vortex.CORTEX_LEGACY_LEV_SHA256):
+                older = copy.deepcopy(wire)
+                cortex_row(older["content_plan"])["lev_sha256"] = pin
+                with self.subTest(mode=mode, room=pin[:8]):
+                    self.assertTrue(content_plan.validate(older["content_plan"]))
+                    tracker = make_world({}, passthrough=older, stop_before="pre_fill")
+                    self.assertEqual(older["content_plan"], tracker.ctr_content_plan)
+                    # Same checks, same terms: recomputed from the older row's catalog entry.
+                    p = older["content_plan"]
+                    recomputed = sanity.checks(p["sanity"], p["tracks"], p["entries"], p["pads"], p["encounters"],
+                                               p.get("capability"), {pkg["id"]: pkg for pkg in p["packages"]})
+                    self.assertEqual(recomputed, [c for c in plan["checks"] if c["kind"] in sanity.KINDS])
+                    self.assertTrue(any(c["owner"] == "cortex_vortex" for c in recomputed))
+            for digest in (SAPHI_1_1_2_LEV, cortex_vortex.CORTEX_RELIC_LEV_SHA256,
+                           cortex_vortex.CORTEX_PREVIOUS_RELIC_LEV_SHA256, "0" * 64):
                 bad = copy.deepcopy(plan)
                 cortex_row(bad)["lev_sha256"] = digest
                 with self.subTest(mode=mode, digest=digest[:8]), self.assertRaises(OptionError):
@@ -78,9 +79,9 @@ class TestCortexVortexMerged(unittest.TestCase):
 
 
 class TestBundledCopy(unittest.TestCase):
-    def package(self, relic=None):
+    def package(self, relic=None, main=cortex_vortex.CORTEX_LEV_SHA256):
         pin = lambda role, sha: {"role": role, "sha256": sha}
-        p = {"content_id": "cortex-vortex", "files": [pin("lev", cortex_vortex.CORTEX_LEV_SHA256),
+        p = {"content_id": "cortex-vortex", "files": [pin("lev", main),
                                                      pin("vrm", cortex_vortex.CORTEX_VRM_SHA256)]}
         if relic:
             p["relic_files"] = [pin("lev", relic[0]), pin("vrm", relic[1])]
@@ -91,6 +92,18 @@ class TestBundledCopy(unittest.TestCase):
         self.assertTrue(cortex_vortex.bundled_copy(self.package(
             (cortex_vortex.CORTEX_RELIC_LEV_SHA256, cortex_vortex.CORTEX_RELIC_VRM_SHA256))))
         self.assertFalse(cortex_vortex.bundled_copy(self.package(("1" * 64, "2" * 64))))
+
+    def test_previous_bundled_pairs_still_count(self):
+        previous = cortex_vortex.CORTEX_PREVIOUS_LEV_SHA256
+        vrm = cortex_vortex.CORTEX_RELIC_VRM_SHA256
+        self.assertTrue(cortex_vortex.bundled_copy(self.package(main=previous)))
+        self.assertTrue(cortex_vortex.bundled_copy(self.package(
+            (cortex_vortex.CORTEX_PREVIOUS_RELIC_LEV_SHA256, vrm), previous)))
+        # A mix of the two builds is neither.
+        self.assertFalse(cortex_vortex.bundled_copy(self.package(
+            (cortex_vortex.CORTEX_RELIC_LEV_SHA256, vrm), previous)))
+        self.assertFalse(cortex_vortex.bundled_copy(self.package(
+            (cortex_vortex.CORTEX_PREVIOUS_RELIC_LEV_SHA256, vrm))))
 
 
 class TestSoloSeesBothPairs(unittest.TestCase):
