@@ -279,8 +279,8 @@ class ctrAPWorld(World):
     def pre_fill(self) -> None:
         """Item links and plando have run (#133 PR 4f): audit the created copies
         and pay for explicit plando items with this world's filler, then open a
-        narrow start (sphere0_guard.bootstrap_start). Solo seeds with manual
-        warp pad rules get a fill check, so a dead end names the rules."""
+        narrow start (sphere0_guard.bootstrap_start, pad_relief.relieve). Solo
+        seeds with manual warp pad rules get a fill check, so a dead end names the rules."""
         # Universal Tracker (issue #29): under a fake generation there is no real
         # fill to protect. Reachability is fixed by the rules reconstructed from
         # slot_data, and the server supplies the real item placements.
@@ -294,6 +294,10 @@ class ctrAPWorld(World):
         # the fill, see sphere0_guard.bootstrap_start.
         from . import sphere0_guard
         sphere0_guard.bootstrap_start(self)
+        # A racer's unlock that fits on no open check drops one racer lock
+        # (ruling 2026-12-26).
+        from . import pad_relief
+        pad_relief.relieve(self)
         # Independent supply never uses automatic progression starts. Manual
         # pad rules still get the solo fill check, so a dead end names them.
         if warp_pad_rules.fixed(self) and len(self.multiworld.worlds) == 1:

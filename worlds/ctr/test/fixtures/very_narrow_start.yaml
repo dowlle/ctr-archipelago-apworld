@@ -1,0 +1,133 @@
+# Nightly sanity YAML 475-0 as seed 353 rolled it, defaults left out. Used by test_start_opener.py.
+game: Crash Team Racing
+requires:
+  version: 0.6.7
+Crash Team Racing:
+  progression_balancing: 83
+  exclude_locations:
+  - Weapon Crates
+  - Wumpa Crates
+  - Loose Wumpa Fruit
+  custom_tracks:
+  - id: package/tv-world/1.1.0
+    content_id: tv-world
+    uuid: 54532a25-e512-53a5-a74e-98a5d74a4c9f
+    revision: 1.1.0
+    display_name: TV World
+    author: Fuzz fixture
+    laps: 3
+    capabilities:
+      time_trial: true
+      arcade: true
+      relic: false
+      ctr_tokens: true
+      wumpa: true
+      super_turbo_pads: true
+      weapon_crates: 19
+      fruit_crates: 9
+      loose_fruit: 0
+      checkpoints: 159
+      ai_nav: true
+    files:
+    - role: lev
+      sha256: e3d765e824a2de96d06d1f34951b6d2ab51c027fb3353c62d8e7086b8ce1e33a
+      bytes: 913816
+      format: ctr-lev
+      format_version: 1
+    - role: vrm
+      sha256: b78491bf70e067e5149814c32a658e8e7ec99932d6c97ed0d5820f6403f456cc
+      bytes: 458808
+      format: ctr-vrm
+      format_version: 1
+    evidence: []
+  cortex_vortex_track: own_pad
+  required_entries:
+  - tv-world
+  cup_count: 18
+  cup_tracks: random_repeats
+  crystal_challenge_count: 6
+  boss_opponent_shuffle: 'true'
+  boss_attack_intensity: relaxed
+  boss_loss_easing: 'false'
+  oxide_attack_profile: all_compatible
+  oxide_goal: disabled
+  oxide_1_optional: optional
+  bosses_required_goal: 1
+  gems_required_goal: 1
+  goal_wumpa: 1403
+  oxide_final_challenge_relic_count: 21
+  pad_placement: vanilla
+  race_mode_order: per_seed
+  adventure_structure: trophy_ctr_combined
+  warppad_unlock_requirements: vanilla
+  two_stage_density: standard
+  racer_locked_pads: 3
+  shuffle_gems: 'false'
+  podium_rungs:
+  - held_3rd
+  cup_only_podium_rungs: 'true'
+  relic_perfect_checks: 'true'
+  progressive_time_crates: 3
+  relic_box_preset: track_balanced
+  relic_box_cycling: 'true'
+  relic_box_cycle_max_interval: '2'
+  lettersanity: items_only
+  track_origin_letters: 'false'
+  cup_sweep_checks: 'true'
+  item_box_count: 50
+  itemboxsanity: 5
+  wumpasanity: both
+  wumpa_shop_slots: 15
+  wumpa_shop_prices: 327
+  wumpa_shop_logic_scale: 207
+  wumpa_shop_progression: excluded
+  wumpa_shop_hints: 'false'
+  trap_fill_percentage: 65
+  trap_weights:
+    icy_road: 4
+    low_gravity: 5
+    forced_usf: 2
+    forced_boost: 4
+    first_person: 3
+    wumpa_wipeout: 4
+    flatten: 4
+    item_reroll: 5
+    forced_use: 4
+    empty_crates: 3
+    weakened_kart: 3
+    boost_blocker: 3
+    wireframe: 2
+    nitro: 4
+    reverse_steering: 3
+    red_potion: 3
+    upside_down: 0
+    mirror_mode: 3
+    warpball_ambush: 3
+    demo_camera: 3
+    clocked_out: 3
+    reverse_camera: 2
+    always_jumping: 2
+    no_drifting: 3
+    rival_surge: 3
+    mud_season: 2
+    limp_mode: 3
+    stuck_steering: 1
+    wumpa_leak: 4
+  progressive_starting_wumpa: 7
+  starting_character: tiny_tiger
+  penta_stats: pal
+  editable_stats: per_character
+  progressive_stats: shared_global
+  progressive_boost: per_character
+  logic_difficulty: easy
+  death_link_send:
+  - weapon_hit
+  deathlink_amnesty: 26
+  warp_pad_item_display: by_reward_type
+  ap_item_type_colors: 'false'
+  pad_hints_wait_for_spoiler: 'false'
+  trap_display: as_progression
+  shop_trap_items: fake_names
+  shop_hints_progression_only: 'true'
+  race_type_selector: productive
+  tracker_pad_launch: 'false'

@@ -12,12 +12,13 @@ parser reads the same records (native tools/test-content-plan-parity.py).
 import copy
 import json
 import unittest
+from unittest import mock
 
 from BaseClasses import CollectionState
 from Options import OptionError
 from worlds.AutoWorld import call_all
 
-from .. import content_capability, content_item_pool, content_plan, custom_packages, progressive_capability
+from .. import content_capability, content_item_pool, content_plan, custom_packages, progressive_capability, sphere0_guard
 from .test_content_plan import make_world
 from .test_custom_packages import UNKNOWN
 from .test_track_checks import check_options
@@ -441,6 +442,8 @@ class TestEarlyBoost(unittest.TestCase):
             out.append((world, sphere0_guard.sphere0_breadth(world)))
         return out
 
+    # The early items are what is tested, not the first boost a narrow start gets.
+    @mock.patch.object(sphere0_guard, "NARROW_BOOST_CHECKS", 0)
     def test_narrow_boost_starts_mark_the_starting_racers_boost(self):
         from .. import sphere0_guard
         seen = {True: 0, False: 0}
@@ -466,6 +469,8 @@ class TestEarlyBoost(unittest.TestCase):
             self.assertFalse(any(n.startswith("Progressive Boost")
                                  for n in world.multiworld.local_early_items.get(1, {})))
 
+    # The early items are what is tested, not the first boost a narrow start gets.
+    @mock.patch.object(sphere0_guard, "NARROW_BOOST_CHECKS", 0)
     def test_second_opener_only_with_racer_locks_and_a_narrow_start(self):
         """Second ruling 2026-10-18: with racer locks as well, a narrow boost
         start also marks the next widest opener early. Wide starts and seeds

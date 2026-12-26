@@ -122,19 +122,20 @@ def sphere0_progression_spots(world) -> int:
 # than give a starting item. Logic, gates and exclusions stay as drawn. A slot
 # with manual warp_pad_rules keeps that rule's own ruling: it is refused with
 # its rules named, and no item is given.
-def _unseen_checks_shut(world, plan) -> bool:
+def _unseen_checks_shut(world, plan, stats=True) -> bool:
     """Are the checks PlanReach does not model surely shut at the start? It
     counts them as shut, so a start it finds empty could still hold one. Stat
     term checks are left to the guard. Itemsanity, Hit Character and Tiger
     Temple door checks need a weapon while Itemsanity is on, so they are shut
     when the slot starts with none; without Itemsanity a Hit check may be open.
     Excluded checks hold no progression, so they never count here. Anything
-    else unseen keeps the grant off: the guard then decides on the real rules."""
+    else unseen keeps the grant off: the guard then decides on the real rules.
+    `stats=False` leaves the stat term checks out of the question."""
     from .content_plan import LOCATION_BY_CODE, starting_counts
     from .itemsanity import WEAPONS
     excluded = set(world.options.exclude_locations.value)
     checks = [check for check in plan["checks"] if LOCATION_BY_CODE.get(check["location"]) not in excluded]
-    if any(check.get("stats") for check in checks):
+    if stats and any(check.get("stats") for check in checks):
         return False
     if not plan.get("global_checks", {}).get("itemsanity"):
         return not any(check["kind"] == "hit" for check in checks)
@@ -142,22 +143,41 @@ def _unseen_checks_shut(world, plan) -> bool:
     return not any(held.get(weapon) for weapon in WEAPONS)
 
 
+# Very narrow starts too (ruling 2026-12-26, after 0.4.0-alpha1). A start with one
+# to NARROW_BOOST_CHECKS open checks can still dead-end AP's fill, most of all when
+# nearly every race also needs a boost: the few checks go to items that open
+# nothing. Measured on one nightly sanity YAML with vanilla requirements: 6
+# FillErrors in 82 seeds without the grant, none in 127 with it. The boost need not
+# open a check by itself here. It is what the next opener needs beside it.
+NARROW_BOOST_CHECKS = 3
+
+
 def start_opener(world, plan):
-    """The boost items a finished plan should start with, () for none. Only when
-    no check open at the start can hold progression, checks have boost ranks,
-    no warp_pad_rules are set, every check the plan model cannot see is shut,
-    a copy is left in the pool, and that copy opens such a check. With separate
-    slide items the first rank can take one of each."""
+    """(the boost items a finished plan should start with, () for none; how many
+    checks were open without them). Only when checks have boost ranks, no
+    warp_pad_rules are set and a copy is left in the pool.
+
+    With no check open that can hold progression, every check the plan model cannot
+    see must be shut too, and the copy has to open such a check. With separate slide
+    items the first rank can take one of each. With one to NARROW_BOOST_CHECKS open,
+    it is the first of the starting racer's boost items, unless the slot starts with
+    one or checks the model cannot see may be open (Hit checks, a starting weapon's)."""
     from . import content_opening
+    from .content_plan import starting_counts
     if not boost_tree.ranked(plan.get("capability")) or world.options.warp_pad_rules.value:
-        return ()
-    if not _unseen_checks_shut(world, plan):
-        return ()
+        return (), 0
     reach = content_opening.plan_reach(world, plan)
-    if reach.room(()):
-        return ()
+    start = reach.room(())
     items = [item for item in reach.boost_items if reach.pool.get(item, 0)]
-    return next((held for held in (*((item,) for item in items), tuple(items)) if held and reach.room(held)), ())
+    if start > NARROW_BOOST_CHECKS or not items:
+        return (), start
+    if start:
+        held = starting_counts(world.options)
+        given = not held.get(reach.boost_items[0]) and _unseen_checks_shut(world, plan, stats=False)
+        return ((items[0],) if given else ()), start
+    if not _unseen_checks_shut(world, plan):
+        return (), start
+    return next((held for held in (*((item,) for item in items), tuple(items)) if held and reach.room(held)), ()), start
 
 
 def openers(world):

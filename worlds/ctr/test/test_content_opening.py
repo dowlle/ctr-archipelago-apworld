@@ -421,6 +421,8 @@ class TestPooledKeyOpening(unittest.TestCase):
         path = Path(__file__).parent / "fixtures" / "row13_shuffled_key_support.yaml"
         return legacy_opening(yaml.safe_load(path.read_text())["Crash Team Racing"], seed=985)
 
+    # The early items are what is tested, not the first boost a narrow start gets.
+    @mock.patch.object(sphere0_guard, "NARROW_BOOST_CHECKS", 0)
     def test_key_cannot_take_the_last_legal_racer_check_in_the_132_track_seed(self):
         # CI content-plan-132-ut run 448 uses the same descriptor catalog as
         # the auxiliary-start fixture. The separate options are its actual roll.
@@ -900,6 +902,8 @@ class TestAuxiliaryOnlyOpening(unittest.TestCase):
         self.assertIs(sphere0_guard._seat_first_win(world, state), state)
         self.assertEqual(self.snapshot(world), before)
 
+    # The early items are what is tested, not the first boost a narrow start gets.
+    @mock.patch.object(sphere0_guard, "NARROW_BOOST_CHECKS", 0)
     def test_itemsanity_start_337034747_opens_a_win_through_early_items(self):
         # 132-track tracker arm, seed 337034747. The start is two Wumpa checks.
         # On main the bootstrap's weapons opened twelve Itemsanity checks and no
@@ -912,6 +916,8 @@ class TestAuxiliaryOnlyOpening(unittest.TestCase):
                          ["Custom Track 108: Reach 10 Wumpa", "Custom Track 127: Reach 10 Wumpa"])
         self.assert_first_win_from_early_items(world, "Progressive Boost", 2)
 
+    # The early items are what is tested, not the first boost a narrow start gets.
+    @mock.patch.object(sphere0_guard, "NARROW_BOOST_CHECKS", 0)
     def test_pickup_start_187121806_opens_a_win_through_early_items(self):
         # Same arm, seed 187121806. On main two Sapphire Relics on the two
         # starting Wumpa checks opened thirteen Cortex Castle pickups and no
