@@ -4,4 +4,4 @@
 COMPAT_VERSION = "0.4.0"
 
 # Human-facing prerelease identity carried in slot data and release packages.
-BUILD_VERSION = "0.4.0-alpha1"
+BUILD_VERSION = "0.4.0-alpha2"
