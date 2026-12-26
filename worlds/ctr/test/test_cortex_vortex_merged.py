@@ -120,6 +120,21 @@ class TestSoloSeesBothPairs(unittest.TestCase):
                 open(os.path.join(folder, name), "wb").close()
             self.assertTrue(ctr_solo._cortex_installed(assets))
 
+    def test_loose_folder_sizes_match_the_pinned_files(self):
+        """LooseTracks looks a file up by size before it hashes it, so a size
+        left behind at a file update hides the installed track."""
+        from ..tools.solo import ctr_solo
+        sizes = {cortex_vortex.CORTEX_LEV_SHA256: 2484904, cortex_vortex.CORTEX_VRM_SHA256: 458808,
+                 cortex_vortex.CORTEX_RELIC_LEV_SHA256: 2494240, cortex_vortex.CORTEX_RELIC_VRM_SHA256: 458808}
+        loose = ctr_solo.LooseTracks("")
+        for (role, name, _size), size in zip(ctr_solo.CORTEX_PINS, sizes.values()):
+            path = name.lower()
+            loose.files.setdefault(("." + role, size), []).append(path)
+            loose.hashes[path] = getattr(cortex_vortex, f"CORTEX_{name}_SHA256")
+        self.assertEqual({getattr(cortex_vortex, f"CORTEX_{name}_SHA256"): size
+                          for _role, name, size in ctr_solo.CORTEX_PINS}, sizes)
+        self.assertTrue(ctr_solo._cortex_installed("", loose))
+
 
 if __name__ == "__main__":
     unittest.main()
