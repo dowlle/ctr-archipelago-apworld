@@ -88,6 +88,7 @@ Crash Team Racing:
   - finish_on_podium
   - held_5th
   relic_perfect_checks: true
+  relic_time_checks: {sapphire: true, gold: true, platinum: true}
   lettersanity: locations_and_items
   cup_sweep_checks: true
   lap_completion_checks: true

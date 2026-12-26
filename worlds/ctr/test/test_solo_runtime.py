@@ -162,6 +162,47 @@ class SoloTestCase(unittest.TestCase):
         return os.path.join(self.client, "solo-runtime", "presets", name)
 
 
+class TestPoolPreview(SoloTestCase):
+    def test_preview_counts_match_generation_without_creating_a_room(self):
+        source = write_yaml(self.work, "one.yaml",
+                            "name: One\ngame: Crash Team Racing\nCrash Team Racing:\n  item_box_count: 0\n")
+        args = ("--yaml", source, "--seed", "421224", "--set", "item_box_count=3")
+        events, code = self.call("preview-pool", *args)
+        self.assertEqual(code, 0, events)
+        row, = last(events)["players"]
+        self.assertTrue(row["ok"], row)
+        self.assertGreater(row["items"], 0)
+        self.assertGreaterEqual(row["locations"], row["items"] + row["reserved"])
+        self.assertFalse(os.path.isdir(os.path.join(self.solo, "rooms")) and
+                         os.listdir(os.path.join(self.solo, "rooms")))
+        events, code = self.call("generate", *args)
+        self.assertEqual(code, 0, events)
+        self.assertEqual(last(events)["locations_total"], row["locations"])
+
+    def test_overflow_is_per_player(self):
+        header = "game: Crash Team Racing\nCrash Team Racing:\n  item_box_count: 0\n"
+        source = write_yaml(self.work, "two.yaml",
+                            "name: One\n" + header + "  progressive_stats: per_character\n"
+                            "  podium_rungs: []\n---\nname: Two\n" + header)
+        events, code = self.call("preview-pool", "--yaml", source, "--seed", "421224")
+        self.assertEqual(code, 0, events)
+        over, fits = last(events)["players"]
+        self.assertTrue(over["ok"] and fits["ok"], events)
+        self.assertGreater(over["items"] + over["reserved"], over["locations"])
+        self.assertLess(fits["items"] + fits["reserved"], fits["locations"])
+
+    def test_invalid_team_has_no_made_up_counts(self):
+        source = write_yaml(self.work, "impossible.yaml",
+                            "name: One\ngame: Crash Team Racing\nCrash Team Racing:\n"
+                            "  team_mode: random_team\n  team_size: 32\n")
+        events, code = self.call("preview-pool", "--yaml", source, "--seed", "421224")
+        self.assertEqual(code, 0, events)
+        row, = last(events)["players"]
+        self.assertFalse(row["ok"], row)
+        self.assertIn("team", row["error"].lower())
+        self.assertNotIn("items", row)
+
+
 class TestBootstrap(SoloTestCase):
     def test_bootstrap_keeps_dependency_updates_disabled(self):
         runtime = os.path.join(self.client, "solo-runtime")
@@ -221,7 +262,10 @@ class TestDescribe(SoloTestCase):
         self.assertEqual(rules["relic_box_preset"]["warn_when"], {"value": "custom"})
         self.assertIn("YAML", rules["relic_box_preset"]["reason"])
         self.assertEqual(rules["relic_box_cycle_behavior"]["visible_when"], {"relic_box_cycling": [True]})
-        self.assertEqual([p["id"] for p in result["presets"]], ["quick", "standard", "full_adventure", "trophy_hunt"])
+        self.assertEqual([p["id"] for p in result["presets"]],
+                         ["quick", "standard", "full_adventure", "relic_mix", "cupsanity",
+                          "custom_chaos", "trophy_hunt", "chaos_adventure"])
+        self.assertEqual(result["presets"][5]["category"], "Special")
         # Solo forces DeathLink off (SOLO_FORCED), so the options screen has no
         # DeathLink row (ruling of 2026-11-02).
         self.assertNotIn("death_link", overlay_names)
@@ -256,7 +300,7 @@ class TestDescribe(SoloTestCase):
                 # A dict is a row as one number row per key (A3-22, trap weights).
                 self.assertEqual(facts[name]["kind"], "dict", name)
             else:
-                self.assertIn(facts[name]["kind"], ("toggle", "choice", "range", "named_range"), name)
+                self.assertIn(facts[name]["kind"], ("toggle", "choice", "text_choice", "range", "named_range"), name)
         # A set is a row only as a checklist (A2-41), a dict only with weight
         # rows (A3-22); lists and other dictionaries never are.
         for name, entry in facts.items():
@@ -288,7 +332,7 @@ class TestDescribe(SoloTestCase):
                 entry = facts[name]
                 if entry["kind"] == "toggle":
                     values = [True, False]
-                elif entry["kind"] == "choice":
+                elif entry["kind"] in ("choice", "text_choice"):
                     values = [c["name"] for c in entry["choices"]]
                 elif entry["kind"] == "set":
                     # Every row alone, none and all, in checklist order.
@@ -296,7 +340,8 @@ class TestDescribe(SoloTestCase):
                     sample = keys if name not in ("start_hints", "start_location_hints") else keys[::max(1, len(keys) // 10)]
                     for value in [[key] for key in sample] + [[], keys]:
                         with self.subTest(option=name, value=value):
-                            self.assertEqual(ctr_solo._canonical(hints[name], value, keys), value)
+                            doc = ctr_solo.apply_overrides({GAME: {}}, None, [name + "=" + json.dumps(value)])
+                            self.assertEqual(ctr_solo._canonical(hints[name], doc[GAME][name], keys, name), value)
                     continue
                 elif entry["kind"] == "dict":
                     # Every weight row at its ends and at the default (A3-22).
@@ -379,8 +424,8 @@ class TestChecklists(SoloTestCase):
         facts = {o["name"]: o for o in result["options"]}
         shown = {n: g["id"] for g in overlay["groups"] for n in g["options"]}
         checklists = overlay["checklists"]
-        self.assertEqual(set(checklists), set(CHECKLIST_SETS) | {"start_hints", "start_location_hints"})
-        groups = {"crystal_arenas": "cups", "podium_rungs": "checks"}
+        self.assertEqual(set(checklists), set(CHECKLIST_SETS) | {"start_hints", "start_location_hints", "relic_time_checks"})
+        groups = {"crystal_arenas": "cups", "podium_rungs": "checks", "relic_time_checks": "checks"}
         for name, rows in checklists.items():
             if name in ("start_hints", "start_location_hints"):
                 continue  # registry-backed names have separate coverage below
@@ -392,7 +437,10 @@ class TestChecklists(SoloTestCase):
                     self.assertIn(len(row), (1, 2), row)
                     self.assertLessEqual(len(row[-1]), 18, "a checklist row must fit beside its mark")
                 option = ctrAPOptions.type_hints[name]
-                if option.valid_keys:
+                if name == "relic_time_checks":
+                    self.assertEqual(keys, ["sapphire", "gold", "platinum"])
+                    self.assertEqual(set(keys), set(option.default))
+                elif option.valid_keys:
                     self.assertEqual(set(keys), set(option.valid_keys))
                 self.assertLessEqual(set(facts[name]["default"]), set(keys))
                 self.assertLessEqual(len(facts[name]["display_name"]), 30)
@@ -711,9 +759,7 @@ game: {GAME}
 
 
 class TestRelicCounts(SoloTestCase):
-    """A4-40: Item Pool is a row in Items and Traps as one number row per Relic
-    tier (the base counts in item_pool.base.relics), so Platinum Time Trials
-    no longer need a hand-written YAML or the Oxide unlock value."""
+    """Relic Counts edits items. The tier checklist controls checks independently."""
 
     def describe(self, *args):
         events, code = self.call("describe", *args)
@@ -740,7 +786,7 @@ class TestRelicCounts(SoloTestCase):
 
     def test_every_preset_starts_at_the_defaults_and_is_unchanged(self):
         from worlds.ctr.content_item_pool import RELIC_DEFAULTS
-        for name in ("quick.yaml", "standard.yaml", "full_adventure.yaml"):
+        for name in ("quick.yaml", "standard.yaml", "full_adventure.yaml", "relic_mix.yaml"):
             values = self.describe("--yaml", self.preset(name))["values"]
             self.assertEqual(values["item_pool"], RELIC_DEFAULTS, name)
             with open(self.preset(name), encoding="utf-8") as handle:
@@ -798,9 +844,7 @@ game: {GAME}
                 ctr_solo.apply_overrides({GAME: bad}, None, ['item_pool={"platinum": 4}'])
             self.assertEqual(caught.exception.kind, "option", bad)
 
-    def test_platinum_on_the_screen_gives_platinum_time_trials(self):
-        """The report: with the screen's table, Platinum Time Trial checks
-        appear on as many Relic Races as the count, and without it none do."""
+    def test_platinum_checks_and_items_are_independent(self):
         import yaml
         from worlds.ctr import ctrAPWorld
 
@@ -821,8 +865,15 @@ game: {GAME}
         self.assertNotIn("item_pool", section)
         table = {"sapphire": 18, "gold": 18, "platinum": 6}
         six, section = platinum_checks("--set", "item_pool=" + json.dumps(table), seed="20261111")
-        self.assertEqual(six, 6)
+        self.assertEqual(six, 0)
         self.assertEqual(section["item_pool"], {"base": {"relics": table}})
+        count, section = platinum_checks("--set", 'relic_time_checks=["sapphire","gold","platinum"]', seed="20261112")
+        self.assertGreater(count, 0)
+        self.assertNotIn("item_pool", section)
+        self.assertEqual(section["relic_time_checks"], dict(sapphire=True, gold=True, platinum=True))
+        self.assertEqual(self.describe()["values"]["relic_time_checks"], ["sapphire", "gold"])
+        self.assertEqual(self.describe("--yaml", self.preset("trophy_hunt.yaml"))["values"]["relic_time_checks"],
+                         ["sapphire", "gold", "platinum"])
 
     def test_the_oxide_value_without_platinum_is_refused_naming_item_pool(self):
         """The Oxide unlock value does not add Platinum Relics by itself: with
@@ -1031,6 +1082,11 @@ class TestPresets(SoloTestCase):
             with self.subTest(preset=preset["id"]):
                 events, code = self.call("generate", "--yaml", self.preset(preset["file"]), "--name", "Solo",
                                          "--stamp-requires", "--preset", preset["id"])
+                if preset["id"] == "custom_chaos":
+                    # The positive path needs an installed library. See test_custom_chaos_solo.
+                    self.assertNotEqual(code, 0)
+                    self.assertIn("Custom Chaos", last(events)["message"])
+                    continue
                 self.assertEqual(code, 0, events)
                 result = last(events)
                 self.assertEqual(result["event"], "result", result)
@@ -1129,6 +1185,51 @@ class TestCustomTracks(SoloTestCase):
         events, code = self.call(*args)
         self.assertNotEqual(code, 0, events)
         self.assertEqual(last(events)["kind"], "track")
+
+    def test_track_folders_of_a_client_without_packages(self):
+        """--track-folders: one folder per track with its files directly inside."""
+        loop = self.install("fixture-loop", "2.1", "Fixture Loop")
+        original = os.path.join(self.assets, "tracks", "fixture-loop", "original")
+        folder = os.path.join(self.assets, "tracks", "Any Name")
+        os.rename(original, folder)
+        self.assertEqual(self.tracks(), [])
+
+        def tracks():
+            events, code = self.call("--track-folders", "tracks", "--assets", self.assets)
+            self.assertEqual(code, 0, events)
+            return [t["id"] for t in last(events)["tracks"]]
+
+        self.assertEqual(tracks(), [loop["id"]])
+        events, code = self.call("--track-folders", "generate", "--yaml", self.preset("standard.yaml"),
+                                 "--assets", self.assets, "--track", loop["id"], "--name", "AppieCTR", "--seed", "20261222")
+        self.assertEqual(code, 0, events)
+        again = ("--track-folders", "regenerate", "--room", last(events)["room_id"], "--assets", self.assets)
+        events, code = self.call(*again)
+        self.assertEqual(code, 0, events)
+        # A folder the player switched off is not installed.
+        open(os.path.join(folder, ".ctr-disabled"), "wb").close()
+        self.assertEqual(tracks(), [])
+        events, code = self.call(*again)
+        self.assertEqual((code, last(events)["kind"]), (2, "track"))
+        os.remove(os.path.join(folder, ".ctr-disabled"))
+        # Same size, other bytes.
+        with open(os.path.join(folder, "b-2.1.vrm"), "r+b") as handle:
+            first = handle.read(1)[0]
+            handle.seek(0)
+            handle.write(bytes([first ^ 0xFF]))
+        self.assertEqual(tracks(), [])
+
+    def test_hosted_yaml_names_a_track_the_client_found_on_saphi(self):
+        loop = self.install("fixture-loop", "2.1", "Fixture Loop")
+        paths = ctr_solo.Paths(self.work, self.solo, "", "")
+        paths.ensure()
+        with self.assertRaisesRegex(ctr_solo.SoloError, "no known public source"):
+            ctr_solo.save_room_yaml(paths, self.assets, [loop["id"]], [], "AppieCTR")
+        loop["evidence"] = [dict(capability="download", file_hashes=[f["sha256"] for f in loop["files"]],
+                                 verifier="projectsaphi", revision=1, level="structural")]
+        with open(os.path.join(self.descriptors, "fixture-loop__2.1.json"), "w", encoding="utf-8") as handle:
+            json.dump(loop, handle)
+        self.assertTrue(ctr_solo.save_room_yaml(paths, self.assets, [loop["id"]], [], "AppieCTR"))
 
     def test_tizi_madness_is_unavailable_for_new_seeds(self):
         from unittest.mock import patch
@@ -1632,7 +1733,7 @@ class TestCustomTracks(SoloTestCase):
         descriptor["files"][1]["sha256"] = cortex_vortex.CORTEX_VRM_SHA256
         doc = {GAME: dict(custom_tracks=[descriptor], required_entries=["cortex-vortex"],
                           track_modes={alias: ["trophy"]})}
-        paths = SimpleNamespace(tracks=self.work)
+        paths = SimpleNamespace(tracks=self.work, track_folders=False, presets=PRESETS)
         with patch.object(ctr_solo, "installed_tracks", return_value=[
                 {"id": descriptor["id"], "descriptor": descriptor}]), \
                 patch.object(ctr_solo, "_cortex_installed", return_value=True), \
@@ -2108,8 +2209,11 @@ class TestCustomTracks(SoloTestCase):
         self.assertEqual(section["custom_tracks"], [loop, hill])
         self.assertEqual(section["required_entries"], ["fixture-hill"])
         self.assertEqual(section["death_link"], "off")
-        self.assertEqual(section["item_box_count"], 0)
-        self.assertEqual(sorted(section), ["custom_tracks", "death_link", "death_link_send", "item_box_count", "itemboxsanity", "required_entries", "wumpasanity"])
+        self.assertEqual(section["item_box_count"], 3)
+        with open(self.preset("standard.yaml"), encoding="utf-8") as preset:
+            expected = yaml.safe_load(preset)[GAME]
+        self.assertEqual(section, dict(expected, custom_tracks=[loop, hill], required_entries=["fixture-hill"],
+                                       death_link_send=["follow_death_link"]))
         self.assertEqual(section["itemboxsanity"], 0)
         self.assertEqual(section["wumpasanity"], "off")
         # Its tracks are listed afterwards even without the descriptor files.
@@ -2117,7 +2221,7 @@ class TestCustomTracks(SoloTestCase):
         self.assertEqual(sorted(t["source"] for t in self.tracks()), ["room", "room"])
 
     def test_every_start_takes_one_and_two_tracks_and_a_guaranteed_pad(self):
-        """Probe matrix of round 2 decision 5: the four presets and two
+        """Probe the presets with standalone pads and two
         imported YAMLs (with and without their own content), seeds 1 and 2."""
         import yaml
         loop = self.install("fixture-loop", "2.1", "Fixture Loop")
@@ -2126,7 +2230,8 @@ class TestCustomTracks(SoloTestCase):
             {"name": "Imported", "game": GAME, GAME: dict(oxide_goal="any_percent", death_link="off",
                                                           itemsanity=True, accessibility="full")}))
         planned = self.yaml_with_content("planned.yaml")
-        starts = [self.preset(n) for n in ("quick.yaml", "standard.yaml", "full_adventure.yaml", "trophy_hunt.yaml")] + [plain, planned]
+        starts = [self.preset(n) for n in ("quick.yaml", "standard.yaml", "full_adventure.yaml", "trophy_hunt.yaml",
+                                           "relic_mix.yaml", "chaos_adventure.yaml")] + [plain, planned]
         picks = (([loop], []), ([loop], [loop]), ([loop, hill], [hill]), ([loop, hill], [loop, hill]))
         for source in starts:
             for picked, guaranteed in picks:
@@ -2387,6 +2492,12 @@ class TestServe(SoloTestCase):
                          "locations_total": room["locations_total"], "goal": False, "checks_done": 0}])
         events, code = self.call("serve", "--room", room["room_id"], "--player", "Missing")
         self.assertEqual((code, last(events)["kind"]), (2, "player"))
+        for field in ("slot", "slot_id", "locations_total"):
+            changed = dict(meta)
+            del changed[field]
+            ctr_solo.write_json_atomic(path, changed)
+            events, code = self.call("serve", "--room", room["room_id"], "--player", "Missing")
+            self.assertEqual((code, last(events)["kind"]), (2, "room"))
 
     def generate_room(self) -> dict:
         events, code = self.call("generate", "--yaml", self.preset("standard.yaml"), "--name", "Solo")
@@ -2682,11 +2793,32 @@ class TestServe(SoloTestCase):
         self.assertEqual(last(events)["kind"], "exists")
 
 
-class TestImportRoom(SoloTestCase):
+class TestRoomFacts(unittest.TestCase):
+    def test_room_facts_revalidate_archive(self):
+        from unittest.mock import patch
+        from NetUtils import NetworkSlot, SlotType
+        wire = {"content_plan": {}, "schema_version": 20, "ctr_options": {"schema_version": 20, "content_plan": True}}
+        data = {"slot_info": {i: NetworkSlot(f"CTR{i}", GAME, SlotType.player) for i in (1, 2)},
+                "slot_data": {1: wire, 2: json.loads(json.dumps(wire))}, "seed_name": "same"}
+        meta = ctr_solo.room_facts(data)
+        with patch.object(ctr_solo, "room_file_path", return_value="sample"), patch.object(ctr_solo, "read_multidata", return_value=data):
+            verify = ctr_solo.verify_room_players
+            self.assertEqual(verify(".", meta), meta["slots"])
+            for change in (dict(room_schema=19), dict(slots=meta["slots"][:1]), dict(seed_name="other")):
+                with self.assertRaises(ctr_solo.SoloError):
+                    verify(".", dict(meta, **change))
+            second = data["slot_data"][2]
+            for outer, inner, reason in ((18, 18, "0.3.0"), (19, 19, "0.3.0"), (20, 19, "inconsistent"),
+                                         (21, 21, "unsupported"), (20, 20.0, "inconsistent")):
+                second["schema_version"], second["ctr_options"]["schema_version"] = outer, inner
+                with self.assertRaisesRegex(ctr_solo.SoloError, reason):
+                    verify(".", meta)
+
     def test_player_limit_and_item_link_groups(self):
         from NetUtils import NetworkSlot, SlotType
         slots = {i: NetworkSlot(f"CTR{i}", GAME, SlotType.player) for i in range(1, 5)}
-        data = {"slot_info": slots, "slot_data": {i: {"content_plan": {}} for i in slots}}
+        data = {"slot_info": slots, "slot_data": {i: {"content_plan": {}, "schema_version": 20,
+                "ctr_options": {"schema_version": 20, "content_plan": True}} for i in slots}}
         slots[5] = NetworkSlot("Linked racers", GAME, SlotType.group, (1, 2))
         self.assertEqual(len(ctr_solo.room_facts(data)["slots"]), 4)
         slots[5] = NetworkSlot("Too many", GAME, SlotType.player)
@@ -2699,6 +2831,8 @@ class TestImportRoom(SoloTestCase):
             ctr_solo.room_facts(data)
         self.assertEqual(raised.exception.kind, "game")
 
+
+class TestImportRoom(SoloTestCase):
     def test_a_room_without_a_content_plan_is_refused(self):
         import pickle
         import zipfile

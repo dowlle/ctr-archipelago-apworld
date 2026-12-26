@@ -23,7 +23,7 @@ from typing import Dict, Iterable, Mapping, Set
 
 from BaseClasses import ItemClassification
 
-from . import characters, lettersanity, progressive_capability as pc
+from . import characters, custom_racers, lettersanity, progressive_capability as pc, skins
 from .cortex_vortex import LETTER_ITEM_DATA as CORTEX_VORTEX_LETTER_ITEM_DATA
 from .custom_lettersanity import CUSTOM_LETTER_ITEM_DATA
 from .named_tracks import NAMED_TRACK_ITEM_DATA
@@ -42,7 +42,10 @@ def build_item_name_groups(item_data_by_name: Mapping[str, Mapping]
                            ) -> Dict[str, Set[str]]:
     """The #536 groups, from the merged `{item name: item data}` table."""
     groups: Dict[str, Set[str]] = {
-        "Characters": {characters.unlock_item_name(c) for c in pc.ROSTER},
+        "Characters": {characters.unlock_item_name(c, combined) for c in pc.ROSTER + custom_racers.NAMES
+                       for combined in (False, True)},
+        "Rivals": set(custom_racers.RIVAL_ITEMS),
+        "Skins": set(skins.NAMES),
         "Stats": set(pc.SHARED_STAT_NAME.values()),
         "CTR Letters": letter_item_names(),
         "Ignore Ground Types": {n for n in item_data_by_name
@@ -52,9 +55,12 @@ def build_item_name_groups(item_data_by_name: Mapping[str, Mapping]
         n for n, row in item_data_by_name.items()
         if row["classification"] == ItemClassification.filler
         and n not in groups["Ignore Ground Types"]}
-    for character in pc.ROSTER:
+    for character in pc.ROSTER + custom_racers.NAMES:
         stats = set(pc.STAT_NAME_BY_CHARACTER[character].values())
-        groups[f"{character} Stats"] = stats
+        # The general places have no group of their own: its name could not
+        # follow the racer's name in a room.
+        if character in pc.ROSTER + custom_racers.INDEX_NAMES:
+            groups[f"{character} Stats"] = stats
         groups["Stats"] |= stats
     for name, members in groups.items():
         if not members:

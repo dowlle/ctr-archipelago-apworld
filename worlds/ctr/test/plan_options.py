@@ -120,6 +120,9 @@ def plan_options(options):
         if key in out:
             relics = out.setdefault("item_pool", {}).setdefault("base", {}).setdefault("relics", {})
             relics[tier] = out.pop(key)
+            # Historical test scenarios used a zero count to turn off a
+            # tier. Express that intent explicitly in the new option too.
+            out.setdefault("relic_time_checks", {}).setdefault(tier, bool(relics[tier]))
     out.pop("boss_encounter_repeats", None)
     if out.get("death_link") == "any_hit":
         out["death_link"] = "mask_reset"

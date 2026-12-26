@@ -254,9 +254,9 @@ class TestPlanReach(unittest.TestCase):
         locked = [pad["id"] for pad in plan["pads"] if pad["racer_lock"] is not None]
         self.assertTrue(locked)
         for _code, _spot, _floor, routes in reach.checks:
-            for _own, _later, route, _need, boost in routes or ():
+            for _own, _later, route, spend in routes or ():
                 if route["own_pad_id"] in locked:
-                    self.assertNotEqual(boost, reach.code[start])
+                    self.assertNotIn(reach.code[start], dict(spend))
 
     def test_it_reads_a_fixed_first_key(self):
         self.assert_matches(TIGHT, range(3))
@@ -296,6 +296,30 @@ class TestFirstKeyCapacity(unittest.TestCase):
 
 
 class TestCostedFixedKeyCapacity(unittest.TestCase):
+    def test_capacity_and_victory_share_one_sweep_per_inventory_and_garage(self):
+        reach = object.__new__(content_opening.PlanReach)
+        reach._held = tuple
+        reach._spots = len
+        reach._sweep = mock.Mock(return_value=set(range(content_opening.KEY_SLACK)))
+        # Demand and capacity probes for the same inventory must not redo
+        # the route traversal. A different garage has a fresh Key allowance.
+        for attempts, code in enumerate((1, 2), 1):
+            room = reach._garage_room({"completion_location": code}, {}, (), ())
+            self.assertEqual(room, content_opening.KEY_SLACK)
+            self.assertEqual(reach._sweep.call_count, attempts)
+
+    def test_unreachable_fixed_key_stops_the_minimum_search(self):
+        with mock.patch.object(content_opening.PlanReach, "key_slack", return_value=12):
+            world = make_world(self.options("letters"), seed=170, stop_before="pre_fill")
+        reach = self.reach(world)
+        base, pins = reach.base, reach.pins
+        self.assertGreater(sum(item == reach.code["Key"] for item in pins.values()), 1)
+        with mock.patch.object(reach, "_garage_room", return_value=-1) as score:
+            self.assertEqual(reach.key_slack(), -1)
+            score.assert_called_once()
+        self.assertIs(reach.base, base)
+        self.assertIs(reach.pins, pins)
+
     def test_actual_vanilla_letter_prefix_failure_fills_and_reaches_all_checks(self):
         path = Path(__file__).parent / "fixtures" / "row13_vanilla_sequential_letters.yaml"
         options = yaml.safe_load(path.read_text())["Crash Team Racing"]

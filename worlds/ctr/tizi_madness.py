@@ -130,15 +130,19 @@ class MaskGates:
       Mask from the first Tizi Madness leg on, because a leg also needs every
       earlier leg finished; a route of the whole cup (no leg) needs it when
       any leg is Tizi Madness. Earlier legs on other tracks stay free.
+    - The Final Challenge's second race makes no route, so only its win waits.
     """
 
     def __init__(self, plan):
-        self.regions, self.cups, self.legs = set(), set(), set()
+        self.regions, self.cups, self.legs, self.finals = set(), set(), set(), set()
         if not plan.get("global_checks", {}).get("itemsanity"):
             return
         tracks = tizi_track_ids(plan)
         if not tracks:
             return
+        from . import final_challenge
+        if final_challenge.second_leg(plan) in tracks:
+            self.finals.add(final_challenge.ENTRY)
         for entry in plan.get("entries", ()):
             legs = entry.get("legs")
             if legs is None:
@@ -151,14 +155,14 @@ class MaskGates:
                 self.legs.update(leg["id"] for leg in legs[first:])
 
     def __bool__(self):
-        return bool(self.regions or self.cups)
+        return bool(self.regions or self.cups or self.finals)
 
     def region(self, entry_id):
         return entry_id in self.regions
 
     def cup(self, entry_id):
         """A cup with a Tizi Madness leg: its whole-cup checks need the Mask."""
-        return entry_id in self.cups
+        return entry_id in self.cups or entry_id in self.finals
 
     def opens_on(self, entry_id):
         """Does the first race of this entry need the Mask: a track pad or
@@ -170,7 +174,7 @@ class MaskGates:
 
     def route(self, route):
         if route.get("entry_id") not in self.cups:
-            return False
+            return route.get("entry_id") in self.finals and route.get("award") == "win"
         leg = route.get("leg_id")
         return leg in self.legs if leg is not None else True
 

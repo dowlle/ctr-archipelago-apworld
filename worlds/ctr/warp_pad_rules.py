@@ -56,18 +56,18 @@ def _fail(message: str):
     raise OptionError("CTR warp_pad_rules: " + message)
 
 
-def _unknown_pad(name: str):
+def _unknown_pad(name: str, fail=_fail):
     norm = _norm(name)
     if norm.endswith(" warp pad") and norm[:-len(" warp pad")] in _pad_names():
-        _fail(f"{name!r}: write the pad name without 'Warp Pad' "
-              f"({_pad_names()[norm[:-len(' warp pad')]]!r}).")
+        fail(f"{name!r}: write the pad name without 'Warp Pad' "
+             f"({_pad_names()[norm[:-len(' warp pad')]]!r}).")
     if norm in {_norm(d.garage) for d in destinations.DESTINATIONS if d.garage}:
-        _fail(f"{name!r} is a boss garage; this option sets hub warp pads only.")
+        fail(f"{name!r} is a boss garage; this option sets hub warp pads only.")
     if norm == _norm(destinations.CORTEX_VORTEX):
-        _fail("'Cortex Vortex' has no warp pad of its own; name the pad that "
-              "hosts it.")
-    _fail(f"{name!r} is not a warp pad. Pads: "
-          + ", ".join(d.key for d in destinations.DESTINATIONS) + ".")
+        fail("'Cortex Vortex' has no warp pad of its own; name the pad that "
+             "hosts it.")
+    fail(f"{name!r} is not a warp pad. Pads: "
+         + ", ".join(d.key for d in destinations.DESTINATIONS) + ".")
 
 
 def parse(raw) -> Dict[str, Rule]:

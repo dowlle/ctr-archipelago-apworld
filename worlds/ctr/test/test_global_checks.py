@@ -244,11 +244,61 @@ class TestHitCharacter(unittest.TestCase):
         self.assertEqual(fake_crash.can_reach(state), win.can_reach(state))
 
     def test_itemsanity_adds_the_hit_method(self):
+        from NetUtils import convert_to_base_types
         world = first_world(global_options(retail=[3, 16, 4], stages="single"), seed=5)
-        crash = world.multiworld.get_location("Hit Crash Bandicoot", 1)
-        keys = ["Key"] * 4
-        self.assertFalse(crash.can_reach(state_with(world, *keys, "Turbo", "Mask")))
-        self.assertTrue(crash.can_reach(state_with(world, *keys, "Missile x3")))
+        wire = world.fill_slot_data()
+        tracker = make_world({}, seed=999, passthrough=convert_to_base_types(wire))
+        self.assertEqual(tracker.fill_slot_data(), wire)
+        for source in (world, tracker):
+            crash = source.multiworld.get_location("Hit Crash Bandicoot", 1)
+            keys = ["Key"] * 4
+            self.assertFalse(crash.can_reach(state_with(source, *keys, "Turbo", "N. Tropy Clock")))
+            for weapon in itemsanity.WEAPONS:
+                with self.subTest(weapon=weapon, tracker=source is tracker):
+                    state = state_with(source, *keys, weapon)
+                    self.assertEqual(crash.can_reach(state), weapon not in ("Turbo", "N. Tropy Clock"))
+
+    def test_tracker_preserves_legacy_hit_gate(self):
+        world = first_world(global_options(retail=[3, 16, 4], stages="single"), seed=5)
+        wire = world.fill_slot_data()
+        rows = wire["win_logic"]["checks"]
+        old_ids = [35010096, 35010097, 35010104, 35010105]
+        for check in wire["content_plan"]["checks"]:
+            if check["kind"] == "hit":
+                rule = rows[str(check["location"])]["rule"]
+                gate = rule[1] if rule[0] == "all" else rule
+                self.assertEqual(gate[:3], ["items", "sum", 1])
+                self.assertEqual(len(gate[3]), 9)
+                gate[3] = old_ids
+        for hints in (True, False):
+            with self.subTest(hints=hints):
+                if not hints:
+                    del wire["win_logic"]
+                tracker = make_world({}, seed=999, passthrough=wire)
+                crash = tracker.multiworld.get_location("Hit Crash Bandicoot", 1)
+                keys = ["Key"] * 4
+                for weapon in itemsanity.WEAPONS:
+                    state = state_with(tracker, *keys, weapon)
+                    self.assertEqual(crash.can_reach(state), tracker.item_name_to_id[weapon] in old_ids)
+                self.assertEqual(tracker.fill_slot_data()["win_logic"]["checks"], rows)
+
+    def test_tracker_reads_only_the_targets_mandatory_weapon_gate(self):
+        world = first_world(global_options(retail=[3, 16, 4], stages="single"), seed=5)
+        wire = world.fill_slot_data()
+        rows = wire["win_logic"]["checks"]
+        row = rows["35025000"]
+        gate = row["rule"]
+        gate[3].reverse()
+        world.multiworld.re_gen_passthrough = {world.game: wire}
+        for rule, expanded in ((gate, True), (["all", True, gate], True),
+                               (["any", False, gate], False),
+                               (["items", "sum", 2, gate[3]], False),
+                               (["items", "sum", 1, gate[3][:-1] + [gate[3][0]]], False),
+                               (["items", "sum", 1, gate[3] + [35010095]], False)):
+            with self.subTest(rule=rule):
+                row["rule"] = rule
+                self.assertEqual("TNT" in hit_character.hit_methods_for(world, 35025000), expanded)
+                self.assertIn("TNT", hit_character.hit_methods_for(world, 35025001))
 
     def test_locked_racers_may_sit_on_global_checks(self):
         # Global checks glow on no pad and route from every race, so the

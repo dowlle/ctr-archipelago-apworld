@@ -49,7 +49,10 @@ RACERS = (
 )
 CHAINS = ("Progressive Top Speed", "Progressive Acceleration",
           "Progressive Turning")
-STAT_ITEMS = (*CHAINS, *(f"{chain} ({racer})" for racer in RACERS
+# Custom racers: the indexed ones, then the 64 general places.
+INDEXED = ("Emperor Velo XVII",)
+CUSTOM = (*INDEXED, *(f"Custom Racer {n}" for n in range(1, 65)))
+STAT_ITEMS = (*CHAINS, *(f"{chain} ({racer})" for racer in RACERS + CUSTOM
                          for chain in CHAINS))
 
 EXPECTED_GROUPS = {
@@ -71,20 +74,23 @@ EXPECTED_GROUPS = {
         # the alpha3 data package (ruled 2026-11-06)
         "Always Jumping", "No Drifting", "Rival Surge", "Mud Season",
         "Limp Mode", "Stuck Steering", "Wumpa Leak",
+        "Classic GTA", "Wrong Kart Game", "Tilt Panic",
     },
     "Itemsanity Weapons": set(ITEM_NAMES),
     # --- #536. Written out, not imported: the registries build these.
-    "Characters": set(RACERS),
+    "Characters": {name for racer in RACERS + CUSTOM for name in (racer, f"Progressive {racer}")},
+    "Rivals": {f"Rival: {racer}" for racer in CUSTOM},
+    "Skins": {f"Skin: Custom Skin {n}" for n in range(1, 65)},
     "Stats": set(STAT_ITEMS),
     "CTR Letters": set(),  # membership: test_ctr_letters_is_every_letter_item
     "Filler": {"Wumpa Fruit", "Small Wumpa Bundle", "Big Wumpa Bundle",
-               "Reserve Top-Up", "Joe Mama"},
+               "Reserve Top-Up", "Joe Mama", *(f"Skin: Custom Skin {n}" for n in range(1, 65))},
     # Character looks (JL2): one filler item per look.
     "Character Looks": {"Joe Mama"},
     "Ignore Ground Types": {"Ignore Grass", "Ignore Dirt", "Ignore Snow",
                             "Ignore Water", "Ignore Ice", "Ignore Sand"},
     **{f"{racer} Stats": {f"{chain} ({racer})" for chain in CHAINS}
-       for racer in RACERS},
+       for racer in RACERS + INDEXED},
 }
 
 
@@ -115,10 +121,10 @@ class TestItemGroups(CTRTestBase):
 
     def test_group_sizes(self) -> None:
         groups = self.world.item_name_groups
-        self.assertEqual(len(groups["Characters"]), 16)
-        self.assertEqual(len(groups["Stats"]), 51)
+        self.assertEqual(len(groups["Characters"]), 2 * (16 + 65))
+        self.assertEqual(len(groups["Stats"]), 51 + 65 * 3)
         self.assertEqual(len(groups["Ignore Ground Types"]), 6)
-        for racer in RACERS:
+        for racer in RACERS + INDEXED:
             self.assertEqual(len(groups[f"{racer} Stats"]), 3)
 
     def test_filler_group_is_the_filler_classified_items(self) -> None:

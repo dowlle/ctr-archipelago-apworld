@@ -23,8 +23,10 @@ ENCOUNTERS. One record per encounter (implementation packet, `Encounter`):
     shuffle (#169 tiers 2 and 3, job J11) the garage races a drawn racer
     and a composed kit, see the section at the end of this module;
   * N. Oxide's two encounters in the Oxide garage, `encounter/garage:4/0` on
-    Oxide Station and `encounter/garage:4/1` on `oxide_final_track` (Cortex
-    Vortex by default), unless `oxide_goal` is `disabled`.
+    `oxide_challenge_track` (Oxide Station by default) and
+    `encounter/garage:4/1` on `oxide_final_track` (Cortex Vortex by default),
+    unless `oxide_goal` is `disabled`. The Final Challenge's field, its second
+    race and its weapons are final_challenge.py's.
 
 Each encounter names a `boss_race` entry (`entry/boss:<g>/<index>`: the venue
 track, its three laps and the opponent with the retail driving profile and
@@ -100,10 +102,9 @@ room's garage, Oxide and goal code from it (ap_content_plan_impl.hpp).
 """
 from Options import OptionError
 
-from . import boss_track_shuffle, content_item_pool, destinations, logic_terms
+from . import boost_tree, boss_track_shuffle, content_item_pool, destinations, logic_terms
 from .content_capability import finish_boost
 from .Locations import CTR_LOCATION_IDS
-from .Options import final_chaos
 from .content_cups import LEG_RETAIL_IDS
 from .usf_finish import FIRST_BOOST_COUNT
 
@@ -232,18 +233,22 @@ def settings(world):
                   track_shuffle=shuffle, repeats=False)
     record.update(encounter_settings(world, oxide))
     # The chaos Final Challenge needs the race it changes; off is no key, so
-    # every other plan keeps its wire.
-    if oxide and final_chaos(o.oxide_final_track):
+    # every other plan keeps its wire. final_challenge.draw replaces the key
+    # when the room asks for more.
+    from . import final_challenge
+    if oxide and final_challenge.field(o) == final_challenge.CHAOS:
         record[CHAOS_KEY] = True
     return record
 
 
 def check_settings(record):
     """Shape and values of a plan's `bosses` record."""
-    if not isinstance(record, dict) or set(record) - {CHAOS_KEY} not in (set(RECORD_KEYS), set(RECORD_KEYS + ENCOUNTER_KEYS)):
+    if not isinstance(record, dict) or set(record) - {CHAOS_KEY, "final"} not in (set(RECORD_KEYS), set(RECORD_KEYS + ENCOUNTER_KEYS)):
         error("bosses must be a mapping of exactly " + ", ".join(RECORD_KEYS) + ", plus "
               + ", ".join(ENCOUNTER_KEYS) + " together when an opponent, kit or N. Oxide profile is drawn, plus "
-              + CHAOS_KEY + " on a chaos Final Challenge.")
+              + CHAOS_KEY + " on a chaos Final Challenge, or final on any other changed one.")
+    if "final" in record and (CHAOS_KEY in record or record["oxide_goal"] == GOAL_DISABLED):
+        error("bosses.final needs N. Oxide's races (oxide_goal not disabled) and replaces bosses.final_chaos.")
     if CHAOS_KEY in record and (record[CHAOS_KEY] is not True or record["oxide_goal"] == GOAL_DISABLED):
         error("bosses.final_chaos is true when present, and needs N. Oxide's races (oxide_goal not disabled).")
     goal, bosses = record["oxide_goal"], record["bosses_required"]
@@ -416,12 +421,13 @@ def garage_band(level, depth, supply):
     return lo, hi
 
 
-def garage_options(by_name, garage, level):
+def garage_options(by_name, garage, level, least_keys=None):
     """[(label, names, weight, low, high)] a garage may roll on the base
     supply `by_name` (ledger rows by item name). Trophies draw a count like
     every other kind (ruled 2026-10-29); Keys above the garage's own hub Key
-    gate and at most GARAGE_KEY_MAX; an aggregate only over two or more base
-    items."""
+    gate (or from `least_keys`, for a hub gate of that depth) and at most
+    GARAGE_KEY_MAX; an aggregate only over two or more base items."""
+    least_keys = GARAGES[garage][2] + 1 if least_keys is None else least_keys
     out = []
     weighted = level != "standard"
     for label, names, kind in _families():
@@ -431,7 +437,7 @@ def garage_options(by_name, garage, level):
         supply = sum(by_name[n].requirement_ceiling for n in eligible)
         lo, hi = garage_band(level, garage, supply)
         if label == "Key":
-            lo, hi = max(lo, GARAGES[garage][2] + 1), min(hi, GARAGE_KEY_MAX)
+            lo, hi = max(lo, least_keys), min(hi, GARAGE_KEY_MAX)
             if lo > hi:
                 continue
         out.append((label, eligible, 2 if weighted and kind in BOSS_WEIGHTED else 1, lo, hi, kind))
@@ -454,32 +460,39 @@ def _predicate(by_name, names, count):
     return dict(op="sum", items=[by_name[n].item for n in names], count=count)
 
 
-def draw_requirements(world, record, rows, vanilla=False):
-    """{garage: predicate} of the four ordinary garages (the mixed-item roll,
-    see REQUIREMENTS). Draws in garage order with world.random; only called
-    with bosses on, so other plans keep their stream. Vanilla pad requirements
-    ask the Trophy table instead, as far as the seed has Trophies."""
+def roll_prices(rng, rows, level, places):
+    """[predicate] of the mixed-item roll, one per place: (depth, least Keys, name)."""
     by_name = {row.name: row for row in rows}
+    out, used = [], set()
+    for depth, least_keys, place in places:
+        options = garage_options(by_name, depth, level, least_keys)
+        if not options:
+            error(f"{place} has no item to ask for: the item pool "
+                  "holds no base Trophies, Relics, CTR Tokens, Gems or Keys it can count. No content was changed.")
+        pick = rng.choices(options, weights=[o[2] for o in options])[0]
+        if pick[0] in used and any(o[0] not in used for o in options):
+            pick = rng.choices(options, weights=[o[2] for o in options])[0]
+        used.add(pick[0])
+        label, names, _w, lo, hi = pick
+        out.append(_predicate(by_name, names, rng.randint(lo, hi)))
+    return out
+
+
+def draw_requirements(rng, record, rows, vanilla=False):
+    """{garage: predicate} of the four ordinary garages (the mixed-item roll,
+    see REQUIREMENTS). Draws in garage order with `rng`; only called
+    with bosses on, so other plans keep their stream. Vanilla garages
+    ask the Trophy table instead, as far as the seed has Trophies."""
     if vanilla:
+        by_name = {row.name: row for row in rows}
         # The Trophies that exist; a seed with none opens the garages free
         # (Rulebook "Entering a boss garage" item 3, ruled 2026-10-30).
         supply = by_name["Trophy"].requirement_ceiling
         if not supply:
             return {g: dict(FREE_GARAGE) for g in range(4)}
         return {g: _predicate(by_name, ("Trophy",), min(count, supply)) for g, count in enumerate(VANILLA_TROPHIES)}
-    out, used = {}, set()
-    for g in range(4):
-        options = garage_options(by_name, g, record["requirement_level"])
-        if not options:
-            error(f"{CTR_LOCATION_ID_NAMES[GARAGES[g][5]].split(':')[0]} has no item to ask for: the item pool "
-                  "holds no base Trophies, Relics, CTR Tokens, Gems or Keys it can count. No content was changed.")
-        pick = world.random.choices(options, weights=[o[2] for o in options])[0]
-        if pick[0] in used and any(o[0] not in used for o in options):
-            pick = world.random.choices(options, weights=[o[2] for o in options])[0]
-        used.add(pick[0])
-        label, names, _w, lo, hi = pick
-        out[g] = _predicate(by_name, names, world.random.randint(lo, hi))
-    return out
+    return dict(enumerate(roll_prices(rng, rows, record["requirement_level"], [
+        (g, None, CTR_LOCATION_ID_NAMES[GARAGES[g][5]].split(":")[0]) for g in range(4)])))
 
 
 def check_garage_requirement(predicate, rows, garage, mode=None):
@@ -489,7 +502,6 @@ def check_garage_requirement(predicate, rows, garage, mode=None):
     table, and on a plan without the `pad_requirements` record (`mode` None)
     exactly four Trophies, as those plans drew. The level and the draw are not
     recomputed (the plan carries the result, as for pad rules)."""
-    from . import warp_pad_rules
     ceiling = _ceilings(rows)
     items = content_item_pool.ITEMS
     if mode == "vanilla" and not ceiling.get(items["Trophy"], 0):
@@ -506,28 +518,39 @@ def check_garage_requirement(predicate, rows, garage, mode=None):
     if mode == "vanilla" and (predicate != dict(op="count", item=items["Trophy"], count=count)
                     or count != min(VANILLA_TROPHIES[garage], ceiling.get(items["Trophy"], 0))):
         error(f"garage {garage}: vanilla pad requirements ask {VANILLA_TROPHIES[garage]} Trophies here")
+    check_price(predicate, rows, f"garage {garage}", GARAGES[garage][2] + 1)
+
+
+def check_price(predicate, rows, place, least_keys):
+    """Refuses a price the mixed-item roll cannot produce for a garage or a hub gate."""
+    from . import warp_pad_rules
+    ceiling = _ceilings(rows)
+    items = content_item_pool.ITEMS
+    if not isinstance(predicate, dict) or predicate.get("op") not in ("count", "sum") or type(predicate.get("count")) is not int:
+        error(f"{place}: a requirement is one item count or one family sum")
+    count = predicate["count"]
     if predicate["op"] == "count":
         if set(predicate) != {"op", "item", "count"}:
-            error(f"garage {garage}: malformed requirement")
+            error(f"{place}: malformed requirement")
         names = [n for n in content_item_pool.COUNTED_NAMES if items[n] == predicate["item"]]
         supply = ceiling.get(predicate["item"], 0)
         if not names or supply < 1:
-            error(f"garage {garage}: requirement item has no base copy")
+            error(f"{place}: requirement item has no base copy")
         if names[0] == "Key":
-            if not GARAGES[garage][2] < count <= min(GARAGE_KEY_MAX, supply):
-                error(f"garage {garage}: a Key garage asks more than its hub gate and at most three")
+            if not least_keys <= count <= min(GARAGE_KEY_MAX, supply):
+                error(f"{place}: a Key price asks more than its hub gate and at most three")
         elif not 1 <= count <= supply:
-            error(f"garage {garage}: requirement count outside the base supply")
+            error(f"{place}: requirement count outside the base supply")
         return
     if set(predicate) != {"op", "items", "count"}:
-        error(f"garage {garage}: malformed requirement")
+        error(f"{place}: malformed requirement")
     for names in (warp_pad_rules.RELICS, warp_pad_rules.TOKENS, warp_pad_rules.GEMS):
         eligible = [items[n] for n in names if ceiling.get(items[n], 0) > 0]
         if predicate["items"] == eligible and len(eligible) >= 2:
             if not 1 <= count <= sum(ceiling[i] for i in eligible):
-                error(f"garage {garage}: requirement count outside the base supply")
+                error(f"{place}: requirement count outside the base supply")
             return
-    error(f"garage {garage}: sum requirement items are not exactly one family's base items")
+    error(f"{place}: sum requirement items are not exactly one family's base items")
 
 
 #: Cortex Vortex's restart point count (the bundled LEV, measured with the
@@ -636,11 +659,11 @@ def track_id_of(name):
     return f"retail:{boss_track_shuffle.VENUE_LEVEL_IDS[name]}"
 
 
-def encounter_rows(record, venues, final_track):
+def encounter_rows(record, venues, final_track, first_track=OXIDE_STATION):
     """[(garage, index, venue name, opponent, completion code)] in encounter order."""
     rows = [(g, 0, venues[g], GARAGES[g][4], GARAGES[g][5]) for g in range(4)]
     if record["oxide_goal"] != GOAL_DISABLED:
-        rows += [(OXIDE_GARAGE, 0, OXIDE_STATION, OXIDE_ID, OXIDE_FIRST),
+        rows += [(OXIDE_GARAGE, 0, first_track, OXIDE_ID, OXIDE_FIRST),
                  (OXIDE_GARAGE, 1, final_track, OXIDE_ID, OXIDE_FINAL)]
     return rows
 
@@ -671,7 +694,7 @@ def plan_shortened(plan):
 
 
 def build(record, venues, final_track, rows, gem_term, capability, track_records, garage_reqs, cups=None,
-          opponents=None, mode=None, packages=None, shortened=False):
+          opponents=None, mode=None, packages=None, shortened=False, first_track=OXIDE_STATION):
     """(encounters, entries, requirements, checks) of a `bosses` record.
 
     `venues` maps ordinary garages to track names, `final_track` is the Final
@@ -685,12 +708,14 @@ def build(record, venues, final_track, rows, gem_term, capability, track_records
     job J11); None keeps the retail opponents and their inherited attacks.
     `packages` {package id: descriptor} lets a custom venue's finish rank read
     its package (measured super turbo pads and the per-package rulings, A2-22).
-    `shortened` is `one_lap_cups`: boss cup legs race SHORT_LAPS (A3-6)."""
+    `shortened` is `one_lap_cups`: boss cup legs race SHORT_LAPS (A3-6).
+    `first_track` is the venue of N. Oxide's Challenge. The Final Challenge's
+    rank is the strictest of its `final.legs`: one win needs them all."""
     cups = cups or {}
     packages = packages or {}
     encounters, entries, requirements, checks = [], [], [], []
     companions = companion_terms(record, gem_term)
-    for g, index, venue, opponent, code in encounter_rows(record, venues, final_track):
+    for g, index, venue, opponent, code in encounter_rows(record, venues, final_track, first_track):
         eid, nid = encounter_id(g, index), entry_id(g, index)
         if g < OXIDE_GARAGE:
             rid = f"boss:{g}"
@@ -724,10 +749,10 @@ def build(record, venues, final_track, rows, gem_term, capability, track_records
         check = dict(location=code, owner=eid, kind=CUP_KIND if cup else KIND, display_name=CTR_LOCATION_ID_NAMES[code],
                      routes=[dict(entry_id=nid, mode=CUP_MODE if cup else MODE, leg_id=None, encounter_id=eid,
                                   own_pad_id=f"garage:{g}", award=AWARD)])
-        if capability and capability.get("boost_mode"):
+        if boost_tree.ranked(capability):
             check["boost"] = max([FIRST_BOOST_COUNT] + [
                 finish_boost(track_records[tid], capability, packages.get(track_records[tid].get("package_id")))
-                for tid in leg_ids])
+                for tid in (record["final"]["legs"] if "final" in record and code == OXIDE_FINAL else leg_ids)])
         checks.append(check)
     return encounters, entries, requirements, checks
 
@@ -735,21 +760,29 @@ def build(record, venues, final_track, rows, gem_term, capability, track_records
 CTR_LOCATION_ID_NAMES = {code: name for name, code in CTR_LOCATION_IDS.items()}
 
 
-def garage_gate(garage, has_encounter):
-    """The entrance requirement id of garage pad `garage`."""
+def garage_gate(garage, has_encounter, gated=False):
+    """The entrance requirement id of garage pad `garage`; `gated` with drawn hub gates."""
     if not has_encounter:
         return "free"
+    if gated:
+        from .hub_gates import way_in
+        return "hub:oxide" if garage == OXIDE_GARAGE else way_in(26 + garage)
     keys = OXIDE_KEYS if garage == OXIDE_GARAGE else GARAGES[garage][2]
     return f"keys:{keys}" if keys else "free"
 
 
 def hit_routes(plan):
-    """{opponent engine id: [route]} the Hit checks take from boss races: a
+    """{racer number: [route]} the Hit checks take from boss races: a
     boss can be hit in its own boss race (hit_character._build_boss_routes),
-    one route per encounter, in encounter order."""
+    one route per encounter, in encounter order. The Final Challenge is none
+    for the racer of N. Oxide's garage when surprises fill every seat."""
+    from . import final_challenge
+    lead_races = final_challenge.seats_lead(plan.get("bosses"))
     out = {}
     entries = {e["id"]: e for e in plan["entries"]}
     for enc in plan["encounters"]:
+        if enc["completion_location"] == OXIDE_FINAL and not lead_races:
+            continue
         entry = entries[enc["entry_id"]]
         opponent = entry["opponent"]["character_id"]
         out.setdefault(opponent, []).append(dict(entry_id=enc["entry_id"], mode=CUP_MODE if entry["kind"] == CUP_KIND else MODE,
@@ -758,14 +791,34 @@ def hit_routes(plan):
     return out
 
 
+def _venue_by_id(plan):
+    """{track id: venue name} of every track a boss can race in this plan."""
+    by_id = {track_id_of(name): name for name in boss_track_shuffle.VENUES}
+    by_id["cortex_vortex"] = destinations.CORTEX_VORTEX
+    by_id.update({t["id"]: t["id"] for t in plan["tracks"] if t.get("origin") == "custom"})
+    return by_id
+
+
+def oxide_venues(plan, final):
+    """(the venue of N. Oxide's Challenge, the venues of his Final Challenge),
+    `final` being the last one's first (`plan_venues`). Without `bosses.final`
+    the first race is on Oxide Station."""
+    record = plan["bosses"].get("final")
+    if record is None:
+        return OXIDE_STATION, [final]
+    by_id = _venue_by_id(plan)
+    first = next(e["track_id"] for e in plan["entries"] if e["id"] == entry_id(OXIDE_GARAGE, 0))
+    if any(tid not in by_id for tid in (first, *record["legs"])) or by_id[record["legs"][0]] != final:
+        error("bosses.final.legs do not start with the Final Challenge's own track, or name an unknown one")
+    return by_id[first], [by_id[tid] for tid in record["legs"]]
+
+
 def plan_venues(plan):
     """({garage: track name}, Final Challenge track name, {garage: [leg]})
     read from a plan's boss entries, refusing a venue this build cannot race.
     A boss cup garage's venue is its first leg."""
     entries = {e["id"]: e for e in plan["entries"]}
-    by_id = {track_id_of(name): name for name in boss_track_shuffle.VENUES}
-    by_id["cortex_vortex"] = destinations.CORTEX_VORTEX
-    by_id.update({t["id"]: t["id"] for t in plan["tracks"] if t.get("origin") == "custom"})
+    by_id = _venue_by_id(plan)
     venues, final, cups = {}, None, {}
     for enc in plan["encounters"]:
         entry = entries.get(enc.get("entry_id"))
@@ -799,7 +852,7 @@ def check_venues(record, venues, final, points=None, raced=None, cups=None):
     """The venues a record allows: retail pairs, or certified drawn venues
     (distinct unless repeats), a custom venue or Cortex Vortex by its
     restart point count (`points`: {venue: count}); the Final Challenge on
-    Cortex Vortex or Oxide Station."""
+    Cortex Vortex or Oxide Station, or as `final_challenge.check` allows."""
     if sorted(venues) != [0, 1, 2, 3]:
         error("the four ordinary garages need one encounter each")
     points = points or {}
@@ -828,7 +881,7 @@ def check_venues(record, venues, final, points=None, raced=None, cups=None):
             error(f"garage {g}: without track_shuffle a boss races its home track")
     if record["track_shuffle"] and not record["repeats"] and len(set(race_venues.values())) != len(race_venues):
         error("boss venues repeat without repeats")
-    if record["oxide_goal"] != GOAL_DISABLED and final not in (destinations.CORTEX_VORTEX, OXIDE_STATION):
+    if record["oxide_goal"] != GOAL_DISABLED and "final" not in record and final not in (destinations.CORTEX_VORTEX, OXIDE_STATION):
         error("N. Oxide's Final Challenge races Cortex Vortex or Oxide Station")
 
 
@@ -900,12 +953,8 @@ def restore_options(world, plan):
     venues, final, _cups = plan_venues(plan)
     o._boss_track_venues = {_venue_key(g): name for g, name in venues.items()}
     if final is not None:
-        cortex = final == destinations.CORTEX_VORTEX
-        if record.get(CHAOS_KEY):
-            o.oxide_final_track.value = o.oxide_final_track.option_vortex_chaos if cortex \
-                else o.oxide_final_track.option_vanilla_chaos
-        else:
-            o.oxide_final_track.value = 0 if cortex else 1
+        from . import final_challenge
+        final_challenge.restore_options(o, plan, *oxide_venues(plan, final))
 
 
 def expected(plan, retail, cortex):
@@ -924,19 +973,26 @@ def expected(plan, retail, cortex):
     check_venues(record, venues, final, points, raced, cups)
     gem = gem_term_of(plan["goal"])
     names = list(venues[g] for g in range(4) if g not in cups) + [leg for g in sorted(cups) for leg in cups[g]]
+    first, finals = OXIDE_STATION, []
     if record["oxide_goal"] != GOAL_DISABLED:
-        names += [OXIDE_STATION, final]
+        first, finals = oxide_venues(plan, final)
+        names += [first, *finals]
     known = {t["id"]: t for t in plan["tracks"]}
     tracks = {}
     for name in names:
         venue = venue_record(name, retail, cortex, known)
         tracks.setdefault(venue["id"], venue)
     own = {r["id"]: r["predicate"] for r in plan["requirements"]}
-    opponents = check_opponents(record, venues, points, plan_opponents(plan), cups)
+    opponents = check_opponents(record, venues, points, plan_opponents(plan), cups, plan.get("custom_racers", ()))
+    if record["oxide_goal"] != GOAL_DISABLED:
+        from . import final_challenge
+        final_challenge.check(record, first, finals, opponents, points, raced, plan.get("custom_racers", ()),
+                              _intensity_names().index(record["kit"]["intensity"] if record.get("kit") else "standard"))
+    from .hub_gates import garage_mode
     built = build(record, venues, final, plan["items"]["rows"], gem, plan.get("capability", {}),
                   {tid: known.get(tid, venue) for tid, venue in tracks.items()},
                   {g: own.get(f"boss:{g}") for g in range(4)}, cups, opponents,
-                  plan.get("pad_requirements", {}).get("mode"), packages, bool(plan_shortened(plan)))
+                  garage_mode(plan), packages, bool(plan_shortened(plan)), first)
     return built + (tracks,)
 
 
@@ -961,6 +1017,9 @@ def expected(plan, retail, cortex):
 #     drew another), and with `all_compatible` one 13-segment profile on
 #     N. Oxide's retail segment starts, any certified row, the Super Engine
 #     included (native remaps it on Cortex Vortex as on ordinary rooms).
+#
+# `character_id` is an engine id, or the number (16 and up) of a custom racer
+# (custom_racers.py) that `boss_character_pool` lists, playable or rivals-only.
 #
 # Racers never repeat: the four garage racers and the final racer are
 # pairwise distinct, N. Oxide is a garage racer only with
@@ -1001,9 +1060,30 @@ def _be():
     return boss_encounters
 
 
-def _pool_by_id():
-    be = _be()
-    return {cid: name for name, cid in be.OPPONENT_ENGINE_ID.items()}
+def _pool(world):
+    """`boss_character_pool` without the surprises of the Final Challenge
+    (final_challenge.reserve) and the team (racer_team.py)."""
+    hidden = getattr(world, "ctr_hidden_racers", ())
+    return [name for name in _be().opponent_pool(world.options, _customs(world)) if name not in hidden]
+
+
+def _final_pool(world):
+    """The racers N. Oxide's garage may draw, by the same rule."""
+    return [name for name in _pool(world) if name != _be().OXIDE_NAME]
+
+
+def _names_by_number(customs=()):
+    """{racer number: name} of every racer a boss race can seat."""
+    return {number: name for name, (number, _home) in _be().racer_table(customs).items()}
+
+
+def check_pool(options, customs):
+    """Refuse a `boss_character_pool` name that is no racer of this seed."""
+    unknown = _be().unknown_pool_names(options, customs)
+    if unknown:
+        error(f"boss_character_pool names {', '.join(map(repr, unknown))}, which is not an original racer and not in "
+              "this YAML's custom_racers or rival_only_racers. Check the spelling, or add your racer's short name to "
+              "one of those two lists.")
 
 
 def _intensity_names():
@@ -1071,40 +1151,51 @@ def _with_final(record):
     return record["oxide_in_pool"] and record["oxide_goal"] != GOAL_DISABLED
 
 
-def _draw_racers(world, record, pools):
-    """{garage: roster name} and the final racer's name: one distinct draw
+def _customs(world):
+    return getattr(world, "ctr_custom_racers", ())
+
+
+def _draw_racers(world, record, pools, homes=()):
+    """{garage: racer name} and the final racer's name: one distinct draw
     over the four garage pools, plus N. Oxide's garage with Oxide in the pool
-    and N. Oxide's races in the plan (decision 7)."""
+    and N. Oxide's races in the plan (decision 7). `homes` holds each garage's
+    {racer: home track} when its racer races at home (`_distinct_draw`)."""
+    from .racer_team import pool_note
     be = _be()
     o = world.options
+    customs = _customs(world)
     regions = [row[1] for row in boss_track_shuffle.GARAGES]
     # Use the already-filtered per-garage pools, including inherited-attack
     # certification and boss-cup exceptions. Reporting takes no random draw.
     home_advice = ""
     if home_paired(record):
-        fitting = [name for name in be.opponent_pool(o) if any(name in pool for pool in pools)]
+        fitting = [name for name in _pool(world) if any(name in pool for pool in pools)]
         home_advice = (" With boss_track_assignment: character_home_track, a racer only fits a track garage"
                        " when their home track is allowed by boss_track_pool and retail_tracks"
                        " and supports that garage's attack. An empty boss_track_pool means all eligible tracks."
                        " Boss cup garages use their cup legs instead."
+                       + (" A custom racer has the home track of the racer it is based on, and two bosses never share"
+                          " a track." if customs else "") +
                        " Racers that fit at least one of the four garages: " + (", ".join(fitting) or "none")
                        + ". Allow more matching home tracks or racers, or set boss_track_assignment: independent_track.")
     for g in range(4):
         if not pools[g]:
             error(f"boss_opponent_shuffle has no racer left for {regions[g]} in boss_character_pool"
-                  + "." + home_advice)
+                  + "." + pool_note(world) + home_advice)
     lists = [list(pools[g]) for g in range(4)]
     with_final = _with_final(record)
     if with_final:
-        if not be.final_pool(o):
-            error("boss_character_pool has no racer other than N. Oxide left for N. Oxide Garage.")
-        lists.append(be.final_pool(o))
-    picked = be._distinct_draw(world.random, lists)
+        if not _final_pool(world):
+            error("boss_character_pool has no racer other than N. Oxide left for N. Oxide Garage." + pool_note(world))
+        lists.append(_final_pool(world))
+        homes = [*homes, {}] if homes else homes
+    picked = be._distinct_draw(world.random, lists, homes)
     if picked is None:
         error("boss_opponent_shuffle cannot give the "
               + ("four boss garages and N. Oxide's garage five" if with_final else "four boss garages four")
-              + " different racers from the allowed pool (" + ", ".join(be.opponent_pool(o))
-              + f"). Bosses never repeat, so allow at least {len(lists)} racers that fit." + home_advice)
+              + " different racers from the allowed pool (" + ", ".join(_pool(world))
+              + f"). Bosses never repeat, so allow at least {len(lists)} racers that fit." + pool_note(world)
+              + home_advice)
     return {g: picked[g] for g in range(4)}, (picked[4] if with_final else be.OXIDE_NAME)
 
 
@@ -1116,22 +1207,22 @@ def draw_home_venues(world, record, cups=()):
     be = _be()
     o = world.options
     pool = set(boss_track_shuffle.venue_pool(o))
-    pools = [[n for n in be.opponent_pool(o)
-              if g in cups or be.HOME_TRACK[n] in pool and boss_track_shuffle.inherited_attack_certified(_venue_key(g),
-                                                                                           be.HOME_TRACK[n])]
+    home = {name: track for name, (_number, track) in be.racer_table(_customs(world)).items()}
+    pools = [[n for n in _pool(world)
+              if g in cups or home[n] in pool and boss_track_shuffle.inherited_attack_certified(_venue_key(g), home[n])]
              for g in range(4)]
-    racers, final = _draw_racers(world, record, pools)
-    return {g: be.HOME_TRACK[racers[g]] for g in range(4)}, racers, final
+    racers, final = _draw_racers(world, record, pools, [{} if g in cups else home for g in range(4)])
+    return {g: home[racers[g]] for g in range(4)}, racers, final
 
 
 def draw_racers(world, record):
-    """(racers, final racer) by roster name: the opponent draw, or the
+    """(racers, final racer) by name: the opponent draw, or the
     retail bosses and N. Oxide without opponent shuffle (no draw)."""
     be = _be()
     o = world.options
     if not drawn(record) or not record["opponent_shuffle"]:
         return {g: be.GARAGE_BOSS[_venue_key(g)] for g in range(4)}, be.OXIDE_NAME
-    return _draw_racers(world, record, [be.opponent_pool(o) for _g in range(4)])
+    return _draw_racers(world, record, [_pool(world) for _g in range(4)])
 
 
 def venue_points(name, points):
@@ -1160,7 +1251,7 @@ def kit_points(garage, venues, points, cups):
 
 
 def draw_encounters(world, record, venues, racers, final, points, cups=()):
-    """{garage: (engine id, schedule or None)} for the four garages and
+    """{garage: (racer number, schedule or None)} for the four garages and
     OXIDE_GARAGE, or None when the record draws nothing (retail opponents and
     inherited attacks). Draws the kits, on the plan's venues, and N. Oxide's
     profile."""
@@ -1201,8 +1292,9 @@ def draw_encounters(world, record, venues, racers, final, points, cups=()):
     final_schedule = None
     if record["oxide_attack_profile"] == PROFILES[1] and record["oxide_goal"] != GOAL_DISABLED:
         final_schedule = be._draw_oxide_profile(world)
-    out = {g: (be.OPPONENT_ENGINE_ID[racers[g]], kits.get(g)) for g in range(4)}
-    out[OXIDE_GARAGE] = (be.OPPONENT_ENGINE_ID[final], final_schedule)
+    table = be.racer_table(_customs(world))
+    out = {g: (table[racers[g]][0], kits.get(g)) for g in range(4)}
+    out[OXIDE_GARAGE] = (table[final][0], final_schedule)
     return out
 
 
@@ -1281,16 +1373,17 @@ def _check_kit_shape(schedule, intensity, assignment, label, oxide=False):
                               else "a mixed_loadouts boss kit uses two to four weapon families"))
 
 
-def check_opponents(record, venues, points, opponents, cups=()):
+def check_opponents(record, venues, points, opponents, cups=(), customs=()):
     """Check a plan's boss opponents against its record and return them as
     build() takes them, or None for a record without drawn encounters (build
     then expects the retail records). The draw is not recomputed; every
     invariant of it is (distinct racers, pool membership, N. Oxide rules, home
-    tracks, kit rows and checkpoints, distinct kits, N. Oxide's profile)."""
+    tracks, kit rows and checkpoints, distinct kits, N. Oxide's profile).
+    `customs` is the plan's custom racers."""
     if not drawn(record):
         return None
     be = _be()
-    by_id = _pool_by_id()
+    home = dict(be.racer_table(customs).values())
     names = _intensity_names()
     intensity = names.index(record["kit"]["intensity"]) if record["kit_shuffle"] else names.index("standard")
     out = {}
@@ -1300,13 +1393,13 @@ def check_opponents(record, venues, points, opponents, cups=()):
             error(f"garage {g}: one boss race opponent expected")
         opponent = rows[0]
         cid = opponent.get("character_id")
-        if type(cid) is not int or cid not in by_id:
+        if type(cid) is not int or cid not in home:
             error(f"garage {g}: the opponent is not a racer of the boss pool")
         if not record["opponent_shuffle"] and cid != GARAGES[g][4]:
             error(f"garage {g}: the opponent moved without opponent_shuffle")
         if cid == OXIDE_ID and not record["oxide_in_pool"]:
             error(f"garage {g}: N. Oxide races a garage only with oxide_in_pool")
-        if home_paired(record) and g not in cups and venues[g] != be.HOME_TRACK[by_id[cid]]:
+        if home_paired(record) and g not in cups and venues[g] != home[cid]:
             error(f"garage {g}: with character_home_track the racer races their home track")
         schedule = None
         if record["kit_shuffle"]:
@@ -1324,7 +1417,7 @@ def check_opponents(record, venues, points, opponents, cups=()):
         if len(finals) != 2 or not all(isinstance(r, dict) for r in finals) or finals[0] != finals[1]:
             error("both N. Oxide races seat the same racer with the same attack")
         cid = finals[0].get("character_id")
-        if type(cid) is not int or cid not in by_id:
+        if type(cid) is not int or cid not in home:
             error("N. Oxide's garage: the opponent is not a racer of the boss pool")
         if record["oxide_in_pool"]:
             if cid == OXIDE_ID or cid in {out[g][0] for g in range(4)}:
@@ -1341,7 +1434,7 @@ def check_opponents(record, venues, points, opponents, cups=()):
 
 
 def identity(plan):
-    """{boss win code: engine id of the racer the boss race seats} for the
+    """{boss win code: number of the racer the boss race seats} for the
     Hit Character block's `bosses` table (decision 9): the plan's encounters,
     and the retail racer of a code the plan does not race (N. Oxide's codes
     with Oxide disabled, every code with bosses off)."""
@@ -1376,8 +1469,10 @@ def spoiler_lines(plan):
     record = plan.get("bosses")
     chaos = chaos_lineup(plan)
     be = _be()
-    by_id = _pool_by_id()
+    by_id = _names_by_number(plan.get("custom_racers", ()))
     chaos_line = ("Final Challenge: chaos race against " + ", ".join(by_id[cid] for cid in chaos),) if chaos else ()
+    from . import final_challenge
+    chaos_line += final_challenge.spoiler_lines(plan)
     if not drawn(record):
         return chaos_line
     entries = {e["id"]: e for e in plan["entries"]}
@@ -1386,6 +1481,8 @@ def spoiler_lines(plan):
     regions = {g: boss_track_shuffle.GARAGES[g][1] for g in range(4)}
     regions[OXIDE_GARAGE] = boss_track_shuffle.OXIDE_GARAGE
     for enc in plan["encounters"]:
+        if "final" in record and enc["completion_location"] == OXIDE_FINAL:
+            continue
         entry = entries[enc["entry_id"]]
         g = int(enc["pad_id"].removeprefix("garage:"))
         opponent = entry["opponent"]

@@ -90,7 +90,7 @@ class TestNoStartProgressionSpot(unittest.TestCase):
 
     def test_failing_roll_starts_with_the_first_boost_and_fills(self):
         world = generate(fixture(), 1)
-        self.assertEqual(world.ctr_start_opener, BOOST)
+        self.assertEqual(world.ctr_start_opener, (BOOST,))
         self.assertEqual([item.name for item in world.multiworld.precollected_items[1]], [BOOST])
         self.assertEqual(start_row(world, BOOST).start_from_pool, 1)
         self.assertTrue(world.multiworld.fulfills_accessibility())
@@ -112,7 +112,7 @@ class TestNoStartProgressionSpot(unittest.TestCase):
         for overrides in (dict(logic_difficulty="medium"), dict(progressive_boost_blue_fire=True)):
             with self.subTest(**overrides):
                 world = generate(fixture(**overrides), 1, until="generate_early")
-                self.assertEqual(world.ctr_start_opener, BOOST)
+                self.assertEqual(world.ctr_start_opener, (BOOST,))
                 self.assertEqual(world.options.start_inventory_from_pool.value, {BOOST: 1})
                 self.assertEqual([item.name for item in world.multiworld.precollected_items[1]], [BOOST])
 
@@ -125,7 +125,7 @@ class TestNoStartProgressionSpot(unittest.TestCase):
                 self.assertEqual(world.multiworld.precollected_items[1], [])
 
     def test_guard_refuses_an_excluded_only_start_without_the_grant(self):
-        with mock.patch.object(sphere0_guard, "start_opener", return_value=None):
+        with mock.patch.object(sphere0_guard, "start_opener", return_value=()):
             with self.assertRaises(OptionError) as raised:
                 generate(fixture(), 1, until="generate_basic")
         self.assertIn("no check at the start that can hold progression", str(raised.exception))
@@ -136,11 +136,11 @@ class TestNoStartProgressionSpot(unittest.TestCase):
         # rules): the same empty start gets the boost without rules and none
         # with them. The guard then refuses it with the rules named.
         real = sphere0_guard.start_opener
-        with mock.patch.object(sphere0_guard, "start_opener", return_value=None):
+        with mock.patch.object(sphere0_guard, "start_opener", return_value=()):
             world = generate(fixture(), 1, until="generate_early")
-        self.assertEqual(real(world, world.ctr_content_plan), BOOST)
+        self.assertEqual(real(world, world.ctr_content_plan), (BOOST,))
         world.options.warp_pad_rules.value = {"Crash Cove": {"item": "Trophy", "count": 1}}
-        self.assertIsNone(real(world, world.ctr_content_plan))
+        self.assertEqual(real(world, world.ctr_content_plan), ())
 
     def test_shop_that_can_hold_progression_is_a_start(self):
         # Wumpa Shop slots that allow progression can take the first boost:

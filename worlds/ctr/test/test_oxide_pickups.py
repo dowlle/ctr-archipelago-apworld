@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 from BaseClasses import CollectionState, ItemClassification
 from Fill import distribute_items_restrictive
+from Options import OptionError
 from .. import content_opening, content_plan as cp, content_pickups as pickups
 from .test_content_plan import make_world
 
@@ -206,6 +207,9 @@ class TestOxidePickups(unittest.TestCase):
 
     def test_pre_feature_first_only_room_keeps_its_pickups(self):
         wire = json.loads((Path(__file__).parent / "fixtures" / "oxide_first_legacy.json").read_text())
+        with self.assertRaisesRegex(OptionError, "0.3.0 apworld"):
+            make_world(options(), seed=1, passthrough=wire)
+        wire["schema_version"] = wire["ctr_options"]["schema_version"] = 20
         world = make_world(options(), seed=1, passthrough=wire)
         plan = world.ctr_content_plan
         checks = oxide_checks(plan)

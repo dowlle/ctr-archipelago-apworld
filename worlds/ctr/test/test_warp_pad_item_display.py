@@ -60,8 +60,8 @@ class TestWarpPadItemDisplayByRewardType(CTRTestBase):
         # Baseline is 7, the unconditional #166 bump (Q28 ruling); this
         # feature itself contributes no further bump.
         slot_data = self.world.fill_slot_data()
-        self.assertEqual(slot_data["schema_version"], 18)
-        self.assertEqual(slot_data["ctr_options"]["schema_version"], 18)
+        self.assertEqual(slot_data["schema_version"], 20)
+        self.assertEqual(slot_data["ctr_options"]["schema_version"], 20)
 
 
 class TestWarpPadItemDisplayIsGenerationNeutral(CTRTestBase):

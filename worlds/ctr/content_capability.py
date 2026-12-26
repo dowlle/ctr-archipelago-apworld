@@ -60,7 +60,7 @@ from types import SimpleNamespace
 
 from Options import OptionError
 
-from . import capability_contract, country_speedway, progressive_capability, toasty_terrace, track_rulings
+from . import boost_tree, capability_contract, country_speedway, progressive_capability, toasty_terrace, track_rulings
 from .usf_finish import (CTR_CHALLENGE_BOOST_COUNT, FIRST_BOOST_COUNT, USF_BOOST_COUNT,
                          relic_perfect_boost_min, relic_tier_boost_min)
 
@@ -197,35 +197,41 @@ def error(message):
 def settings(options):
     """The plan's `capability` record from the seed's options; {} when
     Progressive Boost and Progressive Stats are both off. Blue Fire is false
-    without Progressive Boost, as it has no effect there."""
+    without Progressive Boost, as it has no effect there. Slide boosts and the
+    Blue Fire settings add members of their own (boost_tree.py)."""
     boost = int(options.progressive_boost.value)
     stats = int(options.progressive_stats.value)
-    if not boost and not stats:
+    tree = boost_tree.of_options(options)
+    if not boost and not stats and not tree.wire():
         return {}
-    return dict(boost_mode=boost, boost_blue_fire=bool(boost and options.progressive_boost_blue_fire.value),
+    return dict(boost_mode=boost, boost_blue_fire=bool(tree.fire),
                 stats_mode=stats, logic_difficulty=int(options.logic_difficulty.value),
-                shortcut_knowledge=int(options.shortcut_knowledge.value))
+                shortcut_knowledge=int(options.shortcut_knowledge.value), **tree.wire())
 
 
 def check_settings(record):
     """Shape and values of a plan's `capability` record."""
-    if not isinstance(record, dict) or set(record) - {FLOORS_KEY, FREE_KEY, "relic_ranks"} != set(KEYS):
+    if not isinstance(record, dict) or set(record) - {FLOORS_KEY, FREE_KEY, "relic_ranks", *boost_tree.KEYS} != set(KEYS):
         error("capability must be a mapping of exactly " + ", ".join(KEYS) + ".")
-    if "relic_ranks" in record and (type(record["relic_ranks"]) is not int or record["relic_ranks"] != 1):
+    for key, values in zip(boost_tree.KEYS, ((1, 2, 4, 5), (1, 2, 3), (1, 2), (1, 2))):
+        if key in record and (type(record[key]) is not int or record[key] not in values):
+            error(f"capability.{key} must be one of {', '.join(map(str, values))}, or left out.")
+    ranked = bool(record["boost_mode"]) or record.get("slides") in (1, 2)
+    if "relic_ranks" in record and (type(record["relic_ranks"]) is not int or record["relic_ranks"] not in (1, 2)):
         error("Unknown Relic rank version.")
     if FLOORS_KEY in record:
         ids = record[FLOORS_KEY]
         if (not isinstance(ids, list) or not ids or any(type(t) is not str for t in ids)
                 or len(set(ids)) != len(ids) or ids != sorted(ids)):
             error("capability.finish_floors must be a nonempty sorted list of unique track ids.")
-        if not record["boost_mode"]:
+        if not ranked:
             error("capability.finish_floors needs Progressive Boost.")
     if FREE_KEY in record:
         ids = record[FREE_KEY]
         if (not isinstance(ids, list) or not ids or any(type(t) is not str for t in ids)
                 or len(set(ids)) != len(ids) or ids != sorted(ids)):
             error("capability.finish_free must be a nonempty sorted list of unique track ids.")
-        if not record["boost_mode"]:
+        if not ranked:
             error("capability.finish_free needs Progressive Boost.")
         if set(ids) & set(record.get(FLOORS_KEY, ())):
             error("capability.finish_free and finish_floors name the same track.")
@@ -234,26 +240,30 @@ def check_settings(record):
             error(f"capability.{key} must be 0, 1 or 2.")
     if type(record["boost_blue_fire"]) is not bool:
         error("capability.boost_blue_fire must be true or false.")
-    if not record["boost_mode"] and not record["stats_mode"]:
-        error("capability is present only when Progressive Boost or Progressive Stats is on.")
+    if not any(record.get(key) for key in ("boost_mode", "stats_mode", "max_slides", "slides")):
+        error("capability is present only when Progressive Boost, Progressive Stats or a slide boost setting is on.")
+    if record.get("slides") == boost_tree.WITH_BOOST and not record["boost_mode"]:
+        error("capability.slides with Boost needs Progressive Boost.")
+    if ("blue_fire" in record or "fire_tree" in record) and not record["boost_blue_fire"]:
+        error("capability.blue_fire and fire_tree need Blue Fire.")
     if record["boost_blue_fire"] and not record["boost_mode"]:
         error("capability.boost_blue_fire needs Progressive Boost.")
     return record
 
 
 def ceiling(record):
-    """Highest rank the seed's boost chain reaches: 2, or 3 with Blue Fire."""
-    return (progressive_capability.BOOST_COPIES_BLUE_FIRE if record.get("boost_blue_fire")
-            else progressive_capability.BOOST_COPIES_NO_BLUE_FIRE)
+    """Highest rank the seed's items reach: 2, and one more per Blue Fire stage."""
+    return boost_tree.of_record(record).top_rank
 
 
-def item_counts(record):
+def item_counts(record, racers=progressive_capability.ROSTER, start_ranks=None, combined=False):
     """{item name: copies} the item ledger pools for a `capability` record:
-    `progressive_capability.created_item_counts` for the same modes."""
-    shim = SimpleNamespace(options=SimpleNamespace(
-        progressive_boost=SimpleNamespace(value=record.get("boost_mode", 0)),
-        progressive_boost_blue_fire=SimpleNamespace(value=int(record.get("boost_blue_fire", False))),
-        progressive_stats=SimpleNamespace(value=record.get("stats_mode", 0))))
+    `progressive_capability.created_item_counts` for the same modes, racers and
+    starting ranks."""
+    shim = SimpleNamespace(ctr_racers=racers, ctr_start_ranks=start_ranks or {}, options=SimpleNamespace(
+        progressive_characters=SimpleNamespace(value=int(combined)),
+        progressive_stats=SimpleNamespace(value=record.get("stats_mode", 0)),
+        **{name: SimpleNamespace(value=value) for name, value in boost_tree.option_values(record).items()}))
     return progressive_capability.created_item_counts(shim)
 
 
@@ -345,7 +355,7 @@ def check_boost(track, kind, award, record, package=None, letters=None):
     two ranks for every check that needs a finished race, a low place included)
     applies last, only to a track the plan's capability record names."""
     need = _check_boost(track, kind, award, record, package, letters)
-    if kind in RACE_KINDS and record and record["boost_mode"] and has_floor(track, record):
+    if kind in RACE_KINDS and boost_tree.ranked(record) and has_floor(track, record):
         return max(need, USF_BOOST_COUNT)
     return need
 
@@ -354,7 +364,7 @@ def _check_boost(track, kind, award, record, package=None, letters=None):
     """Ranks one check of `track` needs. `kind` and `award` are the check's
     plan kind and route award; `letters` is the set of letter keys the track's
     CTR Challenge must pick up (None: all three)."""
-    if not record or not record["boost_mode"]:
+    if not boost_tree.ranked(record):
         return 0
     finish = finish_boost(track, record, package)
     difficulty = record["logic_difficulty"]
@@ -388,7 +398,11 @@ def _check_boost(track, kind, award, record, package=None, letters=None):
         if record.get("relic_ranks"):
             from . import relic_ranks
             finish = max(finish, relic_ranks.boost(track["origin"] == "custom", award, difficulty))
-        return max(finish, relic_tier_boost_min(name or "", tier, options))
+        need = relic_tier_boost_min(name or "", tier, options)
+        if need > USF_BOOST_COUNT:
+            # Blue Fire where this track can have it, else USF.
+            need = boost_tree.track_fire(record, track, package) or USF_BOOST_COUNT
+        return max(finish, need)
     if kind == "perfect":
         return max(finish, relic_perfect_boost_min(name or ""))
     return 0
@@ -420,7 +434,7 @@ def weapon_arm(track, kind, award, record, package=None):
     read the rank alone, so a loss can stay exempt while a weapon arm already
     has the check in logic."""
     from .itemsanity import DIFFICULTY_WEAPON_FAMILY_MIN, HELD_FIRST_WEAPON_FAMILY_MIN
-    if not record or not record["boost_mode"]:
+    if not boost_tree.ranked(record):
         return None
     if finish_boost(track, record, package):
         return None

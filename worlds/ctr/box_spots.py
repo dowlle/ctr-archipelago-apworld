@@ -123,10 +123,10 @@ def rule_rank(spot, package, blue_fire, logic_difficulty):
         return None
     from . import object_rulings
     kind, ordinal = box_spot_catalog.parse_rule(spot["rule_of"])
-    cap = dict(logic_difficulty=logic_difficulty, boost_blue_fire=bool(blue_fire))
+    cap = dict(logic_difficulty=logic_difficulty, boost_blue_fire=blue_fire)
     rank = object_rulings.pinned_rank((package or {}).get("content_id"), lev_pin(package), kind, ordinal, cap)
     if rank == 0:
-        return needs_rank(spot) if blue_fire else None
+        return max(blue_fire, needs_rank(spot)) if blue_fire else None
     return rank
 
 
@@ -161,13 +161,14 @@ def eligible(entry, knowledge, blue_fire=False, logic_difficulty=None, package=N
 
 
 def spot_rank(spot, package, blue_fire, logic_difficulty):
-    """The Progressive Boost rank a spot needs in this seed."""
+    """The Progressive Boost rank a spot needs in this seed. `blue_fire` is the
+    rank Blue Fire has on this track (boost_tree.fire_rank), True for rank 3."""
     if "rule_of" in spot:
         rank = rule_rank(spot, package, blue_fire, logic_difficulty)
         if rank is None:
             raise ValueError("a removed spot has no rank")
         return rank
-    return needs_rank(spot)
+    return max(blue_fire, BLUE_FIRE_RANK) if needs_rank(spot) == BLUE_FIRE_RANK else needs_rank(spot)
 
 
 def pick(numbers, seed, player, track_id, count=PICK):

@@ -1,0 +1,6 @@
+{
+  "format": 1,
+  "racers": [
+    {"key": "velo", "id": "ctr-ap:emperor-velo-xvii", "name": "Emperor Velo XVII", "base": "Nitros Oxide", "class": "speed", "block": 0}
+  ]
+}

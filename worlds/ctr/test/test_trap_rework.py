@@ -109,6 +109,7 @@ BUILDABLE_KEYS = (
     "demo_camera", "clocked_out", "reverse_camera",
     "always_jumping", "no_drifting", "rival_surge", "mud_season",
     "limp_mode", "stuck_steering", "wumpa_leak",
+    "classic_gta", "wrong_kart_game", "tilt_panic",
 )
 
 
@@ -182,13 +183,13 @@ class TestTrapNames(unittest.TestCase):
         self.assertIn("demo_camera", traps.TRAP_WEIGHT_KEYS)
 
     def test_the_weight_keys_cover_every_trap_exactly_once(self):
-        self.assertEqual(len(traps.TRAP_WEIGHT_KEYS), 29)
-        self.assertEqual(len(set(traps.TRAP_WEIGHT_KEYS)), 29)
+        self.assertEqual(len(traps.TRAP_WEIGHT_KEYS), 32)
+        self.assertEqual(len(set(traps.TRAP_WEIGHT_KEYS)), 32)
         self.assertEqual(set(traps.DEFAULT_TRAP_WEIGHTS),
                          set(traps.TRAP_WEIGHT_KEYS))
         self.assertEqual(sorted(traps.ALL_TRAP_ITEM_NAMES),
                          sorted([*EXPECTED_TRAP_IDS, "Clocked Out", "Reverse Camera",
-                                 *ALPHA3_TRAP_NAMES]))
+                                 *ALPHA3_TRAP_NAMES, "Classic GTA", "Wrong Kart Game", "Tilt Panic"]))
 
 
 class TestTrapWeightResolution(unittest.TestCase):
@@ -300,11 +301,10 @@ class TestWeightedDraw(unittest.TestCase):
                                delta=self.TOLERANCE)
 
     def test_a_zero_weight_is_exact_exclusion_not_rarity(self):
-        # upside_down is opted back on here so this test's exclusion set is
-        # exactly the two traps explicitly zeroed, not also the trap that
-        # defaults to off.
+        # Opt into the effects that default to off to isolate explicit zeroes.
         world = _world(seed=282, weights={"first_person": 0, "forced_usf": 0,
-                                          "upside_down": 2})
+                                          "upside_down": 2, "classic_gta": 2,
+                                          "wrong_kart_game": 2, "tilt_panic": 2})
         drawn = set(traps.draw_trap_names(world, self.SAMPLE))
         self.assertNotIn("First Person", drawn)
         self.assertNotIn("Forced USF", drawn)

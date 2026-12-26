@@ -410,7 +410,7 @@ class TestOpeningEstimateCups(unittest.TestCase):
         for code, _spot, _floor, routes in reach.checks:
             if routes is None:
                 continue
-            gated = all(reach.mask_gates.route(route) for _own, _late, route, _need, _boost in routes)
+            gated = all(reach.mask_gates.route(route) for _own, _late, route, _spend in routes)
             if not gated:
                 continue
             checked += 1

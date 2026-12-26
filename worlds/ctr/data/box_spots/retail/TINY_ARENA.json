@@ -3,7 +3,7 @@
   "version": 1,
   "track": {"kind": "retail", "level_id": 15, "name": "Tiny Arena"},
   "spots": [
-    {"number": 1, "pos": [-7846, 390, -6907], "rot_y": 2222, "needs": "boost", "source": "builtin", "source_family": "ap_box", "provenance": ["a3-14-tiny_arena", 1]},
+    {"number": 1, "pos": [-7846, 390, -6907], "rot_y": 2222, "needs": "none", "source": "builtin", "source_family": "ap_box", "provenance": ["a3-14-tiny_arena", 1]},
     {"number": 2, "pos": [4585, 1, -1118], "rot_y": 2977, "needs": "none", "source": "builtin", "source_family": "ap_box", "provenance": ["a3-14-tiny_arena", 2]},
     {"number": 3, "pos": [-4854, -20, 5888], "rot_y": 2111, "needs": "none", "source": "builtin", "source_family": "ap_box", "provenance": ["a3-14-tiny_arena", 3]},
     {"number": 4, "pos": [8388, 44, 1692], "rot_y": 2816, "needs": "none", "source": "builtin", "source_family": "ap_box", "provenance": ["a3-14-tiny_arena", 4]},

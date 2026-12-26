@@ -213,7 +213,7 @@ class TestRandomRequirements(unittest.TestCase):
             content_plan.validate(forged)
 
     def test_a_relic_race_with_no_tier_check_is_never_first(self):
-        o = options(relic_perfect_checks=True)
+        o = options(relic_perfect_checks=True, relic_time_checks=dict(sapphire=False, gold=False))
         o["item_pool"] = {"base": {"relics": {"sapphire": 2, "gold": 1}}}
         o["pad_layout"]["mode_order"] = "per_pad"
         o["oxide_final_challenge_unlock"] = "any_relic_type"

@@ -3,7 +3,7 @@
 A group is a predicate over the registered location table: the part before the
 first ": " is the TRACK (a retail destination region, Cortex Vortex, an arena or
 a named custom-track block), the part after it is the CHECK KIND. Hit Character
-names have no ": " and come from their class. Nothing here lists a location.
+names have no ": " and come from their classes. Nothing here lists a location.
 
 Groups add no id and no placement; they are part of the checksummed datapackage
 payload. AutoWorld merges group names with location names, so
@@ -32,6 +32,7 @@ from typing import Dict, Iterable, Mapping, Set
 from . import destinations
 from .arena_content import ARENAS
 from .custom_check_namespace import RELIC_TIERS
+from .custom_racers import HIT_CLASS
 from .hit_character import HIT_CHARACTER_CLASS
 from .location_class import LocationClassRegistry
 from .named_tracks import NAMED_TRACK_CLASS
@@ -75,7 +76,7 @@ def build_location_name_groups(location_names: Iterable[str],
               "Hit Characters", "Item Boxes", "Weapon Crates", "Wumpa Crates", "Loose Wumpa Fruit",
               *(f"Relic Race {tier}" for tier in RELIC_TIERS)):
         groups[g] = set()
-    groups["Hit Characters"] = set(HIT_CHARACTER_CLASS.names())
+    groups["Hit Characters"] = set(HIT_CHARACTER_CLASS.names() + HIT_CLASS.names())
 
     tier_of_suffix = {s: t for t, s in TIME_TRIAL_SUFFIX.items()}
     for name in names:

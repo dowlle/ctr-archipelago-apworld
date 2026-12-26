@@ -219,10 +219,10 @@ class TestIm1Generation(unittest.TestCase):
             restored = make_world({}, seed=999, passthrough=copy.deepcopy(room))
             self.assertEqual(json.loads(json.dumps(restored.fill_slot_data())), room)
 
-    def test_unstamped_day_room_from_main_of_2026_11_20_restores(self):
+    def test_unstamped_day_room_from_main_of_2026_11_20(self):
         """A Day room generated at apworld main adb2ea01d (2026-11-20): no
         room_compatibility stamp, spot set naming the file's first digest,
-        Boost 2 on its boxes. It restores unchanged."""
+        Boost 2 on its boxes. Check version refusal and spot restore separately."""
         raw = pkgutil.get_data("worlds.ctr", "test/fixtures/im1_day_room_adb2ea01d.json.gz")
         wire = json.loads(gzip.decompress(raw))
         self.assertNotIn("room_compatibility", wire["content_plan"])
@@ -230,6 +230,11 @@ class TestIm1Generation(unittest.TestCase):
                   if s["track_id"] == "custom/arabian-heights-day/1.0.0"]
         self.assertEqual(day["file_sha256"][:8], "51f6d6d1")
         self.assertTrue(any(c.get("boost") == 2 for c in boxes(wire["content_plan"], day["track_id"])))
+        with self.assertRaisesRegex(OptionError, "0.3.0 apworld"):
+            make_world({}, seed=999, passthrough=copy.deepcopy(wire))
+        # As in test_older_room, exercise legacy picks behind the current envelope.
+        wire["schema_version"] = wire["ctr_options"]["schema_version"] = content_plan.SCHEMA
+        wire["ctr_options"]["world_version"] = "0.4.0"
         restored = make_world({}, seed=999, passthrough=copy.deepcopy(wire))
         self.assertEqual(json.loads(json.dumps(restored.fill_slot_data(), sort_keys=True)), wire)
 

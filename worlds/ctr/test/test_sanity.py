@@ -397,12 +397,12 @@ class TestSanity(unittest.TestCase):
         for code, _spot, _floor, routes in reach.checks:
             if checks[code]["kind"] not in sanity.KINDS:
                 continue
-            for _own, _later, route, need, _boost in routes or ():
+            for _own, _later, route, spend in routes or ():
                 if route["leg_id"] is None:
                     continue
                 prefix = content_cups.prefix_boost(entries[route["entry_id"]], route["leg_id"], tracks,
                                                     plan["capability"], packages)
                 if prefix > checks[code].get("boost", 0):
                     constrained += 1
-                    self.assertGreaterEqual(need, prefix)
+                    self.assertGreaterEqual(sum(copies for _item, copies in spend), prefix)
         self.assertGreater(constrained, 0)

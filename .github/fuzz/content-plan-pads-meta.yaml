@@ -7,6 +7,14 @@
 # from the arm's name. `accessibility: full` makes a generated seed the proof
 # that every pad mix is reachable.
 Crash Team Racing:
+  # This profile draws starters, boosts and bosses independently. Avoid
+  # requiring a matching roster, boost tree, kit list or reveal alias.
+  team_mode: "off"
+  oxide_final_kits: []
+  reveal_box_colors: always
+  reveal_pad_rewards: always
+  progressive_characters: false
+  progressive_powerslide: ["off", shared_global, per_character]
   accessibility: full
   retail_tracks: [all]
   cortex_vortex_track: in_pool

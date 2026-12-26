@@ -14,7 +14,13 @@ from .test_content_plan import make_world
 
 
 def saved_room():
-    return json.loads((Path(__file__).parent / "fixtures" / "older-room.json").read_text())
+    wire = json.loads((Path(__file__).parent / "fixtures" / "older-room.json").read_text())
+    with pytest.raises(OptionError, match="0.3.0 apworld"):
+        make_world({}, passthrough=wire)
+    # Exercise historical spot rules independently of the room version.
+    wire["schema_version"] = wire["ctr_options"]["schema_version"] = 20
+    wire["ctr_options"]["world_version"] = "0.4.0"
+    return wire
 
 
 def test_restore_after_promotion_and_spot_file_changes():

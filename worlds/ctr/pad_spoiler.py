@@ -1,8 +1,8 @@
 """Player-facing pad requirements read from the finished content plan."""
 from collections import defaultdict
 
-from . import (arena_content, boss_track_shuffle, characters, content_bosses, content_plan,
-               content_wumpa, destinations, warp_pad_rules, wumpa_shop)
+from . import (arena_content, boss_track_shuffle, characters, content_bosses, content_plan, final_challenge,
+               content_wumpa, destinations, hub_gates, race_grids, warp_pad_rules, wumpa_shop)
 
 FIRST_RACE_WIN = {
     "trophy": "win the Trophy Race",
@@ -94,6 +94,15 @@ def _encounter_requirement(node, inherits_first_win):
     return " + ".join(_requirement(term) for term in terms if term["op"] not in ("checked", "distinct"))
 
 
+GATE_TITLES = {"valley": "Gemstone Valley", "glacier": "Glacier Park", "citadel": "Citadel City", "cups": "Cups Room"}
+
+
+def gate_lines(plan):
+    """The price of each hub gate on a seed that draws them."""
+    return [f"Hub gate to {GATE_TITLES[gate]}: {_requirement(plan[hub_gates.KEY][gate])}"
+            for gate in GATE_TITLES if hub_gates.KEY in plan]
+
+
 def lines(plan):
     """One row per physical pad or garage, in hub and pad order."""
     entries = {entry["id"]: entry for entry in plan["entries"]}
@@ -125,6 +134,9 @@ def lines(plan):
                 availability = ""
                 if oxide:
                     challenge = "Final Challenge" if final else "Challenge"
+                    second = final_challenge.second_leg(plan) if final else None
+                    if second:
+                        title += f" then {content_plan.room_title(tracks[second])}"
                     title = f"{challenge}: {title}"
                     optional = plan["bosses"]["oxide_1_optional"]
                     if hub_gate:
@@ -148,11 +160,14 @@ def lines(plan):
             detail = "Empty"
             if pad["entry_id"] is not None:
                 title = _entry_title(entries[pad["entry_id"]], tracks)
+                if race_grids.KEY in pad:
+                    title += f", {pad[race_grids.KEY]} karts"
                 gates = {gate["stage"]: _requirement(requirements[gate["requirement_id"]])
                          for gate in pad["mode_gates"]}
                 needs = [gates[1]] if gates[1] else []
                 if pad["racer_lock"] is not None:
-                    needs.append(characters.CHARACTER_ID_TO_NAME[pad["racer_lock"]])
+                    customs = {row["index"]: row["name"] for row in plan.get("custom_racers", ())}
+                    needs.append(customs.get(pad["racer_lock"]) or characters.CHARACTER_ID_TO_NAME[pad["racer_lock"]])
                 detail = f"{title} ({' + '.join(needs) or 'Free'})"
                 if hub_gate:
                     detail += f" | Hub: {hub_gate}"

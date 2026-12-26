@@ -1,9 +1,93 @@
 {
   "schema": 1,
   "presets": [
-    {"id": "quick", "file": "quick.yaml", "label": "Quick", "summary": "Short goal, few locks"},
-    {"id": "standard", "file": "standard.yaml", "label": "Standard", "summary": "The release defaults"},
-    {"id": "full_adventure", "file": "full_adventure.yaml", "label": "Full Adventure", "summary": "Everything on, every location reachable"},
-    {"id": "trophy_hunt", "file": "trophy_hunt.yaml", "label": "Trophy Hunt", "summary": "Trophy-gated 101% run, chaotic bosses, many checks"}
+    {
+      "id": "quick",
+      "label": "Quick",
+      "file": "quick.yaml",
+      "category": "Core",
+      "length": "Medium",
+      "difficulty": "Easy",
+      "summary": "A full adventure with familiar gates.",
+      "detail": "Win for a Trophy. Collect CTR on the same winning run for a token too.",
+      "requirements": "No traps or racer locks"
+    },
+    {
+      "id": "standard",
+      "label": "Standard",
+      "file": "standard.yaml",
+      "category": "Core",
+      "length": "Long",
+      "difficulty": "Normal",
+      "summary": "Learn driving upgrades with any racer.",
+      "detail": "Boost, Powerslide and stat upgrades carry over when you switch racers.",
+      "requirements": "Separate Trophy and CTR races"
+    },
+    {
+      "id": "full_adventure",
+      "label": "Full Adventure",
+      "file": "full_adventure.yaml",
+      "category": "Core",
+      "length": "Marathon",
+      "difficulty": "Hard",
+      "summary": "Build up each racer and reach 101%.",
+      "detail": "Each racer earns their own upgrades. Return for missing letters and Perfect Relics.",
+      "requirements": "Separate Trophy and CTR races"
+    },
+    {
+      "id": "relic_mix",
+      "label": "Relic Mix",
+      "file": "relic_mix.yaml",
+      "category": "Special",
+      "length": "Medium",
+      "difficulty": "Hard",
+      "summary": "Race against cycling time crates.",
+      "detail": "Find three upgrades to improve every crate. Collect 18 Relics to face Oxide.",
+      "requirements": "Five open pads. Perfect Relics may be required."
+    },
+    {
+      "id": "cupsanity",
+      "label": "Cupsanity",
+      "file": "cupsanity.yaml",
+      "category": "Special",
+      "length": "Long",
+      "difficulty": "Hard",
+      "summary": "Play a cup on every pad.",
+      "detail": "Race short legs in 27 cups. Sweep a cup for another check.",
+      "requirements": "Shuffled bosses"
+    },
+    {
+      "id": "custom_chaos",
+      "label": "Custom Chaos",
+      "file": "custom_chaos.yaml",
+      "category": "Special",
+      "length": "Variable",
+      "difficulty": "Variable",
+      "summary": "Race your installed custom tracks.",
+      "detail": "Collect five gems. Larger pools can add traps. Find CTR where letters are available.",
+      "requirements": "3 custom Trophy tracks. Racers optional."
+    },
+    {
+      "id": "trophy_hunt",
+      "label": "Trophy Hunt",
+      "file": "trophy_hunt.yaml",
+      "category": "Expert",
+      "length": "Marathon",
+      "difficulty": "Expert",
+      "summary": "Open the Gem Cups with 90 Trophies.",
+      "detail": "Face chaotic bosses and collect checks across the whole adventure for 101%.",
+      "requirements": "Hard logic"
+    },
+    {
+      "id": "chaos_adventure",
+      "label": "Chaos Adventure",
+      "file": "chaos_adventure.yaml",
+      "category": "Expert",
+      "length": "Variable",
+      "difficulty": "Expert",
+      "summary": "Roll a different adventure each time.",
+      "detail": "Surprise goals, boss kits, cups and driving upgrades. Watch the time crates.",
+      "requirements": "Up to 16 racers on the grid"
+    }
   ]
 }

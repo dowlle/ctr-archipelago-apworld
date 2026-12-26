@@ -13,6 +13,8 @@ from .Items import load_item_table
 from .itemsanity import ITEM_NAMES
 from .custom_lettersanity import CUSTOM_LETTER_ITEM_DATA
 from .cortex_vortex import LETTER_ITEM_DATA as CORTEX_VORTEX_LETTER_ITEM_DATA
+from .custom_racers import ITEM_DATA as CUSTOM_RACER_ITEM_DATA
+from .skins import ITEM_DATA as SKIN_ITEM_DATA
 from .minted_items_030 import ITEM_DATA as MINTED_030_ITEM_DATA, MINTED_TRAP_ITEM_NAMES
 from .character_looks import LOOKS as CHARACTER_LOOKS
 from .named_tracks import (NAMED_TRACKS, NAMED_TRACK_ITEM_DATA,
@@ -119,7 +121,7 @@ class ctrAPWorld(World):
     _item_data_by_name = {item["name"]: item for item in
                           (*load_item_table(), *CUSTOM_LETTER_ITEM_DATA,
                            *CORTEX_VORTEX_LETTER_ITEM_DATA, *NAMED_TRACK_ITEM_DATA,
-                           *MINTED_030_ITEM_DATA)}
+                           *MINTED_030_ITEM_DATA, *CUSTOM_RACER_ITEM_DATA, *SKIN_ITEM_DATA)}
     item_name_to_id = {
         name: item["code"] for name, item in _item_data_by_name.items()
     }
@@ -462,8 +464,17 @@ class ctrAPWorld(World):
         from . import pad_spoiler
         player = self.multiworld.player_name[self.player]
         spoiler_handle.write(f"\nCTR warp-pad unlock requirements ({player}):\n")
-        for line in pad_spoiler.lines(self.ctr_content_plan):
+        for line in pad_spoiler.gate_lines(self.ctr_content_plan) + pad_spoiler.lines(self.ctr_content_plan):
             spoiler_handle.write(f"  {line}\n")
+        from . import racer_team
+        starter = characters.racer_ids(self.ctr_custom_racers)[self.ctr_starting_character]
+        for line in racer_team.spoiler_lines(self.ctr_content_plan, starter, self.ctr_team_classes):
+            spoiler_handle.write(f"{line}\n")
+        racer_role = lambda row: (", Final Challenge surprise" if row.get("surprise")
+                                  else ", rival only" if row["rival_only"] else "")
+        for row in self.ctr_content_plan.get("custom_racers", ()):
+            spoiler_handle.write(f"CTR custom racer {characters.racer_name(self.ctr_content_plan, row['index'])}: "
+                                 f"{row['name']} ({row['key']}){racer_role(row)}\n")
         if "progressive_time_crates" in self.ctr_content_plan:
             spoiler_handle.write(f"Progressive Time Crates: {self.ctr_content_plan['progressive_time_crates']['levels']} levels\n")
         if "relic_boxes" in self.ctr_content_plan:
@@ -518,6 +529,8 @@ class ctrAPWorld(World):
         # is off.
         for _guest, _keys in sorted((getattr(self, "ctr_hit_character_fallback", {}) or {}).items(),
                                     key=lambda item: (item[1], item[0])):
+            if int(_guest) in racer_team.spared(self.ctr_content_plan) | set(racer_team.openers(self.ctr_content_plan)):
+                continue
             spoiler_handle.write(
                 f"CTR Hit Character ({self.multiworld.player_name[self.player]}): "
                 f"{characters.CHARACTER_ID_TO_NAME[int(_guest)]} has no unlock race in this seed and "

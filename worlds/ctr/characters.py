@@ -85,7 +85,8 @@ from typing import Dict, List, Optional, Tuple
 from BaseClasses import ItemClassification
 from Options import OptionError
 
-from .progressive_capability import ROSTER
+from . import custom_racers
+from .progressive_capability import COMBINED_NAME_BY_CHARACTER, ROSTER
 
 # ---------------------------------------------------------------------------
 # Roster <-> engine identity
@@ -135,9 +136,35 @@ assert len(ADVENTURE_STARTERS) == 8
 # at codes 35010123..35010138 with count 0 (registered in the frozen #177
 # datapackage superset, created per seed) -- the same
 # superset-then-per-seed-creation shape podium rungs use.
-def unlock_item_name(character: str) -> str:
-    assert character in ROSTER_CHARACTER_ID, character
-    return character
+# A custom racer's unlock item is its registered name (custom_racers.py).
+# With combined items it is the first copy of "Progressive <racer>".
+def unlock_item_name(character: str, combined: bool = False) -> str:
+    assert character in ROSTER_CHARACTER_ID or character in custom_racers.ITEM_CODES, character
+    return COMBINED_NAME_BY_CHARACTER[character] if combined else character
+
+
+def lock_item_name(plan, number: int) -> str:
+    """The item that opens a pad locked to racer `number`."""
+    return unlock_item_name(racer_name(plan, number), bool((plan.get("racers") or {}).get("combined")))
+
+
+def racers(world) -> Tuple[str, ...]:
+    """This seed's playable racers: the originals, then its custom racers."""
+    return getattr(world, "ctr_racers", ROSTER)
+
+
+def racer_ids(customs=(), hidden=()) -> Dict[str, int]:
+    """{playable racer: number on the wire}, for a plan's `custom_racers` list.
+    `hidden` holds the originals nobody can play, by number (racer_team.benched)."""
+    return {**{name: cid for name, cid in ROSTER_CHARACTER_ID.items() if cid not in hidden},
+            **{custom_racers.registered_name(row): row["index"] for row in custom_racers.playable(customs)}}
+
+
+def racer_name(plan, number: int) -> str:
+    """The racer behind a number on the wire, 16 and up being the plan's own."""
+    if number in CHARACTER_ID_TO_NAME:
+        return CHARACTER_ID_TO_NAME[number]
+    return custom_racers.registered_name(plan["custom_racers"][number - custom_racers.FIRST_NUMBER])
 
 
 # ---------------------------------------------------------------------------
@@ -150,22 +177,30 @@ def resolve_starting_character(world) -> str:
     Drawn ONCE, in generate_early, and stashed on the world; every other
     consumer reads `world.ctr_starting_character`. Two option values roll:
     `random_starter` (the ruled default -- uniform over the 8 vanilla
-    Adventure starters) and `random_any` (uniform over all 16). Both draw from
-    `world.random`, so a seed reproduces.
+    Adventure starters) and `random_any` (uniform over every racer of the
+    seed). Both draw from `world.random`, so a seed reproduces. Any other text
+    is the key of one of this seed's custom racers.
     """
     key = world.options.starting_character.current_key
-    if key == "random_starter":
-        return world.random.choice(list(ADVENTURE_STARTERS))
-    if key == "random_any":
+    if key == "random_starter" and not getattr(world, "ctr_team", ()):
+        # A surprise of the Final Challenge leaves the draw (final_challenge.py).
+        return world.random.choice([name for name in ADVENTURE_STARTERS if name in racers(world)])
+    if key in ("random_starter", "random_any"):
+        # With a team both draw a teammate (racer_team.py).
         # Remove Playable Oxide (#426) takes him out of the draw. With the
         # option off the list is the unchanged roster, so the draw is too.
         return world.random.choice(
-            [name for name in ROSTER if not _excluded_racer(world, name)])
-    name = OPTION_KEY_TO_CHARACTER.get(key)
-    if name is None:  # unreachable via AP's own option validation
+            [name for name in racers(world) if not _excluded_racer(world, name)])
+    rows = {row["key"]: row for row in getattr(world, "ctr_custom_racers", ())}
+    row = rows.get(key.lower())
+    if row and row["rival_only"]:
+        raise OptionError(f"CTR 'starting_character': {key!r} is in rival_only_racers, so nobody can play as them. "
+                          "Move it to custom_racers or choose another starting racer.")
+    name = OPTION_KEY_TO_CHARACTER.get(key) or (custom_racers.registered_name(row) if row else None)
+    if name is None:
         raise OptionError(
             f"CTR 'starting_character': unknown value {key!r}. Valid values are "
-            f"'random_starter', 'random_any', or one of: "
+            f"'random_starter', 'random_any', a racer listed in custom_racers, or one of: "
             f"{', '.join(sorted(OPTION_KEY_TO_CHARACTER))}.")
     return name
 
@@ -182,6 +217,8 @@ def _option_key(character: str) -> str:
 OPTION_KEY_TO_CHARACTER: Dict[str, str] = {
     _option_key(name): name for name in ROSTER_CHARACTER_ID}
 assert len(OPTION_KEY_TO_CHARACTER) == 16, "option keys collided"
+#: Keys a custom racer cannot use: each already means something in the YAML.
+RESERVED_KEYS = frozenset(OPTION_KEY_TO_CHARACTER) | {"random", "random_starter", "random_any"}
 
 
 # ---------------------------------------------------------------------------
@@ -273,8 +310,8 @@ def unlock_classification(world) -> ItemClassification:
 
 
 def created_unlock_names(world) -> List[str]:
-    """The 15 unlock items this seed puts in the pool: the whole roster minus
-    the starting character (which the player already has, and which
+    """The 15 unlock items this seed puts in the pool, plus one for each custom
+    racer: the whole roster minus the starting character (which the player already has, and which
     `create_items` pushes as precollected instead).
 
     Empty in all-unlocked mode -- and empty means EMPTY, not "trimmed": the
@@ -289,7 +326,7 @@ def created_unlock_names(world) -> List[str]:
     if not unlocks_enabled(world):
         return []
     start = world.ctr_starting_character
-    return [name for name in ROSTER
+    return [name for name in racers(world)
             if name != start and not _excluded_racer(world, name)]
 
 
@@ -518,7 +555,7 @@ def fill_slot_data(world) -> Dict[str, object]:
     source, owner, editable = effective_stat_config(world)
     start = world.ctr_starting_character
     return {
-        "starting_character": ROSTER_CHARACTER_ID[start],
+        "starting_character": racer_ids(getattr(world, "ctr_custom_racers", ()))[start],
         "starting_stat_class": int(world.options.starting_stat_class.value),
         # Logic-relevant, and therefore load-bearing for Universal Tracker: it
         # decides whether 15 unlock items exist at all. A UT re-generation that

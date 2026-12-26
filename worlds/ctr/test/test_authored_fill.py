@@ -111,7 +111,7 @@ def test_fill_room_carries_24_crates_on_a_crateless_lev():
     assert package["capabilities"]["weapon_crates"] == 0
     assert package["capabilities"]["relic"] is False and "relic_targets" not in package
     assert track_fill.FEATURE in world.ctr_content_plan["required_features"]
-    assert world.fill_slot_data()["schema_version"] == track_fill.SCHEMA
+    assert world.fill_slot_data()["schema_version"] == 20
 
 
 @pytest.mark.parametrize("weapon_crates", [None, 4])
@@ -125,7 +125,7 @@ def test_legacy_off_uses_automatic_jungle_boogie_content():
     off = make_world(options, seed=3).fill_slot_data()
     assert make_world(dict(options, track_fill=False), seed=3).fill_slot_data() == off
     assert "fill" in off["content_plan"]["packages"][0]
-    assert off["schema_version"] == 19
+    assert off["schema_version"] == 20
 
 
 def test_generator_keeps_authored_files(tmp_path):

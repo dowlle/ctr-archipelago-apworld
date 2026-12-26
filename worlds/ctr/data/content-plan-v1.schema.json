@@ -118,8 +118,14 @@
           "relic_perfect_v1",
           "item_packs_v1",
           "character_unlocks_v1",
+          "custom_racers_v1",
+          "racer_team_v1",
+          "racer_team_v2",
+          "combined_racers_v1",
           "capability_packs_v1",
+          "boost_tree_v1",
           "relic_ranks_v1",
+          "relic_ranks_v2",
           "global_checks_v1",
           "item_boxes_v1",
           "crate_exclusions_v1",
@@ -129,11 +135,13 @@
           "gem_cups_v1",
           "surface_items_v1",
           "relic_tier_checks_v1",
+          "relic_time_checks_v1",
           "pad_requirements_v1",
           "fixed_items_v1",
           "ctr_first_v1",
           "boss_opponents_v1",
           "final_chaos_v1",
+          "final_challenge_v1",
           "wumpa_shop_v1",
           "wumpa_shop_key_tiers_v1",
           "wumpa_goal_v1",
@@ -148,6 +156,14 @@
           "track_fill_v1",
           "relic_boxes_v1",
           "progressive_time_crates_v1",
+          "race_grid_v1",
+          "hub_gates_v1",
+          "garage_requirements_v1",
+          "hidden_mode_v1",
+          "reveal_v1",
+          "reveal_pickups_v1",
+          "skin_unlocks_v1",
+          "allow_chaos_v1",
           "box_spots_v1",
           "box_count_v1",
           "itemboxsanity_v1",
@@ -189,6 +205,28 @@
     },
     "racers": {
       "$ref": "#/$defs/Racers"
+    },
+    "custom_racers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/CustomRacer"
+      },
+      "maxItems": 128,
+      "minItems": 1
+    },
+    "skins": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {"id": {"type": "string"}, "name": {"type": "string"}},
+        "required": ["id", "name"],
+        "additionalProperties": false
+      },
+      "maxItems": 64,
+      "minItems": 1
+    },
+    "racer_team": {
+      "$ref": "#/$defs/RacerTeam"
     },
     "capability": {
       "$ref": "#/$defs/Capability"
@@ -241,6 +279,54 @@
     },
     "fixed_items": {
       "$ref": "#/$defs/FixedItems"
+    },
+    "hub_gates": {
+      "type": "object",
+      "properties": {
+        "valley": {
+          "$ref": "#/$defs/Predicate"
+        },
+        "glacier": {
+          "$ref": "#/$defs/Predicate"
+        },
+        "citadel": {
+          "$ref": "#/$defs/Predicate"
+        },
+        "cups": {
+          "$ref": "#/$defs/Predicate"
+        }
+      },
+      "required": [
+        "valley",
+        "glacier",
+        "citadel",
+        "cups"
+      ],
+      "additionalProperties": false
+    },
+    "garage_requirements": {
+      "enum": [
+        "vanilla",
+        "randomized"
+      ]
+    },
+    "hidden": {
+      "type": "object",
+      "properties": {"pads": {"type": "array", "items": {"type": "integer"}}, "legs": {"type": "array", "items": {"type": "integer"}}, "garages": {"type": "array", "items": {"type": "integer"}}},
+      "required": ["pads", "legs", "garages"],
+      "additionalProperties": false
+    },
+    "allow_chaos": {
+      "enum": [true]
+    },
+    "reveal_pickups": {
+      "enum": ["always", "after_unlock"]
+    },
+    "reveal": {
+      "type": "object",
+      "properties": {"pads": {"enum": ["always", "after_unlock", "never"]}, "boxes": {"enum": ["always", "after_unlock", "never"]}},
+      "required": ["pads", "boxes"],
+      "additionalProperties": false
     },
     "pad_client": {
       "description": "Plan pads in the client (one generator row 6): when the race type menu opens, and whether the in-game tracker can start pads. No logic.",
@@ -1308,6 +1394,11 @@
               "type": "null"
             }
           ]
+        },
+        "karts": {
+          "type": "integer",
+          "minimum": 9,
+          "maximum": 16
         }
       },
       "required": [
@@ -1689,10 +1780,10 @@
           "uniqueItems": true
         },
         "boost": {
-          "description": "Progressive Boost ranks the check needs (#133 PR 4c), present only when the plan's capability record has Progressive Boost on and the rank is above 0. Bound to the pad's racer lock. content_capability.check_boost decides it; content_plan.validate recomputes it.",
+          "description": "Progressive Boost ranks the check needs (#133 PR 4c), present only when the plan's capability record has Progressive Boost or separate slide boost items on and the rank is above 0: 1 Boost, 2 USF, 3 Blue Fire, 4 Blue Fire on all pads. Each also needs min(rank, 3, max_slides) slide boosts from the same racer. Bound to the pad's racer lock. content_capability.check_boost decides it; content_plan.validate recomputes it.",
           "type": "integer",
           "minimum": 1,
-          "maximum": 3
+          "maximum": 4
         },
         "boost_with_mask": {
           "description": "Toasty Terrace ledge boxes: Boost 2 plus a Mask is an alternative on Trophy Race and CTR Challenge routes. Any Boost 3 arm is carried separately as boost.",
@@ -1868,13 +1959,23 @@
         },
         "relic_perfect": {
           "const": true
+        },
+        "relic_time_checks": {
+          "type": "object",
+          "properties": {
+            "sapphire": {"type": "boolean"},
+            "gold": {"type": "boolean"},
+            "platinum": {"type": "boolean"}
+          },
+          "required": ["sapphire", "gold", "platinum"],
+          "additionalProperties": false
         }
       },
       "required": [],
       "additionalProperties": false
     },
     "ItemPacks": {
-      "description": "Pool-only packs (#133 PR 4a), present only when one is on: progressive_starting_wumpa copies of Progressive Starting Wumpa, one Turbo Grant, one Tizi Helper, and with Spoiler Items (#459) one Warp Pad Preview and, with coloured AP boxes, one AP Box Colours. Each takes an item ledger row and no location; content_plan.validate checks the rows and the key order.",
+      "description": "Pool-only packs (#133 PR 4a), present only when one is on: progressive_starting_wumpa copies of Progressive Starting Wumpa, one Turbo Grant, one Tizi Helper, and with Spoiler Items (#459) one Warp Pad Preview and, with coloured AP boxes, one AP Box Colours. With reveal_pickups after_unlock, one AP Pickup Colours. Each takes an item ledger row and no location; content_plan.validate checks the rows and the key order.",
       "type": "object",
       "properties": {
         "progressive_starting_wumpa": {
@@ -1893,19 +1994,85 @@
         },
         "ap_box_colours": {
           "const": true
+        },
+        "ap_pickup_colours": {
+          "const": true
         }
       },
       "required": [],
       "additionalProperties": false
     },
+    "CustomRacer": {
+      "description": "One custom racer of the room. index is 16 plus its place in the list and names it wherever a playable racer is named; id is its library id, base the original racer it drives on, block its item number block (35150000 + 16 x block; its Hit check has the block's first number). rival_only racers come last and are never playable: they join the grid with their Rival item.",
+      "type": "object",
+      "properties": {
+        "index": {
+          "type": "integer",
+          "minimum": 16,
+          "maximum": 143
+        },
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "base": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 15
+        },
+        "class": {
+          "enum": [
+            "balanced",
+            "acceleration",
+            "speed",
+            "turning"
+          ]
+        },
+        "block": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2563
+        },
+        "rival_only": {
+          "type": "boolean"
+        },
+        "surprise": {
+          "description": "Present, and true, only on a racer of bosses.final.surprise. These come last, are rival_only and have no items and no Hit check.",
+          "const": true
+        }
+      },
+      "required": [
+        "index",
+        "key",
+        "id",
+        "name",
+        "base",
+        "class",
+        "block",
+        "rival_only"
+      ],
+      "additionalProperties": false
+    },
     "Racers": {
-      "description": "Character unlocks (#133 PR 4b), present only when Character Unlocks is on: the starting racer (engine character id), whether Remove Playable Oxide is on, and the requested racer-lock maximum. The item ledger pools one row per unlock racer; content_plan.validate checks the rows, the pad racer locks and their count.",
+      "description": "Character unlocks (#133 PR 4b), present only when Character Unlocks is on: the starting racer (engine character id, or the number of a custom racer), whether Remove Playable Oxide is on, and the requested racer-lock maximum. The item ledger pools one row per unlock racer; content_plan.validate checks the rows, the pad racer locks and their count.",
       "type": "object",
       "properties": {
         "starting_character": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 15
+          "maximum": 143
         },
         "remove_playable_oxide": {
           "type": "boolean"
@@ -1914,6 +2081,10 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 27
+        },
+        "combined": {
+          "description": "Present with combined_racers_v1: one combined item per racer in place of the unlock and boost items. The first copy makes a racer playable, each further one is a boost rank; every copy of the starting racer's is a boost rank.",
+          "const": true
         }
       },
       "required": [
@@ -1923,8 +2094,71 @@
       ],
       "additionalProperties": false
     },
+    "RacerTeam": {
+      "description": "Present when a list is not empty. team: the only playable racers (4 in v1, 8, 16, 24 or 32 in v2), by number, who are no ordinary opponents and have no Hit check; empty without a team. openers: the extra original racers who race from the start, so every playable racer has seven opponents. Both are in ascending order. classes and ranks follow the order of team. classes: the stat class the YAML gives a teammate (0 balanced, 1 acceleration, 2 speed, 3 turning), null for none; only with ordinary class stats. ranks: the starting ranks of top speed, acceleration and turning (0 VERY LOW to 4 VERY HIGH); only with Progressive Stats and when one is above 0.",
+      "type": "object",
+      "properties": {
+        "team": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 143
+          },
+          "maxItems": 32,
+          "uniqueItems": true
+        },
+        "openers": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 8,
+            "maximum": 15
+          },
+          "maxItems": 8,
+          "uniqueItems": true
+        },
+        "classes": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 3
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "minItems": 4,
+          "maxItems": 32
+        },
+        "ranks": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "minItems": 4,
+          "maxItems": 32
+        }
+      },
+      "required": [
+        "team",
+        "openers"
+      ],
+      "additionalProperties": false
+    },
     "Capability": {
-      "description": "Capability packs (#133 PR 4c), present only when Progressive Boost or Progressive Stats is on: the two modes (0 off, 1 shared, 2 per racer), Blue Fire (only with boost), Logic Difficulty (0 easy, 1 medium, 2 hard) and Shortcut Knowledge (0 easy, 1 medium, 2 hard). The item ledger pools the chains; checks carry their boost rank.",
+      "description": "Capability packs (#133 PR 4c), present only when Progressive Boost, Progressive Stats or a slide boost setting is on: the two modes (0 off, 1 shared, 2 per racer), Blue Fire (only with boost), Logic Difficulty (0 easy, 1 medium, 2 hard) and Shortcut Knowledge (0 easy, 1 medium, 2 hard). The item ledger pools the chains; checks carry their boost rank.",
       "type": "object",
       "properties": {
         "boost_mode": {
@@ -1954,7 +2188,23 @@
           "description": "Ids of exact reviewed custom tracks (Royal Raceway 1.0.0) whose every finished-race check needs two Progressive Boost ranks, whatever the package descriptor says. Present only with Progressive Boost and only for tracks of the plan; absent in rooms from before the ruling.",
           "type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string"}
         },
-        "relic_ranks": {"type": "integer", "const": 1},
+        "relic_ranks": {"type": "integer", "enum": [1, 2]},
+        "max_slides": {
+          "description": "Timed boosts in one drift, 1 to 5; absent = 3. This member and the next three come with boost_tree_v1, each only when it differs from a room without these settings (boost_tree.py).",
+          "enum": [1, 2, 4, 5]
+        },
+        "slides": {
+          "description": "Slide boost items: 1 shared, 2 per racer, 3 in the Boost line; absent = every racer with Boost has them all.",
+          "type": "integer", "minimum": 1, "maximum": 3
+        },
+        "blue_fire": {
+          "description": "1 Blue Fire from super turbo pads only, 2 first those and then every pad; absent = every pad. Only with boost_blue_fire.",
+          "type": "integer", "minimum": 1, "maximum": 2
+        },
+        "fire_tree": {
+          "description": "Blue Fire items: 1 shared, 2 per racer; absent = the last copies of the Boost line. Only with boost_blue_fire.",
+          "type": "integer", "minimum": 1, "maximum": 2
+        },
         "finish_free": {
           "description": "Ids of exact reviewed custom tracks (Green Hill Raceway 2.0.0) whose lap and finish checks need no Progressive Boost for the finish itself, whatever the package descriptor says. Present only with Progressive Boost and only for tracks of the plan; absent in rooms from before the ruling.",
           "type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string"}
@@ -1970,7 +2220,7 @@
       "additionalProperties": false
     },
     "GlobalChecks": {
-      "description": "Global check families (#133 PR 4d), present only when one is on: itemsanity (22 use checks and one ledger row per weapon item) and hit_character (16 checks, with the room's hit_character_encounters block). Their checks have owner global and a route per Trophy Race and CTR Challenge that can earn them; content_global_checks.checks decides them and content_plan.validate recomputes them.",
+      "description": "Global check families (#133 PR 4d), present only when one is on: itemsanity (22 use checks and one ledger row per weapon item) and hit_character (16 checks and one per custom racer, with the room's hit_character_encounters block). Their checks have owner global and a route per Trophy Race and CTR Challenge that can earn them; content_global_checks.checks decides them and content_plan.validate recomputes them.",
       "type": "object",
       "properties": {
         "itemsanity": {
@@ -2165,6 +2415,78 @@
         "final_chaos": {
           "description": "Present only on a chaos Final Challenge: the five bosses race at once on the final encounter's attack schedule.",
           "const": true
+        },
+        "final": {
+          "description": "The Final Challenge when the older fields cannot say it, never with final_chaos: legs are its one or two tracks, the first being encounter/garage:4/1's; rivals are racer numbers, the lead first; surprise are the last of them, who race nowhere else in the room; kits holds one weapon schedule on N. Oxide's 13 segment starts per rival with weapons of his own, null for the room's own weapons (first place only).",
+          "type": "object",
+          "properties": {
+            "legs": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 255
+              },
+              "minItems": 1,
+              "maxItems": 2,
+              "uniqueItems": true
+            },
+            "rivals": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 143
+              },
+              "minItems": 1,
+              "maxItems": 5,
+              "uniqueItems": true
+            },
+            "surprise": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 143
+              },
+              "maxItems": 5,
+              "uniqueItems": true
+            },
+            "kits": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 255
+                      },
+                      "minItems": 6,
+                      "maxItems": 6
+                    },
+                    "minItems": 13,
+                    "maxItems": 13
+                  }
+                ]
+              },
+              "minItems": 1,
+              "maxItems": 2
+            }
+          },
+          "required": [
+            "legs",
+            "rivals",
+            "surprise",
+            "kits"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [

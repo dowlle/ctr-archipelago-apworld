@@ -283,7 +283,7 @@ class TestLogic(BuiltinOnly):
     def test_boost_and_stat_terms_gate_the_box(self):
         world = make_world(box_options(tier="hard", progressive_boost="shared_global",
                                        progressive_stats="shared_global"), seed=1)
-        boost = world.multiworld.get_location("N. Gin Labs: Item Box 4", world.player)
+        boost = world.multiworld.get_location("N. Gin Labs: Item Box 9", world.player)
         self.assertFalse(boost.access_rule(state_with(world, "Progressive Boost")))
         self.assertTrue(boost.access_rule(state_with(world, "Progressive Boost", "Progressive Boost")))
         stat = world.multiworld.get_location("Oxide Station: Item Box 6", world.player)

@@ -92,8 +92,10 @@ class TestOffKeepsTheWire(unittest.TestCase):
                              if i.name != "Progressive Starting Wumpa"))
 
     def test_packs_preserve_track_and_check_selection(self):
-        off = make_world(cap_options(boost="off"), seed=9).ctr_content_plan
-        on = make_world(cap_options(stats="shared_global", blue_fire=True), seed=9).ctr_content_plan
+        # Compare the same seed before the start guard can reject a narrow opening.
+        off = make_world(cap_options(boost="off"), seed=9, stop_before="generate_basic").ctr_content_plan
+        on = make_world(cap_options(stats="shared_global", blue_fire=True), seed=9,
+                        stop_before="generate_basic").ctr_content_plan
         self.assertEqual(on["tracks"], off["tracks"])
         # Opening repair can reorder modes when Sapphire is no longer free.
         for key in ("pads", "checks"):
@@ -111,17 +113,18 @@ class TestRecordRowsAndEnvelope(unittest.TestCase):
         world = first_world(cap_options(stats="shared_global", blue_fire=True, difficulty="hard"), seed=2)
         plan = world.ctr_content_plan
         self.assertEqual(plan["capability"], dict(boost_mode=1, boost_blue_fire=True, stats_mode=1,
-                                                  logic_difficulty=2, shortcut_knowledge=0, relic_ranks=1))
+                                                  logic_difficulty=2, shortcut_knowledge=0, relic_ranks=2))
         self.assertIn(content_capability.FEATURE, plan["required_features"])
         self.assertEqual(self.rows(plan), {"Progressive Boost": 3, "Progressive Top Speed": 4,
                                            "Progressive Acceleration": 4, "Progressive Turning": 4})
         co = world.fill_slot_data()["ctr_options"]
         self.assertEqual((co["progressive_boost"], co["progressive_stats"]), (1, 1))
         self.assertEqual((co["stat_source"], co["stat_owner"], co["stat_editing_allowed"]), (1, 1, False))
-        # Relics read the stats even without hard boxes.
+        # With timed tiers alone and no hard boxes, stats assist driving.
         pool = world.multiworld.itempool
         self.assertTrue(all(i.advancement for i in pool if i.name == "Progressive Boost"))
-        self.assertTrue(any(i.advancement for i in pool if i.name == "Progressive Turning"))
+        self.assertTrue(any(i.name == "Progressive Turning" for i in pool))
+        self.assertFalse(any(i.advancement for i in pool if i.name == "Progressive Turning"))
         self.assertTrue(content_plan.validate(plan))
 
     def test_per_racer_chains(self):
@@ -144,7 +147,8 @@ class TestRecordRowsAndEnvelope(unittest.TestCase):
         plan = first_world(cap_options(boost="off", stats="shared_global", blue_fire=True), seed=1).ctr_content_plan
         self.assertEqual(plan["capability"]["boost_blue_fire"], False)
         self.assertEqual(set(self.rows(plan)), {"Progressive Top Speed", "Progressive Acceleration", "Progressive Turning"})
-        self.assertTrue(any(c.get("stats") for c in plan["checks"] if c["kind"] == "relic"))
+        self.assertTrue(any(c["kind"] == "relic" for c in plan["checks"]))
+        self.assertFalse(any(c.get("stats") for c in plan["checks"] if c["kind"] == "relic"))
         self.assertFalse(any("boost" in c for c in plan["checks"]))
 
 
@@ -382,7 +386,8 @@ class TestPlanRanks(unittest.TestCase):
                 self.assertNotIn("boost", check_of(plan, "retail:3", "wumpa"))
 
     def test_a_ranked_check_needs_the_boosts(self):
-        world = first_world(cap_options(difficulty="hard"), seed=5)
+        # Keep both boosts in the pool before bootstrap can place either one.
+        world = first_world_before_fill(cap_options(difficulty="hard"), seed=5)
         mw, plan = world.multiworld, world.ctr_content_plan
         trophy = check_of(plan, "retail:7", "trophy")
         location = mw.get_location(content_plan.LOCATION_BY_CODE[trophy["location"]], 1)
@@ -482,9 +487,8 @@ class TestEarlyBoost(unittest.TestCase):
 
     def test_seed_527_fills_with_the_second_early_item(self):
         """Seed 527 of the racer stress profile dead-ended with the early first
-        boost alone (start of 2 checks, 19 locked pads), moved to seed 1 when
-        pads came to draw a stage 1. The second early item is a second Tiny
-        Tiger boost rank, and the seed fills."""
+        boost alone (start of 2 checks, 19 locked pads). With independent
+        Relic times seed 4 reproduces the two-rank opener on Polar."""
         import yaml
         from pathlib import Path
         from Fill import distribute_items_restrictive
@@ -492,23 +496,24 @@ class TestEarlyBoost(unittest.TestCase):
         path = Path(__file__).parent / "fixtures" / "content_plan_boost_racer_locks_527.yaml"
         options = yaml.safe_load(path.read_text())["Crash Team Racing"]
         options.setdefault("wumpa_shop_slots", 0)  # captured before row 5
-        world = make_world(options, seed=1, stop_before="pre_fill")
+        world = make_world(options, seed=4, stop_before="pre_fill")
         mw = world.multiworld
         self.assertEqual(sphere0_guard.sphere0_breadth(world), 4)
         self.assertEqual(len(world.ctr_racer_locks), 17)
-        self.assertEqual(mw.local_early_items[1], {"Progressive Boost (Tiny Tiger)": 2})
-        self.assertEqual(world._ctr_early_second, "Progressive Boost (Tiny Tiger)")
+        boost = "Progressive Boost (Polar)"
+        self.assertEqual(mw.local_early_items[1], {boost: 2})
+        self.assertEqual(world._ctr_early_second, boost)
         self.assertFalse(mw.precollected_items[1])
         # No win is open at the start, and the two marked copies are what
         # opens one: the first-win step keeps both marks, locks nothing, and
         # Archipelago's early pass seats both copies on the starting checks.
         start = sphere0_guard._early_spots(world)
         call_all(mw, "pre_fill")
-        self.assertEqual(world._ctr_first_win_early, ("Progressive Boost (Tiny Tiger)", 2))
-        self.assertEqual(mw.local_early_items[1], {"Progressive Boost (Tiny Tiger)": 2})
+        self.assertEqual(world._ctr_first_win_early, (boost, 2))
+        self.assertEqual(mw.local_early_items[1], {boost: 2})
         self.assertIsNone(getattr(world, "_ctr_start_bootstrap", None))
         distribute_items_restrictive(mw)
-        self.assertEqual(sum(loc.locked and loc.item.name == "Progressive Boost (Tiny Tiger)" for loc in start), 2)
+        self.assertEqual(sum(loc.locked and loc.item.name == boost for loc in start), 2)
         self.assertTrue(mw.can_beat_game())
 
 
@@ -680,7 +685,7 @@ class TestStartBootstrap(unittest.TestCase):
 
     def test_a_marginal_wide_start_pays_for_its_key_support(self):
         from .. import sphere0_guard
-        before = make_world(cap_options(boost="off", stats="off"), seed=1,
+        before = make_world(cap_options(boost="off", stats="off"), seed=29,
                             stop_before="pre_fill")
         mw = before.multiworld
         self.assertEqual(sphere0_guard.sphere0_breadth(before), 13)
@@ -696,7 +701,7 @@ class TestStartBootstrap(unittest.TestCase):
             self.assertTrue(location.can_reach(state), location_name)
             state.collect(location.item, True)
         self.assertEqual(state.count("Key", 1), 1)
-        self.assertEqual(len(sphere0_guard._room(before, state)), 21)
+        self.assertEqual(len(sphere0_guard._room(before, state)), 24)
         self.assertEqual(len(placed), 2)
         self.assertLess(13 - len(placed), 12)
 

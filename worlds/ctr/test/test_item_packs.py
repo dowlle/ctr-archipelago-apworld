@@ -5,7 +5,7 @@ rule. In a content plan they take item ledger rows, sized by the optional plan
 record `item_packs`, and use slots that would otherwise be filler, as on the
 legacy path. An explicit DeathLink send list and the two warp-pad display
 settings ride optional `ctr_options` keys; the `trap_identities` block rides
-every content-plan room, as it does every schema-18 room. The paired native
+every content-plan room, as it does every schema-20 room. The paired native
 parser applies the same rules (native tools/test-content-plan-parity.py).
 """
 import copy

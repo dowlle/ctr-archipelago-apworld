@@ -32,23 +32,23 @@ from collections import Counter
 from BaseClasses import Region, Location
 from Options import OptionError
 
-from .Options import DL_SEND_BITS, final_on_cortex
+from .Options import DL_SEND_BITS
 
 from . import relic_ranks
-from . import (content_item_pool, characters, cortex_vortex, destinations, named_tracks, podium, relic_boxes,
+from . import (content_item_pool, characters, cortex_vortex, custom_racers, destinations, named_tracks, podium, progressive_capability, relic_boxes,
                content_playthrough, sphere0_guard, traps, warp_pad_rules, wumpa_family)
 from .custom_check_namespace import custom_check_code, custom_check_name
 from .custom_track_titles import is_sanitized, seed_titles
 from .custom_packages import BABY_T_PARK_PROFILES
-from . import (box_spots, content_pickups, sanity, arena_content, logic_terms, content_bosses, content_capability, content_cups, content_fixed, content_global_checks,
+from . import (boost_tree, box_spots, skins, content_pickups, sanity, arena_content, logic_terms, content_bosses, content_capability, content_cups, content_fixed, content_global_checks, final_challenge, hidden_mode, hub_gates, pad_tracks, race_grids, racer_team,
                content_item_boxes, content_laps, content_race_routes, content_requirements, content_wumpa, custom_packages, spoiler_items, tizi_helper,
                tizi_madness, turbo_grant, pad_budget, track_fill, track_origins, track_rulings)
 from .Locations import CTR_LOCATION_IDS
 from .destinations import HUB_STATIC
 
-#: Equal to slot_data.SLOT_DATA_SCHEMA: the 0.3.0 step
-#: (test_content_plan checks it).
-SCHEMA = 18
+#: Equal to slot_data.SLOT_DATA_SCHEMA: the 0.4.0 step
+#: (test_content_plan checks it). 0.3.0 rooms carry 18 or 19.
+SCHEMA = 20
 MANUAL_FEATURE = "manual_pad_requirements_v1"
 #: Track modes (#133 PR 3). A plan whose track entries are all Trophy-only keeps
 #: the earlier wire exactly; any other entry declares this feature.
@@ -68,11 +68,10 @@ MODE_CHECKS = {
     "ctr": (("win_letters", "ctr_token", "CTR Token Challenge"),),
     "relic": tuple((tier.lower(), "relic_" + tier.lower(), tier + " Time Trial") for tier in RELIC_TIERS),
 }
-#: Relic tier checks follow the item counts (ruled 2026-10-30): a tier's Time
-#: Trial checks exist on as many Relic Races as there are items of the tier,
-#: drawn per seed. The plan's check list says which, as with Lettersanity's
-#: letters. The feature is declared when some Relic Race lacks a tier.
+#: A legacy room draws one race per item, up to the number of eligible
+#: races. New rooms declare independent tiers when this changes the checks.
 RELIC_FEATURE = "relic_tier_checks_v1"
+RELIC_TIME_FEATURE = "relic_time_checks_v1"
 #: The five surface items: ledger rows that add no check and no rule, all five
 #: or none (content_item_pool.resolve).
 SURFACE_FEATURE = "surface_items_v1"
@@ -209,14 +208,15 @@ PACK_FEATURE = "item_packs_v1"
 PACK_ITEMS = (("progressive_starting_wumpa", "Progressive Starting Wumpa"),
               ("turbo_grant", turbo_grant.TURBO_GRANT_ITEM),
               ("tizi_helper", tizi_helper.TIZI_HELPER_ITEM),
-              # Spoiler Items (#459): the two reveal items, outside
+              # Spoiler Items (#459): the reveal items, outside
               # data/items.json like the letter items (SPOILER_PACK_CODES).
               ("warp_pad_preview", spoiler_items.WARP_PAD_PREVIEW_ITEM),
-              ("ap_box_colours", spoiler_items.AP_BOX_COLOURS_ITEM))
+              ("ap_box_colours", spoiler_items.AP_BOX_COLOURS_ITEM),
+              ("ap_pickup_colours", spoiler_items.AP_PICKUP_COLOURS_ITEM))
 #: Item codes of the pack identities that live outside data/items.json.
 SPOILER_PACK_CODES = dict(spoiler_items.ITEM_CODES)
 #: Pack keys that are a single true grant.
-PACK_GRANTS = ("turbo_grant", "tizi_helper", "warp_pad_preview", "ap_box_colours")
+PACK_GRANTS = ("turbo_grant", "tizi_helper", "warp_pad_preview", "ap_box_colours", "ap_pickup_colours")
 #: Highest Progressive Starting Wumpa count (Options.ProgressiveStartingWumpa).
 STARTING_WUMPA_MAX = 10
 #: Envelope keys a content plan carries only when the option is not at the
@@ -227,6 +227,7 @@ STARTING_WUMPA_MAX = 10
 #: when on; absent means no hints on pad approach. The three hint filters
 #: (A2-23) are likewise present only when on; absent means no filter.
 ENVELOPE_OPTIONAL = ("death_link_send", "warp_pad_item_display", "ap_item_type_colors", "pad_approach_hints",
+                     "itemsanity_roll_behavior",
                      "pad_hints_wait_for_spoiler", "pad_hints_progression_only", "shop_hints_progression_only")
 #: Trap Display (the alpha3 data package, ruled 2026-11-06): `trap_display` is
 #: present only when not `shown` (1 as_progression, 2 mixed); `mixed` also
@@ -247,6 +248,7 @@ RACER_FEATURE = "character_unlocks_v1"
 #: record has neither: native reads `always` and starts nothing from the tracker.
 PAD_CLIENT_FEATURE = "pad_client_v1"
 RACE_MENU_VALUES = ("productive", "always")
+#: `racers.combined` is true exactly with progressive_capability.COMBINED_FEATURE.
 RACER_KEYS = ("starting_character", "remove_playable_oxide", "requested_locks")
 #: The client stat settings (#133 PR 4b): optional envelope keys, present only
 #: when set. The stat trio is the resolved outcome of
@@ -457,7 +459,9 @@ def required_features(requirements, entries=(), checks=(), settings=None, packs=
                       global_checks=None, item_boxes=None, bosses=None, rows=(), pad_requirements=None, fixed=None,
                       guarded=None, ctr_first=False, shop=None, wumpa_goal=False, pad_client=False, sanity_record=None,
                       repeatable_pickups=False, tizi_mask=False, tracks=(), final_only_venue=False,
-                      carried_rulings=False, filled_tracks=False, weighted_boxes=False, progressive_boxes=False):
+                      carried_rulings=False, filled_tracks=False, weighted_boxes=False, progressive_boxes=False,
+                      customs=(), team=None, grids=False, gates=False, garages=False, hidden=False, reveal=False, pickups=False, skin_items=False,
+                      allow_chaos=False):
     # Cups (#133 PR 5a) declare their feature after Item Box Locations, boss
     # garages (#133 PR 6) next, the row 2 plan content, row 3's pad requirements
     # and row 4's fixed items. Row 5's features close the list in a fixed order,
@@ -480,8 +484,12 @@ def required_features(requirements, entries=(), checks=(), settings=None, packs=
             + ([PERFECT_FEATURE] if "relic_perfect" in settings else [])
             + ([PACK_FEATURE] if packs else [])
             + ([RACER_FEATURE] if racers else [])
+            + ([custom_racers.FEATURE] if customs else [])
+            + ([racer_team.feature(team)] if team else [])
+            + ([progressive_capability.COMBINED_FEATURE] if racers and racers.get("combined") else [])
             + ([content_capability.FEATURE] if capability else [])
-            + ([relic_ranks.FEATURE] if capability and capability.get("relic_ranks") else [])
+            + ([boost_tree.FEATURE] if set(capability or ()) & set(boost_tree.KEYS) else [])
+            + ([relic_ranks.feature(capability["relic_ranks"])] if capability and capability.get("relic_ranks") else [])
             + ([content_global_checks.FEATURE] if global_checks else [])
             + ([content_item_boxes.FEATURE] if item_boxes else [])
             + ([content_item_boxes.SPOT_FEATURE] if item_boxes and item_boxes.get(content_item_boxes.SPOT_KEY) else [])
@@ -493,13 +501,15 @@ def required_features(requirements, entries=(), checks=(), settings=None, packs=
             + ([content_cups.GEM_FEATURE] if any(e["kind"] == content_cups.KIND
                                                  and content_cups.gem_colour(e["id"]) is not None for e in entries) else [])
             + ([SURFACE_FEATURE] if any(row["item"] in SURFACE_CODES for row in rows) else [])
-            + ([RELIC_FEATURE] if rows and any(min(count, eligible) < races for count in relic_supply(rows).values())
+            + ([RELIC_TIME_FEATURE] if "relic_time_checks" in settings else
+               [RELIC_FEATURE] if rows and any(min(count, eligible) < races for count in relic_supply(rows).values())
                else [])
             + ([content_requirements.FEATURE] if pad_requirements else [])
             + ([content_fixed.FEATURE] if fixed else [])
             + ([CTR_FIRST_FEATURE] if ctr_first else [])
             + ([content_bosses.OPPONENT_FEATURE] if bosses is not None and "opponent_shuffle" in bosses else [])
             + ([content_bosses.CHAOS_FEATURE] if bosses is not None and bosses.get("final_chaos") else [])
+            + ([final_challenge.FEATURE] if bosses is not None and final_challenge.KEY in bosses else [])
             + ([sanity.FEATURES[0]] if sanity_record and sanity_record["itemboxsanity"] else [])
             + ([sanity.FEATURES[1]] if sanity_record and sanity_record["wumpasanity"] else [])
             + ([sanity.EXCLUSIONS_FEATURE] if sanity_record and "exclusion_version" in sanity_record else [])
@@ -519,7 +529,15 @@ def required_features(requirements, entries=(), checks=(), settings=None, packs=
             + ([track_rulings.FEATURE] if carried_rulings else [])
             + ([track_fill.FEATURE] if filled_tracks else [])
             + ([relic_boxes.FEATURE] if weighted_boxes else [])
-            + ([relic_boxes.UPGRADE] if progressive_boxes else []))
+            + ([relic_boxes.UPGRADE] if progressive_boxes else [])
+            + ([race_grids.FEATURE] if grids else [])
+            + ([hub_gates.GATE_FEATURE] if gates else [])
+            + ([hub_gates.GARAGE_FEATURE] if garages else [])
+            + ([hidden_mode.FEATURE] if hidden else [])
+            + ([spoiler_items.FEATURE] if reveal else [])
+            + ([spoiler_items.PICKUPS_FEATURE] if pickups else [])
+            + ([skins.FEATURE] if skin_items else [])
+            + (["allow_chaos_v1"] if allow_chaos else []))
 
 
 def family_settings(options):
@@ -550,9 +568,14 @@ def family_settings(options):
 def check_settings(settings):
     """Shape and values of a plan's `track_checks` record."""
     if (not isinstance(settings, dict) or not settings
-            or set(settings) - {"podium_rungs", "wumpa", "lettersanity", "letters_per_track", "relic_perfect"}):
+            or set(settings) - {"podium_rungs", "wumpa", "lettersanity", "letters_per_track", "relic_perfect", "relic_time_checks"}):
         error("track_checks must be a nonempty mapping of podium_rungs, wumpa, lettersanity, "
-              "letters_per_track and relic_perfect.")
+              "letters_per_track, relic_time_checks and relic_perfect.")
+    if "relic_time_checks" in settings:
+        tiers = settings["relic_time_checks"]
+        if (not isinstance(tiers, dict) or set(tiers) != set(content_item_pool.TIERS)
+                or any(type(value) is not bool for value in tiers.values())):
+            error("track_checks.relic_time_checks must give a boolean for each of sapphire, gold and platinum.")
     if "relic_perfect" in settings and settings["relic_perfect"] is not True:
         error("track_checks.relic_perfect must be true when present.")
     if "podium_rungs" in settings and tuple(settings["podium_rungs"]) not in RUNG_SETS:
@@ -569,7 +592,7 @@ def check_settings(settings):
     return settings
 
 
-def pack_settings(options):
+def pack_settings(options, pickups):
     """The plan's `item_packs` record from the seed's options; {} when
     Progressive Starting Wumpa, Turbo Grant and Tizi Helper are all off
     (#133 PR 4a). The counts are the legacy item creator's: the slider's
@@ -581,44 +604,57 @@ def pack_settings(options):
         out["turbo_grant"] = True
     if options.tizi_helper.value:
         out["tizi_helper"] = True
-    # Spoiler Items (#459): the same items the legacy creator pools.
-    if options.spoiler_items.value:
+    # Spoiler Items (#459) and the reveal settings: one item per `after_unlock`.
+    pads, boxes = spoiler_items.reveal(options)
+    if pads == spoiler_items.AFTER_UNLOCK:
         out["warp_pad_preview"] = True
-        if spoiler_items.box_colours_item_wanted(options):
-            out["ap_box_colours"] = True
+    if boxes == spoiler_items.AFTER_UNLOCK:
+        out["ap_box_colours"] = True
+    if pickups == spoiler_items.AFTER_UNLOCK:
+        out["ap_pickup_colours"] = True
     return out
 
 
-def check_pack_settings(packs):
+def check_pack_settings(packs, own_reveal=False):
     """Shape and values of a plan's `item_packs` record. Key order is not a
     rule: JSON objects carry none, and native reads them sorted."""
     if not isinstance(packs, dict) or not packs or set(packs) - {key for key, _item in PACK_ITEMS}:
         error("item_packs must be a nonempty mapping of progressive_starting_wumpa, turbo_grant, "
-              "tizi_helper, warp_pad_preview and ap_box_colours.")
+              "tizi_helper, warp_pad_preview, ap_box_colours and ap_pickup_colours.")
     count = packs.get("progressive_starting_wumpa", 1)
     if type(count) is not int or not 1 <= count <= STARTING_WUMPA_MAX:
         error(f"item_packs.progressive_starting_wumpa must be 1 to {STARTING_WUMPA_MAX} when present.")
     if any(packs[key] is not True for key in PACK_GRANTS if key in packs):
         error("item_packs grants must be true when present.")
-    if "ap_box_colours" in packs and "warp_pad_preview" not in packs:
+    if "ap_box_colours" in packs and "warp_pad_preview" not in packs and not own_reveal:
         error("item_packs.ap_box_colours needs item_packs.warp_pad_preview (both are Spoiler Items).")
     return packs
 
 
 def pack_code(name):
     """The item code of one pack identity."""
-    return SPOILER_PACK_CODES.get(name) or content_item_pool.ITEMS[name]
+    return SPOILER_PACK_CODES.get(name) or custom_racers.ITEM_CODES.get(name) \
+        or skins.ITEM_CODES.get(name) or content_item_pool.ITEMS[name]
 
 
 def check_spoiler_envelope(plan, co):
     """Spoiler Items (#459): the envelope's `spoiler_items` agrees with the
     plan's reveal items, and AP Box Colours exists exactly when the plan has
-    coloured AP boxes. An absent key is an older room, off."""
+    coloured AP boxes. An absent key is an older room, off. A plan with its own
+    `reveal` record says which item exists."""
     packs = plan.get("item_packs", {})
     on = co.get("spoiler_items", False)
+    boxes = "item_boxes" in plan and co.get("color_boxes_by_item") is True
+    own = plan.get(spoiler_items.KEY)
+    if own:
+        after = [own[name] == spoiler_items.AFTER_UNLOCK for name in ("pads", "boxes")]
+        if (type(on) is not bool or on != any(after)
+                or after != [name in packs for name in ("warp_pad_preview", "ap_box_colours")]
+                or boxes != (own["boxes"] != spoiler_items.NEVER)):
+            error("reveal settings disagree with the plan's item_packs and envelope")
+        return
     if type(on) is not bool or on != ("warp_pad_preview" in packs):
         error("spoiler_items envelope disagrees with the plan's item_packs")
-    boxes = "item_boxes" in plan and co.get("color_boxes_by_item") is True
     if ("ap_box_colours" in packs) != (on and boxes):
         error("item_packs.ap_box_colours disagrees with the plan's coloured item boxes")
 
@@ -646,6 +682,8 @@ def envelope_options(options):
         out["death_link_send"] = options.death_link_send.send_mask(options.death_link.value)
     if options.warp_pad_item_display.value:
         out["warp_pad_item_display"] = int(options.warp_pad_item_display.value)
+    if options.itemsanity.value and options.itemsanity_roll_behavior.value:
+        out["itemsanity_roll_behavior"] = int(options.itemsanity_roll_behavior.value)
     if not options.ap_item_type_colors.value:
         out["ap_item_type_colors"] = False
     if options.pad_approach_hints.value:
@@ -709,6 +747,9 @@ def check_envelope_options(co):
     if "warp_pad_item_display" in co and (type(co["warp_pad_item_display"]) is not int
                                           or co["warp_pad_item_display"] not in (0, 1)):
         error("ctr_options.warp_pad_item_display must be 0 or 1.")
+    if "itemsanity_roll_behavior" in co and (type(co["itemsanity_roll_behavior"]) is not int
+                                             or co["itemsanity_roll_behavior"] not in (0, 1, 2)):
+        error("ctr_options.itemsanity_roll_behavior must be 0, 1 or 2.")
     if "ap_item_type_colors" in co and type(co["ap_item_type_colors"]) is not bool:
         error("ctr_options.ap_item_type_colors must be true or false.")
     if "pad_approach_hints" in co and co["pad_approach_hints"] is not True:
@@ -750,7 +791,8 @@ def box_envelope(world):
     `color_boxes_by_item` as off (pink boxes)."""
     if "item_boxes" not in world.ctr_content_plan:
         return {}
-    envelope = dict(box_locations=True, color_boxes_by_item=bool(world.options.color_boxes_by_item.value))
+    colours = spoiler_items.reveal(world.options)[1] != spoiler_items.NEVER
+    envelope = dict(box_locations=True, color_boxes_by_item=colours)
     if "box_count" in world.ctr_content_plan["item_boxes"]:
         envelope["item_box_count"] = world.ctr_content_plan["item_boxes"]["box_count"]
     return envelope
@@ -797,33 +839,53 @@ def stat_envelope(world):
     return out
 
 
-def check_racer_settings(racers):
+def check_racer_settings(racers, customs=(), hidden=()):
     """Shape and values of a plan's `racers` record (#133 PR 4b)."""
-    if not isinstance(racers, dict) or set(racers) != set(RACER_KEYS):
-        error("racers must be a mapping of exactly starting_character, remove_playable_oxide and requested_locks.")
+    if not isinstance(racers, dict) or set(racers) - {"combined"} != set(RACER_KEYS):
+        error("racers must be a mapping of exactly starting_character, remove_playable_oxide and requested_locks, "
+              "with combined for combined racer items.")
+    if racers.get("combined", True) is not True:
+        error("racers.combined must be true when present.")
     start, removed, requested = (racers[key] for key in RACER_KEYS)
-    if type(start) is not int or start not in characters.CHARACTER_ID_TO_NAME:
-        error("racers.starting_character must be an engine character id 0 to 15.")
+    numbers = characters.racer_ids(customs, hidden).values()
+    if type(start) is not int or start not in numbers:
+        error(f"racers.starting_character must be a racer number 0 to {max(numbers)}."
+              + (" A surprise of the Final Challenge or a racer outside the team is no starting racer."
+                 if start in hidden else ""))
     if type(removed) is not bool:
         error("racers.remove_playable_oxide must be true or false.")
-    if removed and characters.CHARACTER_ID_TO_NAME[start] == characters.OXIDE:
+    if removed and start == characters.ROSTER_CHARACTER_ID[characters.OXIDE]:
         error("racers: Nitros Oxide cannot be removed and be the starting racer.")
     if type(requested) is not int or not 0 <= requested <= characters.PHYSICAL_PAD_COUNT:
         error(f"racers.requested_locks must be 0 to {characters.PHYSICAL_PAD_COUNT}.")
     return racers
 
 
-def racer_excluded(racers, name):
+def racer_excluded(racers, cid):
     """A racer the plan never pools nor locks: the starting racer, and Oxide
     when Remove Playable Oxide is on (characters._excluded_racer)."""
-    cid = characters.ROSTER_CHARACTER_ID[name]
-    return cid == racers["starting_character"] or (racers["remove_playable_oxide"] and name == characters.OXIDE)
+    return cid == racers["starting_character"] or (racers["remove_playable_oxide"]
+                                                   and cid == characters.ROSTER_CHARACTER_ID[characters.OXIDE])
 
 
-def unlock_names(racers):
-    """The unlock items a `racers` record pools, in roster order: the
-    roster minus the starting racer, and minus Oxide when removed."""
-    return [name for name in characters.ROSTER_CHARACTER_ID if not racer_excluded(racers, name)]
+def unlock_names(racers, customs=(), hidden=()):
+    """The unlock items a `racers` record pools, in roster order with the
+    custom racers last: the roster minus the starting racer, Oxide when removed
+    and the originals nobody can play (`hidden`, by number)."""
+    return [name for name, cid in characters.racer_ids(customs, hidden).items() if not racer_excluded(racers, cid)]
+
+
+def racer_item_counts(racers, capability, customs=(), hidden=()):
+    """{item name: copies} the ledger pools for a `racers` record: one unlock item
+    per racer but the starter, or the combined items, which hold the boost chain
+    too (progressive_capability.combined)."""
+    names = unlock_names(racers, customs, hidden)
+    if not racers.get("combined"):
+        return dict.fromkeys(names, 1)
+    boost = boost_tree.of_record(capability).line
+    numbers = {number: name for name, number in characters.racer_ids(customs, hidden).items()}
+    return {**{progressive_capability.combined_item_name(name): boost + 1 for name in names},
+            progressive_capability.combined_item_name(numbers[racers["starting_character"]]): boost}
 
 
 def predicate_met(node, held):
@@ -864,7 +926,7 @@ def lock_eligible(plan):
 
 def plan_racer_locks(plan):
     """{pad id: roster name} of the plan's racer-locked pads."""
-    return {pad["id"]: characters.CHARACTER_ID_TO_NAME[pad["racer_lock"]]
+    return {pad["id"]: characters.racer_name(plan, pad["racer_lock"])
             for pad in plan["pads"] if pad["racer_lock"] is not None}
 
 
@@ -883,10 +945,13 @@ def draw_racer_locks(world, plan, racers):
     if n <= 0:
         return
     chosen = sorted(world.random.sample(pads, n), key=lambda pad_id: int(pad_id.split(":")[1]))
-    candidates = [name for name in characters.ROSTER_CHARACTER_ID if not racer_excluded(racers, name)]
+    customs = plan.get("custom_racers", ())
+    benched = racer_team.benched(plan)
+    ids = characters.racer_ids(customs, benched)
+    candidates = unlock_names(racers, customs, benched)
     by_id = {pad["id"]: pad for pad in plan["pads"]}
     for pad_id, name in zip(chosen, characters.spread_lock_racers(world, candidates, n)):
-        by_id[pad_id]["racer_lock"] = characters.ROSTER_CHARACTER_ID[name]
+        by_id[pad_id]["racer_lock"] = ids[name]
 
 
 def supported_modes(origin, package=None, placed_letters=False):
@@ -946,11 +1011,8 @@ def plan_relics(plan, track):
 
 
 def draw_relic_checks(world, tracks, totals):
-    """{track id: tiers it holds a check for}. Each tier takes as many of the
-    seed's Relic Races as `totals` holds copies of it, drawn at random, capped
-    by the Relic Races in the seed. Items beyond that land on other checks. A
-    tier with a copy for every race takes no draw. The draw is v0.2.x's relic
-    tier draw (relic_tiers.draw_tier, deleted in row 12), inlined."""
+    """Map each eligible race to its selected tiers. Preserve the existing
+    random stream for unchanged seeds. A full tier takes no draw."""
     out = {track: set() for track in tracks}
     for tier, total in totals.items():
         for track in tracks if total >= len(tracks) else frozenset(world.random.sample(tracks, total)):
@@ -1129,9 +1191,9 @@ def track_checks(track, entry_id, pad_id, modes, settings=None, letters=(), pack
                              [(mode, "wumpa") for mode in reach]))
     if capability and capability.get("relic_ranks") and capability["stats_mode"]:
         for item in out:
-            if item["kind"] in ("relic", "perfect"):
+            if relic_ranks.uses_stats(capability["relic_ranks"], item["kind"]):
                 item["stats"] = True
-    if capability and capability["boost_mode"]:
+    if boost_tree.ranked(capability):
         # Lettersanity mode 2: only the drawn letters must be picked up (an
         # undrawn one is transparent); otherwise all three.
         picked = ({LETTER_KEYS[i] for i in letters} if settings.get("lettersanity") == 2 else None)
@@ -1143,13 +1205,12 @@ def track_checks(track, entry_id, pad_id, modes, settings=None, letters=(), pack
     for slot, code, suffix in content_item_boxes.track_boxes(track, item_boxes, package):
         box = check(code, content_item_boxes.KIND, suffix, [(mode, content_item_boxes.AWARD) for mode in modes])
         ledge = content_item_boxes.toasty_ledge_spot(track, item_boxes, package, slot)
-        if (ledge and ledge.get(box_spots.MASK_BOOST_KEY) and (capability or {}).get("boost_mode")
+        if (ledge and ledge.get(box_spots.MASK_BOOST_KEY) and boost_tree.ranked(capability)
                 and not box_spots.MASK_MODES.isdisjoint(modes)):
             box[box_spots.MASK_BOOST_KEY] = True
         if carried_boxes is not None:
             saved = carried_boxes.get(code, {})
-            if ledge and (saved.get("boost", 0) !=
-                          (box_spots.BLUE_FIRE_RANK if (capability or {}).get("boost_blue_fire") else 0)
+            if ledge and (saved.get("boost", 0) != boost_tree.track_fire(capability, track, package)
                           or "stats" in saved):
                 error("Toasty Terrace box boost rank disagrees with the room's capability")
             spot = saved.get("spot")
@@ -1163,7 +1224,7 @@ def track_checks(track, entry_id, pad_id, modes, settings=None, letters=(), pack
             if spot is not None:
                 box["spot"] = spot
             if "boost" in saved:
-                if not (capability and capability["boost_mode"] and saved["boost"] <= content_capability.ceiling(capability)):
+                if not (boost_tree.ranked(capability) and saved["boost"] <= content_capability.ceiling(capability)):
                     error("box boost rank exceeds the room's capability")
                 box["boost"] = saved["boost"]
             if "stats" in saved:
@@ -1269,8 +1330,8 @@ def package_track_id(package):
     return "custom/" + package["content_id"] + "/" + package["revision"]
 
 
-def required_ids(options, candidates, arenas, packages, transferred=()):
-    """The logical ids of `required_entries`, then Cortex Vortex with `own_pad`."""
+def entry_names(candidates, arenas, packages, transferred=()):
+    """({selector: logical id}, the selectors a replaced Cortex Vortex copy left)."""
     names = {}
     for item in candidates + arenas:
         for name in literal_track_names(item, packages.get(item.get("package_id"))):
@@ -1286,6 +1347,12 @@ def required_ids(options, candidates, arenas, packages, transferred=()):
             names.setdefault(name, target)
             if target == CORTEX_TRACK_ID and names[name] == target:
                 bundled_transfers.add(name)
+    return names, bundled_transfers
+
+
+def required_ids(options, candidates, arenas, packages, transferred=()):
+    """The logical ids of `required_entries`, then Cortex Vortex with `own_pad`."""
+    names, bundled_transfers = entry_names(candidates, arenas, packages, transferred)
     wanted = list(options.required_entries.value)
     if (any(names.get(name) == CORTEX_TRACK_ID and name not in bundled_transfers for name in wanted)
             or (destinations.CORTEX_VORTEX in wanted and destinations.CORTEX_VORTEX not in names)):
@@ -1333,15 +1400,16 @@ def generate(world):
     state = world.random.getstate()
     plan = _draw_fitting(world)
     opener = sphere0_guard.start_opener(world, plan)
-    if opener is not None:
+    if opener:
         world.random.setstate(state)
         starts = dict(world.options.start_inventory_from_pool.value)
-        starts[opener] = starts.get(opener, 0) + 1
+        for item in opener:
+            starts[item] = starts.get(item, 0) + 1
         track_origins._set_slot_option(world.options, "start_inventory_from_pool", starts)
         world.ctr_start_opener = opener
         adjusted(world, "start_opener",
                  f"Starting items: no check open at the start can hold progression, so the slot starts "
-                 f"with {opener}.")
+                 f"with {' and '.join(opener)}.")
         plan = _draw_fitting(world)
     # Roll only for the final layout. Opening redraws must not consume
     # cosmetic or gameplay modifier seeds for discarded layouts.
@@ -1354,6 +1422,22 @@ def generate(world):
             plan["progressive_time_crates"] = dict(levels=world.options.progressive_time_crates.value,
                                                    seed=world.random.getrandbits(32))
             plan["required_features"].append(relic_boxes.UPGRADE)
+    if race_grids.draw(world, plan):
+        plan["required_features"].append(race_grids.FEATURE)
+    plan["required_features"] += [feature for key, feature in ((hub_gates.KEY, hub_gates.GATE_FEATURE),
+                                                               (hub_gates.GARAGE_KEY, hub_gates.GARAGE_FEATURE),
+                                                               (hidden_mode.KEY, hidden_mode.FEATURE),
+                                                               (spoiler_items.KEY, spoiler_items.FEATURE),
+                                                               (spoiler_items.PICKUPS_KEY, spoiler_items.PICKUPS_FEATURE),
+                                                               (skins.KEY, skins.FEATURE),
+                                                               ("allow_chaos", "allow_chaos_v1"))
+                                  if key in plan]
+    if world.options.hidden_mode.value and hidden_mode.KEY not in plan:
+        adjusted(world, "hidden_mode", "Hidden Mode: this seed shuffles no warp pad, boss garage or cup race, "
+                                       "so there is nothing to hide.")
+    if world.options.reveal_pickups.current_key != spoiler_items.NEVER and spoiler_items.PICKUPS_KEY not in plan:
+        adjusted(world, "reveal_pickups", "Reveal Pickups: this seed has no crate, Wumpa Fruit or letter checks, "
+                                          "so there is no colour to show.")
     validate(plan)
     filled = [package["display_name"] for package in plan["packages"]
               if track_fill.time_crates(package.get("fill"))]
@@ -1390,26 +1474,27 @@ def generate(world):
 
 
 def _draw_fitting(world):
-    """The plan whose opening fits, or the best of OPENING_REDRAWS draws."""
+    """The plan whose opening fits, or the best of OPENING_REDRAWS draws. Drawn hub
+    gate prices that keep falling short give way to the usual Keys."""
     from . import content_opening
-    best_state, best_estimate = world.random.getstate(), True
+    best_state, best_estimate, best_gates = world.random.getstate(), True, True
     plan = draw_plan(world)
     room, need = content_opening.fit(world, plan)
     if room < need:
-        for _ in range(OPENING_REDRAWS):
-            state = world.random.getstate()
+        for attempt in range(OPENING_REDRAWS):
+            state, gates = world.random.getstate(), attempt < hub_gates.PLAN_REDRAWS
             try:
-                plan = draw_plan(world, False)
+                plan = draw_plan(world, False, gates)
             except OptionError:
                 continue
             found, need = content_opening.fit(world, plan)
             if found > room:
-                room, best_state, best_estimate = found, state, False
+                room, best_state, best_estimate, best_gates = found, state, False, gates
             if found >= need:
                 break
         else:
             world.random.setstate(best_state)
-            plan = draw_plan(world, best_estimate)
+            plan = draw_plan(world, best_estimate, best_gates)
     return plan
 
 
@@ -1536,11 +1621,12 @@ def swap_in_bundled_cortex(world):
 
 
 @track_rulings.generation
-def draw_plan(world, key_estimate=True):
+def draw_plan(world, key_estimate=True, drawn_gates=True):
     """One draw of the plan. `key_estimate` lets the first Key's estimate pick the
     layout. It knows no boss rank and no Relic Race first, so a redraw goes without
     it, or it would keep picking layouts of the same shape (generate). A redraw also
-    skips the garage draws for more second stages, each a whole simulated playthrough."""
+    skips the garage draws for more second stages, each a whole simulated playthrough.
+    Without `drawn_gates` randomized hub gates ask their usual Keys."""
     o = world.options
     if not hasattr(world, "ctr_requested_exclusions"):
         world.ctr_requested_exclusions = set(o.exclude_locations.value)
@@ -1562,7 +1648,21 @@ def draw_plan(world, key_estimate=True):
     forced_options.resolve_death_link_off_when_send_conditions_set(world)
     # Character packs (#133 PR 4b): the normal seed's refusal and notes for
     # the character options. They take no draw.
+    # The surprises of the Final Challenge leave the roster before any draw, then
+    # the team is drawn: `benched` originals are not playable, and `spared`
+    # racers have no Hit check.
+    hidden = final_challenge.reserve(world, boss_record)
+    team = racer_team.draw(world, hidden)
+    racer_team.install(world, custom_racers.resolve(o, team), team, hidden)
+    customs, team = world.ctr_custom_racers, world.ctr_team
+    benched, spared = racer_team.benched_numbers(hidden, team), hidden | set(team)
+    # Nobody draws these as a garage boss.
+    world.ctr_hidden_racers = ({characters.CHARACTER_ID_TO_NAME[n] for n in spared if n in characters.CHARACTER_ID_TO_NAME}
+                               | {row["name"] for row in customs if custom_racers.surprise(row) or row["index"] in team})
+    content_bosses.check_pool(o, customs)
     forced_options.raise_if_starting_as_removed_oxide(world)
+    forced_options.raise_if_combined_items_impossible(world)
+    forced_options.raise_if_slides_without_boost(world)
     forced_options.warn_racer_locked_pads_boolean_normalized(world)
     packages = resolve_packages(list(o.custom_tracks.value))
     # New rooms carry measured turbo metadata for this exact LEV. Persisted
@@ -1629,6 +1729,14 @@ def draw_plan(world, key_estimate=True):
         arena_candidates = [arena for arena in arena_candidates if arena["display_name"] not in transferred]
     # A track named twice (its title and its key) is one pad, not two (A4-83 review).
     required = list(dict.fromkeys(required_ids(o, candidates, arena_candidates, package_by_id, transferred.items())))
+    # Tracks the player put on a pad (pad_tracks) are required too.
+    pinned = {}
+    if o.warp_pad_tracks.value:
+        pinned = pad_tracks.resolve(pad_tracks.parse(o.warp_pad_tracks.value),
+                                    entry_names(candidates, arena_candidates, package_by_id, transferred.items())[0],
+                                    candidates, placement, reserved | live_modes | {destinations.CORTEX_VORTEX, CORTEX_TRACK_KEY}
+                                    | set(transferred))
+        required += [tid for tid in pinned.values() if tid not in required]
     chosen_arenas=[a for a in arena_candidates if a['id'] in required]
     # The 27 normal pads are one budget (A4-83): over it, the cup and Crystal
     # Challenge counts are shared out as weights. A seed that fits is untouched.
@@ -1658,18 +1766,19 @@ def draw_plan(world, key_estimate=True):
     chosen_arenas+=world.random.sample([a for a in arena_candidates if a['id'] not in required],arena_count-len(chosen_arenas))
     chosen = [t for t in candidates if t["id"] in required]
     if len(chosen)+arena_count+cup_count>27:
-        error('required_entries and crystal_challenge_count exceed the 27 normal pads.')
+        error('required_entries' + (', warp_pad_tracks' if pinned else '') + ' and crystal_challenge_count exceed the 27 normal pads.')
     optional = [t for t in candidates if t["id"] not in required]
     drawn = world.random.sample(optional, min(len(optional), 27 - len(chosen) - arena_count - cup_count))
     chosen += content_wumpa.keep_income_track(world, chosen + drawn, drawn, optional, package_by_id)
     chosen += chosen_arenas
-    cups = []
+    cups, fixed_cups = [], set()
     if cup_count:
         # The first five are the Gem Cups; a sixth cup onward takes a name
         # from the pool (#133 PR 5). They are seated with the other entries.
         cups = content_cups.draw_cups(world, cup_count, legs_other, legs_custom, cup_spec,
                                       bool(o.one_lap_cups.value), fixed_legs, bool(o.purple_cup_boss_gauntlet.value),
                                       content_cups.track_authors(legs_custom, package_by_id))
+        fixed_cups = {cup["id"] for cup in cups[:len((fixed_legs or [])[:len(content_cups.GEM_CUPS)])]}
     # Room titles of the seed's custom tracks, also those raced only as cup legs.
     raced = [t for t in chosen if t.get("origin") == "custom"]
     for cup in cups:
@@ -1698,11 +1807,16 @@ def draw_plan(world, key_estimate=True):
         error(f"warp_pad_rules names {len(manual)} pads, but only {len(chosen)} "
               "entries are selected; name fewer pads or select more content. "
               "No content or items were added.")
+    pinned = {physical: next(item for item in chosen if item["id"] == tid) for physical, tid in pinned.items()}
+    if pinned and len(manual.keys() | pinned.keys()) > len(chosen):
+        error(f"warp_pad_rules and warp_pad_tracks name {len(manual.keys() | pinned.keys())} pads, but only "
+              f"{len(chosen)} entries are selected; name fewer pads or select more content.")
     settings = family_settings(o)
     capability = content_capability.settings(o)
     if capability:
-        capability["relic_ranks"] = 1
-    if capability.get("boost_mode"):
+        capability["relic_ranks"] = relic_ranks.CURRENT
+    tree = boost_tree.of_record(capability)
+    if tree.ranked:
         # Royal Raceway 1.0.0 (driven 2026-11-18): every finished-race check needs
         # two ranks. Candidates only; the record is cut to the chosen tracks below.
         floors = content_capability.finish_floor_tracks([(t, pkg) for t, pkg, _ in pool])
@@ -1739,8 +1853,8 @@ def draw_plan(world, key_estimate=True):
         if not is_track(item):
             if "gems" in fixed and item.get("gem_cup") is not None:
                 return 0
-            return 0 if capability.get("boost_mode") and "cup_index" in item else 1
-        if not capability.get("boost_mode"):
+            return 0 if tree.ranked and "cup_index" in item else 1
+        if not tree.ranked:
             count = 1 + len(settings.get("podium_rungs", ()))
         else:
             package = package_by_id.get(item.get("package_id"))
@@ -1774,23 +1888,22 @@ def draw_plan(world, key_estimate=True):
         # The shop opens with `Wumpa Income`, which needs the track's finish rank.
         package = package_by_id.get(item.get("package_id"))
         return (content_wumpa.earns_income(item, package_by_id)
-                and not (capability.get("boost_mode") and content_capability.finish_boost(item, capability, package)))
+                and not (tree.ranked and content_capability.finish_boost(item, capability, package)))
 
     def key_room(seated):
         by_physical = {seat[0]: seat for seat in all_seats}
         return content_fixed.first_key_path([(seat_trophies(physical), start_ranks(item), banks_fruit(item))
                                              for physical, item in seated.items() if seat_reach(by_physical[physical])],
-                                            first_hub_slots, boost_ladder) is not None
+                                            first_hub_slots, tree.ranked, tree.cost) is not None
 
     all_seats = pad_registry()
     # Wumpa Shop slots of N. Sanity Beach that can hold a Trophy.
     first_hub_slots = 0 if int(o.wumpa_shop_progression.value) else int(o.wumpa_shop_slots.value)
-    boost_ladder = bool(capability.get("boost_mode"))
     chosen, registry = content_requirements.seat_content(world, chosen, all_seats, placement, manual,
                                                          len(settings.get("podium_rungs", ())),
                                                          seat_reach if unlock_mode == 0 else None, start_checks,
                                                          needs_own_gem, first_key_floor if key_estimate else 0,
-                                                         key_room if first_key_floor and key_estimate else None)
+                                                         key_room if first_key_floor and key_estimate else None, pinned)
     # Empty pads are valid, but a fresh Adventure must start with at least
     # sphere0_guard.MIN_STARTING_CHECKS open checks (start-check rulings
     # 2026-10-01 and 2026-10-02), or generate_basic refuses the slot. Keep
@@ -1802,7 +1915,8 @@ def draw_plan(world, key_estimate=True):
     while sum(opens_at_start(seat) for seat in registry[:len(chosen)]) < need:
         # A named seat is never exchanged, so its rule stays where it was set.
         gated = [i for i in range(len(chosen))
-                 if not opens_at_start(registry[i]) and registry[i][0] not in manual]
+                 if not opens_at_start(registry[i]) and registry[i][0] not in manual
+                 and registry[i][0] not in pinned]
         empty = [i for i in range(len(chosen), len(registry)) if opens_at_start(registry[i])]
         if not gated or not empty:
             if manual:
@@ -1839,16 +1953,22 @@ def draw_plan(world, key_estimate=True):
             for i in letter_layout(track, settings, letters.get(index, ()))[1]:
                 name, code = letter_item(track, i)
                 letter_packs[name] = code
-    # Relic tier checks follow the item counts (ruled 2026-10-30), so a tier is
-    # drawn before the ledger is sized, among the tracks raced as a Relic Race.
+    # Select timed checks before sizing the ledger. An enabled tier always
+    # appears on every eligible race, regardless of item supply.
     # With vanilla requirements and Gems fixed, the Relic Race on the physical
     # five-Gem pad holds no tier check (content_fixed); the item counts stay.
     guarded = next((chosen[i]["id"] for i in range(len(chosen)) if unlock_mode == 0 and "gems" in fixed
                     and registry[i][0] == content_fixed.GEM_PAD and is_track(chosen[i])
                     and "relic" in chosen[i]["modes"]), None)
-    relics = draw_relic_checks(world, [t["id"] for t in chosen if is_track(t) and "relic" in t["modes"]
-                                       and t["id"] != guarded],
-                               content_item_pool.relic_totals(o.item_pool.value))
+    eligible = [t["id"] for t in chosen if is_track(t) and "relic" in t["modes"] and t["id"] != guarded]
+    tiers = o.relic_time_checks.value
+    totals = {tier: len(eligible) if tiers[tier] else 0 for tier in content_item_pool.TIERS}
+    supply = content_item_pool.relic_totals(o.item_pool.value)
+    # Equivalent selections keep the old wire shape and draw sequence. Older
+    # rooms can also carry a random subset of eligible races per tier.
+    if any(totals[tier] != min(supply[tier], len(eligible)) for tier in totals):
+        settings["relic_time_checks"] = dict(tiers)
+    relics = draw_relic_checks(world, eligible, totals)
     if guarded is not None:
         relics[guarded] = set()
     boxes = relic_boxes.configuration(o)
@@ -1868,12 +1988,13 @@ def draw_plan(world, key_estimate=True):
     # Hand-placed spots (A3-14): each track's pick from its spot file, on a
     # generator of its own (box_spots.pick), so the world's stream is untouched.
     content_item_boxes.add_spot_sets(item_boxes, candidates, package_by_id, world.multiworld.seed, world.player,
-                                     bool(capability.get("boost_blue_fire")), capability.get("logic_difficulty"),
-                                     boost_on=bool(capability.get("boost_mode")))
+                                     tree.fire, capability.get("logic_difficulty"), boost_on=tree.ranked)
     # Boss garages (#133 PR 6): the four venues (the retail pairs, or the #169
     # tier 1 draw, one draw only with boss_track_shuffle on) and the Final
     # Challenge venue. Nothing is drawn with bosses off.
     boss_venues, boss_final, boss_cups, boss_opponents = ({}, None, {}, None)
+    # N. Oxide's Challenge and every race of the Final Challenge (final_challenge.py).
+    boss_first, boss_finals = content_bosses.OXIDE_STATION, []
     if boss_record is not None:
         # A custom track is a boss venue only where the plan also races it
         # on a pad or in a cup (#133 PR 6b; native checks its record there).
@@ -1896,11 +2017,15 @@ def draw_plan(world, key_estimate=True):
         else:
             boss_venues = content_bosses.draw_venues(world, boss_record, boss_custom, boss_cups)
             boss_racers, boss_final_racer = content_bosses.draw_racers(world, boss_record)
-        boss_final = (destinations.CORTEX_VORTEX if final_on_cortex(o.oxide_final_track)
-                      else content_bosses.OXIDE_STATION)
         # Boss kit shuffle and N. Oxide's profile (job J11), on the plan's venues.
         boss_opponents = content_bosses.draw_encounters(world, boss_record, boss_venues, boss_racers,
                                                         boss_final_racer, dict(boss_custom), boss_cups)
+        # Every custom track, with the boss track pool left to the random picks.
+        own = [(t, package_by_id.get(t.get("package_id"))) for t in candidates if t.get("origin") == "custom"]
+        boss_first, boss_finals = final_challenge.draw(
+            world, boss_record, boss_opponents, [(content_bosses.venue_key(t), track_names(t, p, reserved)) for t, p in own],
+            {content_bosses.venue_key(t): content_bosses.custom_venue_points(t, p) for t, p in own}, raced)
+        boss_final = boss_finals[0]
     check_count = sum(len(track_checks(t, "entry/" + t["id"], "pad:0", t["modes"], settings, letters.get(index, ()),
                                        package_by_id.get(t.get("package_id")), item_boxes=item_boxes,
                                        relics=relics.get(t["id"])))
@@ -1924,7 +2049,7 @@ def draw_plan(world, key_estimate=True):
     venue_names = []
     if boss_record is not None:
         venue_names = [v for g, v in boss_venues.items() if g not in boss_cups] \
-            + [leg for g in sorted(boss_cups) for leg in boss_cups[g]] + ([content_bosses.OXIDE_STATION, boss_final]
+            + [leg for g in sorted(boss_cups) for leg in boss_cups[g]] + ([boss_first, boss_final]
                                                   if boss_record["oxide_goal"] != content_bosses.GOAL_DISABLED else [])
     venue_record = lambda name: content_bosses.venue_record(name, RETAIL, cortex_track(),
                                                             {t["id"]: t for t in candidates if t.get("origin") == "custom"})
@@ -1990,10 +2115,13 @@ def draw_plan(world, key_estimate=True):
     check_count += content_global_checks.check_count(global_checks, [t for t in chosen if "cup_index" not in t],
                                                      package_by_id,
                                                      [leg for t in chosen if "cup_index" in t for leg in t["legs"]],
-                                                     item_boxes)
+                                                     item_boxes, customs, spared)
     # Pool-only packs (#133 PR 4a) take ledger rows like the letter items; they
     # use slots that would otherwise be filler, as on the legacy path.
-    packs = pack_settings(o)
+    # Without a crate, fruit or letter check there is no colour to show.
+    pickups = (o.reveal_pickups.current_key if letters or sanity_record
+               and any(row[kind] for row in sanity_record["tracks"] for kind in sanity.KINDS) else spoiler_items.NEVER)
+    packs = pack_settings(o, pickups)
     selected = {name: 1 for name in letter_packs}
     selected.update(pack_counts(packs))
     # Character unlocks (#133 PR 4b): one ledger row per unlock racer, which
@@ -2002,14 +2130,23 @@ def draw_plan(world, key_estimate=True):
     racers = None
     if characters.unlocks_enabled(world):
         world.ctr_starting_character = characters.resolve_starting_character(world)
-        racers = dict(starting_character=characters.ROSTER_CHARACTER_ID[world.ctr_starting_character],
-                      remove_playable_oxide=characters.oxide_removed(world), requested_locks=0)
-        selected.update({name: 1 for name in unlock_names(racers)})
+        racers = dict(starting_character=characters.racer_ids(customs, benched)[world.ctr_starting_character],
+                      remove_playable_oxide=characters.oxide_removed(world), requested_locks=0,
+                      **({"combined": True} if progressive_capability.combined(world) else {}))
+        selected.update(racer_item_counts(racers, capability, customs, benched))
+    elif team:
+        # The starting racer's class can shorten a stat chain.
+        world.ctr_starting_character = characters.resolve_starting_character(world)
+    team_classes, team_ranks = racer_team.start_racers(world)
     # Capability packs (#133 PR 4c): the boost and stat chains, as many copies
     # as on the legacy path (progressive_capability.created_item_counts).
-    selected.update(content_capability.item_counts(capability))
+    selected.update(content_capability.item_counts(capability, world.ctr_racers, world.ctr_start_ranks,
+                                                   progressive_capability.combined(world)))
     if o.progressive_time_crates.value and any(is_track(t) and "relic" in t["modes"] for t in chosen):
         selected[relic_boxes.ITEM] = o.progressive_time_crates.value
+    selected.update(dict.fromkeys(custom_racers.rival_items(customs), 1))
+    skin_rows = skins.resolve(o, customs)
+    selected.update(dict.fromkeys(skins.items(skin_rows), 1))
     # Itemsanity (#133 PR 4d): one row per weapon item.
     selected.update(content_global_checks.item_counts(global_checks))
     # Boss garages (#133 PR 6): the Oxide goal location holds filler only
@@ -2032,12 +2169,12 @@ def draw_plan(world, key_estimate=True):
                      | {leg["id"] for t in chosen if "cup_index" in t for leg in t["legs"]}
                      | {content_bosses.track_id_of(v) for g, v in boss_venues.items() if g not in boss_cups}
                      | {content_bosses.track_id_of(leg) for legs in boss_cups.values() for leg in legs})
-        oxide_station = venue_record(content_bosses.OXIDE_STATION)
+        first_venue = venue_record(boss_first)
         garage_racers = {(boss_opponents[g][0] if boss_opponents else content_bosses.GARAGES[g][4]) for g in range(4)}
+        oxide_racer = boss_opponents[content_bosses.OXIDE_GARAGE][0] if boss_opponents else content_bosses.OXIDE_ID
         filler_pins = content_fixed.filler_pins(
-            boss_opponents[content_bosses.OXIDE_GARAGE][0] if boss_opponents else content_bosses.OXIDE_ID,
-            garage_racers, bool(global_checks.get("hit_character")),
-            lap_location(oxide_station) if laps else None, oxide_station["id"] in elsewhere)
+            oxide_racer, garage_racers, bool(global_checks.get("hit_character")) and oxide_racer not in spared,
+            lap_location(first_venue) if laps else None, first_venue["id"] in elsewhere, customs)
     held = {**pins, **filler_pins}
     filler_exclusions = set(o.exclude_locations.value) - {LOCATION_BY_CODE[code] for code in held}
     if filler_pins and oxide_filler:
@@ -2053,15 +2190,19 @@ def draw_plan(world, key_estimate=True):
         selected_sanity = {sanity.code(by_id[row["track_id"]], family, number)
                            for row in (sanity_record or {}).get("tracks", ())
                            for family, kind in enumerate(sanity.KINDS) for number in row[kind]}
-        selected_origin_checks = {letter_code(chosen[index], slot)
-                                  for index, slots in letters.items() if "letters" in chosen[index]
-                                  for slot in slots}
+        selected_late_checks = {letter_code(chosen[index], slot)
+                                for index, slots in letters.items() if "letters" in chosen[index]
+                                for slot in slots}
+        if global_checks.get("hit_character"):
+            selected_late_checks.update(custom_racers.hit_code(row) for row in custom_racers.visible(customs)
+                                        if row["index"] not in spared)
+            filler_exclusions -= {LOCATION_BY_CODE[custom_racers.racer_hit_code(number, customs)] for number in spared}
         filler_exclusions = {name for name in filler_exclusions
                              if (name not in frozen_sanity or frozen_sanity[name] in selected_sanity)
-                             and (not track_origins.is_origin_location(CTR_LOCATION_IDS.get(name))
-                                  or CTR_LOCATION_IDS[name] in selected_origin_checks)}
+                             and (not track_origins.late_location(CTR_LOCATION_IDS.get(name))
+                                  or CTR_LOCATION_IDS[name] in selected_late_checks)}
         if repeatable_pickups and settings.get("wumpa") == "per_track":
-            oxide_track = venue_record(content_bosses.OXIDE_STATION)
+            oxide_track = venue_record(boss_first)
             if not any(track["id"] == oxide_track["id"] for track in sanity_tracks):
                 filler_exclusions.discard(LOCATION_BY_CODE[wumpa_location(oxide_track)])
         # A6-48: the final venue's omitted lap and Reach 10 Wumpa need no filler.
@@ -2070,16 +2211,25 @@ def draw_plan(world, key_estimate=True):
         if final_wumpa_left_out:
             filler_exclusions.discard(LOCATION_BY_CODE[wumpa_location(venue_record(boss_final))])
 
+    preview = getattr(world, "ctr_pool_preview", None)
+    if preview is not None:
+        preview.clear()
+        # Excluded locations are only known exactly once the checks are built.
+        preview.update(reserved=int(oxide_filler) + len(filler_pins), pending_exclusions=bool(filler_exclusions))
+
     def resolve_items(chosen):
         return content_item_pool.resolve(
             o.item_pool.value, check_count, starts=o.start_inventory_from_pool.value,
+            preview=preview if chosen is selected else None,
+            reserved_checks=int(oxide_filler) + len(filler_pins),
             additional=o.start_inventory.value, trap_percentage=o.trap_fill_percentage.value,
             locked=content_fixed.locked_copies(pins), locked_checks=len(pins),
             surface=content_item_pool.SURFACE_NAMES,
             filler_reserve=int(oxide_filler) + len(filler_exclusions) + len(filler_pins),
             plain_reserve=len(filler_pins),
-            registered=world.item_name_to_id, automatic_start=getattr(world, "ctr_start_opener", None),
-            **(dict(selected_packs=chosen, pack_codes={**letter_packs, **SPOILER_PACK_CODES, relic_boxes.ITEM: relic_boxes.CODE})
+            registered=world.item_name_to_id, automatic_start=getattr(world, "ctr_start_opener", ()),
+            **(dict(selected_packs=chosen, pack_codes={**letter_packs, **SPOILER_PACK_CODES, **custom_racers.ITEM_CODES, **skins.ITEM_CODES,
+                                                          relic_boxes.ITEM: relic_boxes.CODE})
                if chosen else {}))
     try:
         world.ctr_content_items = resolve_items(selected)
@@ -2094,8 +2244,22 @@ def draw_plan(world, key_estimate=True):
                 resolve_items({k: v for k, v in selected.items() if k not in reveal})
             except OptionError:
                 raise exc
-            error(f"Spoiler Items needs more checks for {' and '.join(reveal)}, which add no "
-                  "check of their own. Add checks or turn off Spoiler Items.")
+            source = ("Spoiler Items" if o.spoiler_items.value and pickups != spoiler_items.AFTER_UNLOCK
+                      else "Reveal after_unlock")
+            error(f"{source} needs more checks for {' and '.join(reveal)}, which add no "
+                  f"check of their own. Add checks or turn off {source}.")
+        if skin_rows and "free checks" in str(exc):
+            try:
+                resolve_items({k: v for k, v in selected.items() if k not in skins.ITEM_CODES})
+            except OptionError:
+                raise exc
+            error(f"skin_unlocks lists {len(skin_rows)} skins, which need more checks than this seed has free. "
+                  "List fewer skins or add checks.")
+        cheaper = boost_tree.cheaper(tree, len(world.ctr_racers)) if tree.wire() else ()
+        if cheaper and "free checks" in str(exc):
+            raise OptionError(f"{exc} Any of these settings needs fewer checks: "
+                              + ", ".join(f"{setting} ({fewer} fewer)" for setting, fewer in cheaper)
+                              + ". item_box_count, podium_rungs and lap_completion_checks add checks.") from None
         raise
     if oxide_filler and world.ctr_content_items.filler_count < 1:
         error("the Oxide goal check holds only filler, but the item pool fills every check: "
@@ -2197,7 +2361,7 @@ def draw_plan(world, key_estimate=True):
     def first_key_score(orders):
         # Room for what opens a fixed first Key, then checks open before it.
         near = first_key_pads(orders)
-        return (content_fixed.first_key_path(near, first_hub_slots, boost_ladder) is not None,
+        return (content_fixed.first_key_path(near, first_hub_slots, tree.ranked, tree.cost) is not None,
                 sum(not rank for _trophies, ranks, _track in near for rank in ranks))
 
     # Mode order (Wayfinder ticket 16): fixed Trophy, CTR, Relic; one order for
@@ -2215,14 +2379,18 @@ def draw_plan(world, key_estimate=True):
                 entry_modes, best = orders, first_key_score(orders)
     # The start bootstrap seats this path before the fill, when too few checks stand
     # before the first Key for the fill to find it alone.
-    world.ctr_first_key_path = ((content_fixed.first_key_path(first_key_pads(entry_modes), first_hub_slots, boost_ladder) or [])
-                                if first_key_floor and first_key_score(entry_modes)[1] < first_key_floor else [])
+    # It pays a Trophy garage, so a garage with another price leaves it to the fill.
+    world.ctr_first_key_path = ((content_fixed.first_key_path(first_key_pads(entry_modes), first_hub_slots, tree.ranked, tree.cost) or [])
+                                if first_key_floor and hub_gates.garages_vanilla(o)
+                                and first_key_score(entry_modes)[1] < first_key_floor else [])
     entries, pads, checks = [], [], []
     requirements = [dict(id="free", predicate=dict(op="always"))]
     requirements += [dict(id=f"keys:{n}", predicate=dict(op="count", item=35010014, count=n)) for n in range(1, 5)]
+    gated = hub_gates.on(o)
     for index, (physical, hub, keys) in enumerate(registry):
         pad = dict(id=f"pad:{physical}", hub_id=f"hub:{hub}", kind="normal", entry_id=None,
-                   entrance_req=f"keys:{keys}" if keys else "free", mode_gates=[], racer_lock=None)
+                   entrance_req=hub_gates.way_in(hub, physical) if gated else f"keys:{keys}" if keys else "free",
+                   mode_gates=[], racer_lock=None)
         if index < len(chosen):
             track = chosen[index]
             entry_id = "entry/" + track["id"]
@@ -2272,10 +2440,19 @@ def draw_plan(world, key_estimate=True):
     # tracks (the trophy mode only, like a track raced only in cups).
     encounters, boss_entries, boss_requirements, boss_checks, boss_hits = [], [], [], [], {}
     near_key = None
+    # Pad requirements known before the simulation: a vanilla pad's or the player's own.
+    known = (content_requirements.vanilla_requirements({pad_physical(pad): () for pad in pads if pad["entry_id"] is not None},
+                                                       {row.name: row for row in world.ctr_content_items.rows}, True)[0]
+             if unlock_mode == 0 else {int(row["id"].split(":")[1]): row["predicate"]
+                                       for row in manual_requirements(manual, world.ctr_content_items.rows)} if manual else {})
+    known = {f"pad:{physical}": rule for physical, rule in known.items()}
+    own_garages = boss_record is not None and hub_gates.garages_vanilla(o) != (unlock_mode == 0)
+    garage_reqs = {}
     if boss_record is not None:
         content_bosses.resolve_relic_count(world, boss_record, world.ctr_content_items.rows)
         have = {t["id"] for t in plan_tracks}
-        for name in venue_names:
+        # The Final Challenge's second race is a plan track and nothing more.
+        for name in venue_names + boss_finals[1:] * (boss_record["oxide_goal"] != content_bosses.GOAL_DISABLED):
             record = venue_record(name)
             if record["id"] not in have:
                 have.add(record["id"])
@@ -2297,15 +2474,25 @@ def draw_plan(world, key_estimate=True):
         open_entries = {pad["entry_id"] for pad in pads if pad["id"] in open_pads}
         banks = any(banks_fruit(t) for t in standalone if "entry/" + t["id"] in open_entries)
         near_key = sum(map(holds_before_key, checks)) + (first_hub_slots if shop and banks else 0)
-        garage_reqs = content_fixed.draw_garages(world, boss_record, world.ctr_content_items.rows, unlock_mode == 0,
-                                                 pins, pads, near_key)
+        own = hub_gates.stream(world, "garages")
+        try:
+            garage_reqs = content_fixed.draw_garages(world.random, boss_record, world.ctr_content_items.rows,
+                                                     unlock_mode == 0, pins, pads, near_key)
+        except OptionError:
+            if not own_garages:
+                raise
+        if own_garages:
+            # The draw above keeps the seed's other draws where they were.
+            garage_reqs = content_fixed.draw_garages(own, boss_record, world.ctr_content_items.rows,
+                                                     unlock_mode != 0, pins, pads, near_key, known)
         encounters, boss_entries, boss_requirements, boss_checks = content_bosses.build(
             boss_record, boss_venues, boss_final, world.ctr_content_items.rows, gem_term, capability,
             {t["id"]: t for t in plan_tracks}, garage_reqs, boss_cups, boss_opponents,
-            content_requirements.MODES[unlock_mode], package_by_id, bool(world.options.one_lap_cups.value))
-        boss_hits = content_bosses.hit_routes(dict(entries=boss_entries, encounters=encounters))
+            "vanilla" if hub_gates.garages_vanilla(o) else "randomized", package_by_id, bool(world.options.one_lap_cups.value),
+            boss_first)
+        boss_hits = content_bosses.hit_routes(dict(entries=boss_entries, encounters=encounters, bosses=boss_record))
     checks.extend(content_global_checks.checks(global_checks, plan_tracks, entries, pads, package_by_id, boss_hits,
-                                               item_boxes))
+                                               item_boxes, customs, spared))
     checks.extend(boss_checks)
     # Cup leg and boss race routes of the per-track checks (row 10i).
     checks.extend(content_race_routes.extend(
@@ -2324,7 +2511,7 @@ def draw_plan(world, key_estimate=True):
     # Wumpa Shop slots (job J11), last, each with its drawn price.
     checks.extend(content_wumpa.checks(shop, content_wumpa.draw_prices(world, shop) if shop else {}))
     for boss in range(5):
-        gate = content_bosses.garage_gate(boss, any(e["pad_id"] == f"garage:{boss}" for e in encounters))
+        gate = content_bosses.garage_gate(boss, any(e["pad_id"] == f"garage:{boss}" for e in encounters), gated)
         pads.append(dict(id=f"garage:{boss}", hub_id=f"hub:{26 + boss if boss < 4 else 25}",
                          kind="garage", entry_id=None, entrance_req=gate, mode_gates=[], racer_lock=None))
     assert len(checks) == check_count
@@ -2333,6 +2520,9 @@ def draw_plan(world, key_estimate=True):
     goal_check = content_bosses.goal_location(boss_record) if oxide_filler else None
     excluded = len(set(o.exclude_locations.value) & {LOCATION_BY_CODE[c["location"]] for c in checks
                                                      if c["location"] != goal_check and c["location"] not in held})
+    if preview is not None:
+        preview["reserved"] += excluded
+        preview["pending_exclusions"] = False
     if excluded + oxide_filler + len(filler_pins) > world.ctr_content_items.filler_count:
         error(f"exclude_locations names {excluded} checks of this seed and the item pool leaves "
               f"{world.ctr_content_items.filler_count} filler slots"
@@ -2355,13 +2545,34 @@ def draw_plan(world, key_estimate=True):
     pad_modes = {pad_physical(pad): next(e for e in entries if e["id"] == pad["entry_id"]).get("modes", ())
                  for pad in pads if pad["entry_id"] is not None}
     density_off = not o.two_stage_density.value
+    prices, garages_fit = {}, None
+    if gated:
+        prices = dict(hub_gates.USUAL)
+        rewards = {**{content_fixed.GEM_CHECK + content_cups.gem_colour(pad["entry_id"]): pad["id"] for pad in pads
+                      if pad["entry_id"] is not None and content_cups.gem_colour(pad["entry_id"]) is not None},
+                   **{code: f"garage:{g}" for g, code in enumerate(content_bosses.BOSS_CODES[:4])}}
+        rewards = {rewards[code]: content_item_pool.ITEMS[name] for code, name in pins.items()
+                   if name != content_fixed.FILLER and code in rewards}
+        supply = {row.item: row.remaining + row.start_from_pool + row.start_additional for row in by_name.values()}
+        spots = Counter(check["routes"][0]["own_pad_id"] for check in checks
+                        if hub_gates.opens_free(check, pad_modes, settings)
+                        and check["location"] not in held and LOCATION_BY_CODE[check["location"]] not in excluded_names)
+
+        def garages_fit(garages, prices):
+            return hub_gates.payable(prices, pads, garages, known, spots, supply, rewards)
+
+        if drawn_gates:
+            prices = hub_gates.draw(hub_gates.stream(world, "hub-gates"), world.ctr_content_items.rows,
+                                    o.hub_gate_requirement_level.current_key, lambda drawn: garages_fit(garage_reqs, drawn))
+        requirements += [dict(id=rid, predicate=node) for rid, node in hub_gates.ways(prices).items()]
     if unlock_mode == 0:
         stage1, stage2 = content_requirements.vanilla_requirements(pad_modes, by_name, density_off)
     else:
         stage1, stage2 = draw_pad_requirements(world, pads, pad_modes, entries + boss_entries, checks, encounters,
                                                boss_requirements, manual, by_name, unlock_mode, density_off,
                                                oxide_filler and goal_check, held, boss_record, near_key,
-                                               content_fixed.GARAGE_REDRAWS if key_estimate else 0)
+                                               content_fixed.GARAGE_REDRAWS if key_estimate and not own_garages else 0,
+                                               prices, garages_fit)
     requirements += [dict(id=f"{content_requirements.STAGE1_PREFIX}{physical}", predicate=stage1[physical])
                      for physical in sorted(stage1)]
     gate_for = {physical: "free" if rule is None else f"manual:{physical}" for physical, rule in manual.items()}
@@ -2387,6 +2598,8 @@ def draw_plan(world, key_estimate=True):
             del package["fill"], package["relic_targets"]
             package["capabilities"]["relic"] = False
     pad_record = dict(mode=content_requirements.MODES[unlock_mode])
+    team_record = racer_team.record(team, racer_team.draw_openers(world, team, hidden, customs, entries),
+                                    team_classes, team_ranks)
     plan = dict(version=1, packages=[p for p in packages if any(t.get("package_id") == p["id"] for t in plan_tracks)],
                 tracks=plan_tracks, entries=entries, pads=pads, encounters=encounters, requirements=requirements,
                 checks=checks, items=world.ctr_content_items.wire(),
@@ -2395,17 +2608,27 @@ def draw_plan(world, key_estimate=True):
                                                     global_checks,item_boxes,boss_record,
                                                     world.ctr_content_items.wire()["rows"], pad_record, fixed, guarded,
                                                     ctr_first, shop, bool(wumpa_goal), True, sanity_record,
-                                                    repeatable_pickups=repeatable_pickups, tracks=plan_tracks),
+                                                    repeatable_pickups=repeatable_pickups, tracks=plan_tracks,
+                                                    customs=customs, team=team_record),
                 pad_requirements=pad_record, pad_client=pad_client(o))
+    if gated:
+        plan[hub_gates.KEY] = prices
+    if own_garages:
+        plan[hub_gates.GARAGE_KEY] = o.garage_requirements.current_key
     if ctr_first:
         plan["adventure_structure"] = CTR_FIRST
+    if o.hidden_mode.value:
+        places = hidden_mode.places(placement, [(seat[0], item) for seat, item in zip(registry, chosen)], pinned,
+                                    fixed_cups, boss_record)
+        if places:
+            plan[hidden_mode.KEY] = places
+    own_reveal = spoiler_items.record(o)
+    if own_reveal:
+        plan[spoiler_items.KEY] = own_reveal
+    if pickups != spoiler_items.NEVER:
+        plan[spoiler_items.PICKUPS_KEY] = pickups
     if fixed:
         plan["fixed_items"] = fixed
-        # The checks reserved above are the ones the finished plan names.
-        if filler_pins != content_fixed.plan_filler_pins(plan):
-            error("the checks only N. Oxide's Challenge can pay disagree with the finished plan "
-                  f"({sorted(filler_pins)} against {sorted(content_fixed.plan_filler_pins(plan))}). "
-                  "Please report this seed.")
     if settings:
         plan["track_checks"] = settings
     if packs:
@@ -2419,7 +2642,7 @@ def draw_plan(world, key_estimate=True):
         plan["capability"] = capability
     if global_checks:
         plan["global_checks"] = global_checks
-        if tizi_madness.MaskGates(plan):
+        if tizi_madness.MaskGates({**plan, "bosses": boss_record}):
             plan["required_features"].append(tizi_madness.FEATURE)
     if final_only_venue:
         plan["required_features"].append(content_pickups.FINAL_FEATURE)
@@ -2440,6 +2663,21 @@ def draw_plan(world, key_estimate=True):
     if any("fill" in package for package in plan["packages"]):
         plan["required_features"].append(track_fill.FEATURE)
     world.ctr_racer_locks, world.ctr_racer_lock_counts = {}, {"requested": 0, "eligible": 0}
+    if customs:
+        plan["custom_racers"] = customs
+    if skin_rows:
+        plan[skins.KEY] = skin_rows
+    if o.allow_chaos.value:
+        plan["allow_chaos"] = True
+    if team_record:
+        plan[racer_team.KEY] = team_record
+        racer_team.check_targets(plan)
+    if fixed:
+        # The checks reserved above are the ones the finished plan names.
+        if filler_pins != content_fixed.plan_filler_pins(plan):
+            error("the checks only N. Oxide's Challenge can pay disagree with the finished plan "
+                  f"({sorted(filler_pins)} against {sorted(content_fixed.plan_filler_pins(plan))}). "
+                  "Please report this seed.")
     if racers:
         # Racer locks (#133 PR 4b) go on pads that do not open at the start,
         # once the layout and the ledger are final.
@@ -2454,7 +2692,7 @@ def draw_plan(world, key_estimate=True):
     # room barrier already prevents the rc1 client's default 0.6.4 admission.
     world.required_client_version = (0, 6, 7)
     world.ctr_content_original_starts = copy.deepcopy(o.start_inventory_from_pool.value)
-    if racers is None:
+    if racers is None and not team:
         world.ctr_starting_character = characters.resolve_starting_character(world)
     return plan
 
@@ -2485,10 +2723,11 @@ def pad_physical(pad):
 
 def hint_text(plan):
     """{location code: "the <pad> pad"} of the checks on a pad that holds other
-    content than it does in the original game: the entrance text of a hint."""
+    content than it does in the original game: the entrance text of a hint.
+    Pads Hidden Mode keeps secret are left out."""
     entries = {e["id"]: e for e in plan["entries"]}
     tracks = {t["id"]: t for t in plan["tracks"]}
-    label = {}
+    label, secret = {}, hidden_mode.hidden_pads(plan)
     for pad in plan["pads"]:
         entry = entries.get(pad["entry_id"])
         if pad["kind"] != "normal" or entry is None:
@@ -2497,7 +2736,7 @@ def hint_text(plan):
         if entry["kind"] == content_cups.KIND:
             colour = content_cups.gem_colour(entry["id"])
             item = dict(cup_index=0, gem_cup=colour) if colour is not None else dict(cup_index=0)
-        if content_requirements.home_pad(item) != pad_physical(pad):
+        if content_requirements.home_pad(item) != pad_physical(pad) and pad_physical(pad) not in secret:
             label[pad["id"]] = f"the {content_requirements.KEY_BY_PHYSICAL[pad_physical(pad)]} pad"
     out = {}
     for check in plan["checks"]:
@@ -2521,11 +2760,12 @@ def pad_gates(entry, first, two_stages, physical):
 
 def draw_pad_requirements(world, pads, pad_modes, entries, checks, encounters, boss_requirements, manual, by_name,
                           mode, density_off, goal_check, pins, boss_record, near_key=None,
-                          garage_redraws=content_fixed.GARAGE_REDRAWS):
+                          garage_redraws=content_fixed.GARAGE_REDRAWS, prices=None, garages_fit=None):
     """({physical: stage 1 predicate}, {physical: stage 2 predicate}) of the two
     random modes, from the simulated playthrough over the reference placement
     (content_requirements). A manual pad keeps its rule at stage 1; a pad whose
-    two stages came out equal has no second stage."""
+    two stages came out equal has no second stage. `prices` are the drawn hub gates,
+    and `garages_fit(garages, prices)` proves them around redrawn garages."""
     skip = set(world.options.exclude_locations.value)
     skip = {code for code in LOCATION_BY_CODE if LOCATION_BY_CODE[code] in skip} | ({goal_check} if goal_check else set())
     relics = {name: by_name[name].requirement_ceiling for name in warp_pad_rules.RELICS}
@@ -2533,10 +2773,10 @@ def draw_pad_requirements(world, pads, pad_modes, entries, checks, encounters, b
 
     def simulate():
         stands = content_requirements.stand_ins(world, checks, entries, pads, pad_modes,
-                                                world.ctr_content_items.rows, skip, pins)
+                                                world.ctr_content_items.rows, skip, pins, prices)
         view = content_requirements.ReferenceWorld(world, pads, pad_modes, checks, encounters,
                                                    {row["id"]: row["predicate"] for row in boss_requirements},
-                                                   stands, relics, ITEM_BY_CODE, frozenset(pins))
+                                                   stands, relics, ITEM_BY_CODE, frozenset(pins), prices)
         return content_requirements.draw(view, mode, density_off)
 
     drawn = simulate()
@@ -2548,8 +2788,11 @@ def draw_pad_requirements(world, pads, pad_modes, entries, checks, encounters, b
         seconds = lambda result: sum(pair[1] is not None for pair in result.values())
         best, kept = drawn, [row["predicate"] for row in garages]
         for _ in range(garage_redraws if seconds(drawn) < multi else 0):
-            for row, predicate in zip(garages, content_fixed.draw_garages(
-                    world, boss_record, world.ctr_content_items.rows, False, pins, pads, near_key).values()):
+            rolled = content_fixed.draw_garages(world.random, boss_record, world.ctr_content_items.rows, False, pins,
+                                                pads, near_key)
+            if prices and prices != hub_gates.USUAL and not garages_fit(rolled, prices):
+                continue
+            for row, predicate in zip(garages, rolled.values()):
                 row["predicate"] = predicate
             drawn = simulate()
             if seconds(drawn) > seconds(best):
@@ -2700,7 +2943,7 @@ def create_regions(world):
         if not need and not stat_mins:
             return term
         lock = pad_by_id[check["routes"][0]["own_pad_id"]]["racer_lock"]
-        racer = characters.CHARACTER_ID_TO_NAME[lock] if lock is not None else None
+        racer = characters.racer_name(plan, lock) if lock is not None else None
         track = track_by_id.get(check["owner"])
         arm = (content_capability.weapon_arm(track, check["kind"], check["routes"][0]["award"], plan["capability"],
                                              package_by_id.get(track.get("package_id")))
@@ -2718,11 +2961,11 @@ def create_regions(world):
         return gate if term is None else logic_terms.And(term, gate)
 
     def toasty_boost_gate(check, route, racer):
-        rank3 = logic_terms.Cap(world, box_spots.BLUE_FIRE_RANK, racer) if check.get("boost") else logic_terms.FALSE
+        fire = logic_terms.Cap(world, check["boost"], racer) if check.get("boost") else logic_terms.FALSE
         if route["mode"] not in box_spots.MASK_MODES:
-            return rank3
+            return fire
         rank2 = logic_terms.Cap(world, box_spots.MASK_BOOST_RANK, racer)
-        return logic_terms.any_of(rank3, logic_terms.all_of(rank2, tizi_madness.mask_term(world)) if weapons else rank2)
+        return logic_terms.any_of(fire, logic_terms.all_of(rank2, tizi_madness.mask_term(world)) if weapons else rank2)
 
     def first_race(pad):
         """Codes of the checks that prove the pad's first race was won, those
@@ -2818,7 +3061,7 @@ def create_regions(world):
         # A racer lock (#133 PR 4b) is ANDed onto the pad's own gates, never in
         # place of them (Rules.add_racer_lock_rules on the legacy path).
         if pad["racer_lock"] is not None:
-            gates.append(logic_terms.Has(characters.CHARACTER_ID_TO_NAME[pad["racer_lock"]], 1, player))
+            gates.append(logic_terms.Has(characters.lock_item_name(plan, pad["racer_lock"]), 1, player))
         # A4-96: a track pad that races Tizi Madness needs the Mask with
         # Itemsanity on (tizi_madness.MaskGates).
         if mask_gates.region(pad["entry_id"]):
@@ -2833,7 +3076,7 @@ def create_regions(world):
             term = None
             if check.get(box_spots.MASK_BOOST_KEY):
                 lock = pad["racer_lock"]
-                racer = characters.CHARACTER_ID_TO_NAME[lock] if lock is not None else None
+                racer = characters.racer_name(plan, lock) if lock is not None else None
                 term = logic_terms.any_of(*(logic_terms.all_of(test or logic_terms.TRUE,
                                                               toasty_boost_gate(check, route, racer))
                                             for test, route in zip(tests, check["routes"])))
@@ -2889,7 +3132,7 @@ def create_regions(world):
             need = content_cups.route_boost(entry_by_id[r["entry_id"]], r["leg_id"], track_by_id, capability,
                                             package_by_id)
             lock = pad_by_id[r["own_pad_id"]]["racer_lock"]
-            racer = characters.CHARACTER_ID_TO_NAME[lock] if lock is not None else None
+            racer = characters.racer_name(plan, lock) if lock is not None else None
             tests.append((r["entry_id"], need, racer, with_mask(None, r)))
 
         def any_leg(state, tests=tuple((e, n, c, m and m.compile()) for e, n, c, m in tests)):
@@ -2915,7 +3158,7 @@ def create_regions(world):
         tests = []
         for r in check["routes"]:
             need = (content_capability.finish_boost(track, capability, package_by_id.get(track.get("package_id")))
-                    if capability.get("boost_mode") else 0)
+                    if boost_tree.ranked(capability) else 0)
             gate = None
             if r["leg_id"] is not None:
                 need = max(need, content_cups.prefix_boost(entry_by_id[r["entry_id"]], r["leg_id"], track_by_id,
@@ -2926,7 +3169,7 @@ def create_regions(world):
             if mask is not None:
                 gate = mask.compile() if gate is None else (lambda state, g=gate, m=mask.compile(): g(state) and m(state))
             lock = pad_by_id[r["own_pad_id"]]["racer_lock"]
-            racer = characters.CHARACTER_ID_TO_NAME[lock] if lock is not None else None
+            racer = characters.racer_name(plan, lock) if lock is not None else None
             tests.append((r["entry_id"], gate, need, racer))
 
         def any_lap(state, tests=tuple(tests)):
@@ -2991,8 +3234,7 @@ def create_items(world):
     # copies freed from pins. Starts that make an overfull plan fit already
     # spent their slots on other selected items.
     matched = Counter({row.name: row.start_from_pool for row in plan.rows if row.start_from_pool})
-    automatic = getattr(world, "ctr_start_opener", None)
-    if automatic:
+    for automatic in getattr(world, "ctr_start_opener", ()):
         matched[automatic] -= 1
     replacements = min(plain - len(pinned), matched.total())
     available = [] if regenerated else list(itertools.islice(matched.elements(), replacements))
@@ -3090,7 +3332,7 @@ def add_racer_unlock_placement_rules(world):
     count, as on the legacy path. No rule when no pad is locked."""
     from worlds.generic.Rules import add_item_rule
     plan, player = world.ctr_content_plan, world.player
-    locks = {pad["id"]: characters.CHARACTER_ID_TO_NAME[pad["racer_lock"]]
+    locks = {pad["id"]: characters.lock_item_name(plan, pad["racer_lock"])
              for pad in plan["pads"] if pad["racer_lock"] is not None}
     if not locks:
         return
@@ -3113,7 +3355,7 @@ def add_racer_unlock_placement_rules(world):
 def wire(world):
     o = world.options
     plan=world.ctr_content_plan
-    schema = track_fill.SCHEMA if track_fill.FEATURE in plan["required_features"] else SCHEMA
+    schema = SCHEMA
     extra=({'include_battle_arenas':True,
             'include_arcade_arenas':any(e['kind']=='crystal' and e['arena_id'] in arena_content.ARCADE for e in plan['entries']),
             'crystalsanity':any(c['kind']=='crystal_pickup' for c in plan['checks'])}
@@ -3132,7 +3374,8 @@ def wire(world):
     return dict(schema_version=schema, content_plan=copy.deepcopy(world.ctr_content_plan),
                 ctr_options=dict(schema_version=schema, world_version=world.world_version.as_simple_string(), content_plan=True,
                                  goal=-1, **goal_envelope(plan),
-                                 starting_character=characters.ROSTER_CHARACTER_ID[world.ctr_starting_character],
+                                 starting_character=characters.racer_ids(
+                                     plan.get("custom_racers", ()))[world.ctr_starting_character],
                                  # True exactly when the plan has its `racers` record (#133 PR 4b).
                                  character_unlocks="racers" in plan,
                                  # The capability record's modes (#133 PR 4c), 0 without it.
@@ -3142,7 +3385,8 @@ def wire(world):
                                  death_link=o.death_link.value, deathlink_amnesty=o.deathlink_amnesty.value,**extra,
                                  **envelope_options(o), **stat_envelope(world), **box_envelope(world), **relic_option,
                                  **trap_display_envelope(world), **shop_trap_items_envelope(world)),
-                trap_identities=traps.trap_identities_block(world.item_name_to_id), **hit)
+                trap_identities=traps.trap_identities_block(
+                    world.item_name_to_id, include_expanded=not getattr(world, "_ctr_pre_chaos", False)), **hit)
 
 
 def goal_envelope(plan):
@@ -3231,6 +3475,14 @@ def _validate(plan, *, restoring=False):
             == {row["id"]: row for row in boss_requirements}, "boss requirement records do not match the encounters")
     expected_requirements = {"free": {"id": "free", "predicate": {"op": "always"}}}
     expected_requirements.update({f"keys:{n}": dict(id=f"keys:{n}", predicate=dict(op="count", item=35010014, count=n)) for n in range(1, 5)})
+    gated = hub_gates.KEY in plan
+    if gated:
+        expected_requirements.update({rid: dict(id=rid, predicate=node) for rid, node in
+                                      hub_gates.ways(hub_gates.check(plan, plan["items"]["rows"])).items()})
+    if hub_gates.GARAGE_KEY in plan:
+        require("pad_requirements" in plan and boss_record is not None and plan[hub_gates.GARAGE_KEY]
+                == ("randomized" if plan["pad_requirements"]["mode"] == "vanilla" else "vanilla"),
+                "garage_requirements stands only on a plan whose boss garages do not follow its pads")
     manual = {rid: row for rid, row in requirements.items() if rid.startswith("manual:")}
     later = {rid: row for rid, row in requirements.items() if rid.startswith(STAGE2_PREFIX)}
     drawn = {rid: row for rid, row in requirements.items() if rid.startswith(content_requirements.STAGE1_PREFIX)}
@@ -3238,23 +3490,45 @@ def _validate(plan, *, restoring=False):
              and not rid.startswith(("boss:", "oxide:"))}
             == expected_requirements, "unsupported or changed physical hub requirements")
     settings = check_settings(plan["track_checks"]) if "track_checks" in plan else {}
-    packs = check_pack_settings(plan["item_packs"]) if "item_packs" in plan else {}
-    racers = check_racer_settings(plan["racers"]) if "racers" in plan else None
+    own_reveal = plan.get(spoiler_items.KEY)
+    packs = check_pack_settings(plan["item_packs"], bool(own_reveal)) if "item_packs" in plan else {}
+    if own_reveal:
+        pads_show, boxes_show = own_reveal["pads"], own_reveal["boxes"]
+        require((pads_show == spoiler_items.NEVER
+                 or spoiler_items.NEVER != boxes_show != pads_show and "item_boxes" in plan)
+                and ("item_boxes" in plan or boxes_show == spoiler_items.NEVER),
+                "reveal stands only where spoiler_items and color_boxes_by_item cannot say the same")
+    shown = plan.get(spoiler_items.PICKUPS_KEY, spoiler_items.NEVER)
+    require((shown == spoiler_items.AFTER_UNLOCK) == ("ap_pickup_colours" in packs),
+            "item_packs.ap_pickup_colours disagrees with reveal_pickups")
+    require(shown == spoiler_items.NEVER or any(c["kind"] in spoiler_items.PICKUP_KINDS for c in plan["checks"]),
+            "reveal_pickups needs a crate, fruit or letter check")
+    if hidden_mode.KEY in plan:
+        hidden_mode.check(plan, require)
+    if "allow_chaos" in plan:
+        require(plan["allow_chaos"] is True, "allow_chaos must be true when present")
+    customs = custom_racers.check(plan["custom_racers"]) if "custom_racers" in plan else ()
+    skin_rows = skins.check(plan[skins.KEY], customs) if skins.KEY in plan else ()
+    benched = racer_team.benched(plan)
+    racers = check_racer_settings(plan["racers"], customs, benched) if "racers" in plan else None
+    racer_team.check(plan, customs, racers)
     capability = content_capability.check_settings(plan["capability"]) if "capability" in plan else {}
     carried_rulings = track_rulings.enabled(plan)
     require(not carried_rulings or track_rulings.scoped_version() > 1 or track_rulings.pickup_limits_enabled()
             or any(track_rulings.plan_sources(plan)),
             "carried rulings without an applicable track")
-    if content_capability.FLOORS_KEY in capability or (carried_rulings and capability.get("boost_mode")):
+    if content_capability.FLOORS_KEY in capability or (carried_rulings and boost_tree.ranked(capability)):
         reviewed = content_capability.finish_floor_tracks(
             [(t, next((p for p in plan["packages"] if p["id"] == t.get("package_id")), None)) for t in plan["tracks"]])
         require(capability.get(content_capability.FLOORS_KEY, []) == reviewed,
                 "capability.finish_floors does not name exactly the reviewed tracks")
-    if content_capability.FREE_KEY in capability or (carried_rulings and capability.get("boost_mode")):
+    if content_capability.FREE_KEY in capability or (carried_rulings and boost_tree.ranked(capability)):
         reviewed = content_capability.finish_free_tracks(
             [(t, next((p for p in plan["packages"] if p["id"] == t.get("package_id")), None)) for t in plan["tracks"]])
         require(capability.get(content_capability.FREE_KEY, []) == reviewed,
                 "capability.finish_free does not name exactly the reviewed tracks")
+    combined = bool(racers and racers.get("combined"))
+    require(not combined or capability.get("boost_mode") == 2, "combined racer items need boost per racer")
     global_checks = content_global_checks.check_settings(plan["global_checks"]) if "global_checks" in plan else {}
     item_boxes = (content_item_boxes.check_settings(plan["item_boxes"], capability)
                   if "item_boxes" in plan else {})
@@ -3293,14 +3567,21 @@ def _validate(plan, *, restoring=False):
                                                          carried_rulings=carried_rulings,
                                                          filled_tracks=any("fill" in p for p in packages.values()),
                                                          weighted_boxes="relic_boxes" in plan,
-                                                         progressive_boxes="progressive_time_crates" in plan),
+                                                         progressive_boxes="progressive_time_crates" in plan,
+                                                         customs=customs, team=plan.get(racer_team.KEY),
+                                                         grids=race_grids.check(plan), gates=gated,
+                                                         garages=hub_gates.GARAGE_KEY in plan,
+                                                         hidden=hidden_mode.KEY in plan, reveal=spoiler_items.KEY in plan,
+                                                         pickups=spoiler_items.PICKUPS_KEY in plan, skin_items=skins.KEY in plan,
+                                                         allow_chaos="allow_chaos" in plan),
             'required features do not match the selected content/checks')
     crystalsanity=any(c['kind']=='crystal_pickup' for c in plan['checks'])
-    expected_pads = {f"pad:{physical}": (f"hub:{hub}", f"keys:{keys}" if keys else "free")
+    expected_pads = {f"pad:{physical}": (f"hub:{hub}", hub_gates.way_in(hub, physical) if gated else
+                                         f"keys:{keys}" if keys else "free")
                      for physical, hub, keys in pad_registry()}
     expected_pads.update({f"garage:{i}": (f"hub:{26+i if i<4 else 25}",
                                           content_bosses.garage_gate(i, any(e["pad_id"] == f"garage:{i}"
-                                                                            for e in boss_encounters)))
+                                                                            for e in boss_encounters), gated))
                           for i in range(5)})
     require(set(pads) == set(expected_pads), "physical pad registry mismatch")
     # Racer locks (#133 PR 4b): only with Character Unlocks, only on a pad that
@@ -3315,9 +3596,8 @@ def _validate(plan, *, restoring=False):
             eligible = set()
         for pad_id, cid in locks.items():
             require(pad_id in eligible, "a racer lock on a pad that opens at the start or holds no entry")
-            require(cid in characters.CHARACTER_ID_TO_NAME
-                    and not racer_excluded(racers, characters.CHARACTER_ID_TO_NAME[cid]),
-                    "a racer lock names the starting racer, a removed Oxide or no racer")
+            require(cid in characters.racer_ids(customs, benched).values() and not racer_excluded(racers, cid),
+                    "a racer lock names the starting racer, a removed Oxide, a racer nobody can play or no racer")
     if racers is not None:
         try:
             eligible_count = len(lock_eligible(plan))
@@ -3396,8 +3676,8 @@ def _validate(plan, *, restoring=False):
     content_item_boxes.check_spot_sets(item_boxes, [tracks[i] for i in standalone_ids if i in tracks], packages,
                                        restoring=restoring, carried=carried_boxes is not None,
                                        require_reviewed_exclusions=bool(sanity_record and "exclusion_version" in sanity_record),
-                                       boost_on=bool(capability.get("boost_mode")),
-                                       blue_fire=bool(capability.get("boost_blue_fire")),
+                                       boost_on=boost_tree.ranked(capability),
+                                       blue_fire=boost_tree.of_record(capability).fire,
                                        logic_difficulty=capability.get("logic_difficulty"))
     for entry in entries.values():
         if entry["kind"] != content_cups.KIND:
@@ -3568,9 +3848,9 @@ def _validate(plan, *, restoring=False):
             require(wumpa["location"] not in expected_checks, "duplicate check identity")
             expected_checks[wumpa["location"]] = wumpa
     # Itemsanity and Hit Character (#133 PR 4d), recomputed from the layout.
-    boss_hits = content_bosses.hit_routes(dict(entries=boss_entries, encounters=boss_encounters))
+    boss_hits = content_bosses.hit_routes(dict(entries=boss_entries, encounters=boss_encounters, bosses=boss_record))
     for check in content_global_checks.checks(global_checks, plan["tracks"], plan["entries"], plan["pads"], packages,
-                                              boss_hits, item_boxes):
+                                              boss_hits, item_boxes, customs, racer_team.spared(plan)):
         require(check["location"] not in expected_checks, "duplicate check identity")
         expected_checks[check["location"]] = check
     # Wumpa Shop slots (job J11): the last 5 x N checks, in hub and slot
@@ -3592,11 +3872,14 @@ def _validate(plan, *, restoring=False):
     pack_rows = {pack_code(name): count for name, count in pack_counts(packs).items()}
     if "progressive_time_crates" in plan:
         pack_rows[relic_boxes.CODE] = plan["progressive_time_crates"]["levels"]
-    # Character unlocks (#133 PR 4b): one row per unlock racer.
-    pack_rows.update({content_item_pool.ITEMS[name]: 1 for name in (unlock_names(racers) if racers else ())})
+    # Character unlocks (#133 PR 4b): one row per unlock racer, or per combined item.
+    pack_rows.update({pack_code(name): count for name, count in
+                      (racer_item_counts(racers, capability, customs, benched) if racers else {}).items()})
     # Capability packs (#133 PR 4c): the boost and stat chains.
-    pack_rows.update({content_item_pool.ITEMS[name]: count
-                      for name, count in content_capability.item_counts(capability).items()})
+    pack_rows.update({pack_code(name): count for name, count in
+                      content_capability.item_counts(capability, tuple(characters.racer_ids(customs, benched)),
+                                                     racer_team.start_ranks(plan), combined).items()})
+    pack_rows.update({pack_code(name): 1 for name in (*custom_racers.rival_items(customs), *skins.items(skin_rows))})
     # Itemsanity (#133 PR 4d): one row per weapon item.
     pack_rows.update({content_item_pool.ITEMS[name]: count
                       for name, count in content_global_checks.item_counts(global_checks).items()})
@@ -3606,10 +3889,16 @@ def _validate(plan, *, restoring=False):
     pack_rows.update(dict.fromkeys(surface, 1))
     require(len(rows) == len(item_plan["rows"]) and set(rows) == {content_item_pool.ITEMS[n] for n in content_item_pool.COUNTED_NAMES}
             | set(letter_items) | set(pack_rows), "item family registry mismatch")
-    # A tier's checks follow its copies, capped by the Relic Races in the seed.
+    # The five-Gem guard was checked per race above. Each tier can occur
+    # once per remaining race, so its total proves the all-or-none selection.
     races = relic_races(plan["entries"]) - (guarded is not None)
-    require(all(relic_counts.get(tier, 0) == min(total, races) for tier, total in relic_supply(item_plan["rows"]).items()),
-            "relic tier checks do not follow the item counts")
+    if "relic_time_checks" in settings:
+        require(all(relic_counts.get(tier, 0) == (races if enabled else 0)
+                    for tier, enabled in settings["relic_time_checks"].items()),
+                "relic tier checks do not match relic_time_checks")
+    else:
+        require(all(relic_counts.get(tier, 0) == min(total, races) for tier, total in relic_supply(item_plan["rows"]).items()),
+                "relic tier checks do not follow the item counts")
     require(all(rows[code]["base"] == 1 and rows[code]["extra"] == 0 for code in letter_items),
             "a letter item is pooled once")
     require(all(rows[code]["base"] == count and rows[code]["extra"] == 0 for code, count in pack_rows.items()),
@@ -3723,13 +4012,21 @@ def restore(world, slot_data):
 
 
 def _restore(world, slot_data):
-    plan = _tracker_arrays(slot_data["content_plan"])
-    validate(plan, restoring=True)
     co = slot_data.get("ctr_options", {})
-    schema = track_fill.SCHEMA if track_fill.FEATURE in plan["required_features"] else SCHEMA
+    schema = SCHEMA
+    if not isinstance(co, dict):
+        error("content-plan envelope is missing or inconsistent")
+    if slot_data.get("schema_version") in (18, 19) and co.get("schema_version") == slot_data["schema_version"]:
+        error("this room was made for 0.3.0, open it with the 0.3.0 apworld")
     if (type(slot_data.get("schema_version")) is not int or slot_data["schema_version"] != schema or
             type(co.get("schema_version")) is not int or co["schema_version"] != schema or co.get("content_plan") is not True):
         error("content-plan envelope is missing or inconsistent")
+    plan = _tracker_arrays(slot_data["content_plan"])
+    validate(plan, restoring=True)
+    # A tracker rebuild must retain the room's original negotiated set.
+    # Recognize the complete pre-Chaos table, never copy arbitrary remote IDs.
+    world._ctr_pre_chaos = slot_data.get("trap_identities") == traps.trap_identities_block(
+        world.item_name_to_id, include_expanded=False)
     has_crystals=any(e['kind']=='crystal' for e in plan['entries'])
     for key,want in dict(include_battle_arenas=has_crystals,
                          include_arcade_arenas=any(e['kind']=='crystal' and e['arena_id'] in arena_content.ARCADE for e in plan['entries']),
@@ -3738,27 +4035,35 @@ def _restore(world, slot_data):
             error('Crystal option envelope disagrees with plan: '+key)
         if not has_crystals and key in co:
             error('Crystal option without selected Crystal entries: '+key)
+    customs = plan.get("custom_racers", [])
     starting = co.get("starting_character")
-    if type(starting) is not int or not 0 <= starting < 16:
+    benched = racer_team.benched(plan)
+    if type(starting) is not int or starting not in characters.racer_ids(customs, benched).values():
         error("invalid starting racer")
     if co.get("goal") != -1 or any(type(co.get(key)) is not int or co[key] != value
                                    for key, value in goal_envelope(plan).items()):
         error("goal envelope disagrees with the plan")
     check_envelope_options(co)
+    if co.get("itemsanity_roll_behavior") and not plan.get("global_checks", {}).get("itemsanity"):
+        error("itemsanity_roll_behavior needs Itemsanity checks.")
     check_relic_progression(co)
     check_racer_envelope(plan, co)
     check_box_envelope(plan, co)
     check_spoiler_envelope(plan, co)
     capability = plan.get("capability", {})
     content_capability.check_envelope(capability, co)
+    racer_team.check_envelope(plan, co)
     racers = plan.get("racers")
     names = {**ITEM_BY_CODE, relic_boxes.CODE: relic_boxes.ITEM, **plan_letter_items(plan),
-             **{code: name for name, code in SPOILER_PACK_CODES.items()}}
+             **{code: name for name, code in (*SPOILER_PACK_CODES.items(), *custom_racers.ITEM_CODES.items(),
+                                         *skins.ITEM_CODES.items())}}
     rows = tuple(content_item_pool.ItemRow(name=names[r["item"]], **r) for r in plan["items"]["rows"])
     world.ctr_content_items = content_item_pool.ItemPlan(rows, **{k: v for k, v in plan["items"].items() if k != "rows"})
     world.ctr_content_plan = plan
     world.required_client_version = (0, 6, 7)
-    world.ctr_starting_character = characters.CHARACTER_ID_TO_NAME[starting]
+    custom_racers.install(world, customs, benched)
+    racer_team.restore(world, plan, co)
+    world.ctr_starting_character = characters.racer_name(plan, starting)
     world.ctr_content_original_starts = {r.name: r.start_from_pool for r in rows if r.start_from_pool}
     world.options.start_inventory_from_pool.value = copy.deepcopy(world.ctr_content_original_starts)
     world.options.start_inventory.value = {r.name: r.start_additional for r in rows if r.start_additional}
@@ -3781,11 +4086,15 @@ def _restore(world, slot_data):
     # Optional legacy classifiers must not read the tracking player's unrelated YAML.
     # Character packs (#133 PR 4b) come from the plan and the envelope.
     world.options.character_unlocks.value = int(racers is not None)
+    world.options.progressive_characters.value = int(bool(racers and racers.get("combined")))
     world.options.remove_playable_oxide.value = int(bool(racers and racers["remove_playable_oxide"]))
     world.options.racer_locked_pads.value = racers["requested_locks"] if racers else 0
     if "pad_requirements" in plan:
         world.options.warppad_unlock_requirements.value = {name: value for value, name in content_requirements.MODES.items()}[
             plan["pad_requirements"]["mode"]]
+    world.options.hub_gate_requirements.value = int(hub_gates.KEY in plan)
+    world.options.garage_requirements.value = {"vanilla": 1, "randomized": 2}.get(plan.get(hub_gates.GARAGE_KEY), 0)
+    world.options.max_race_karts.value = max(pad.get("karts", race_grids.USUAL) for pad in plan["pads"])
     world.options.racer_locked_pads.legacy_boolean_auto = False
     world.ctr_racer_locks = plan_racer_locks(plan)
     world.ctr_racer_lock_counts = {"requested": racers["requested_locks"] if racers else 0,
@@ -3795,8 +4104,8 @@ def _restore(world, slot_data):
     world.options.editable_stats.value = co.get("stat_owner", 0) if co.get("stat_source") == characters.STAT_SOURCE_EDITABLE else 0
     # Capability packs (#133 PR 4c) come from the plan's record; Logic
     # Difficulty and Shortcut Knowledge matter only with it.
-    world.options.progressive_boost.value = capability.get("boost_mode", 0)
-    world.options.progressive_boost_blue_fire.value = int(capability.get("boost_blue_fire", False))
+    for name, value in boost_tree.option_values(capability).items():
+        getattr(world.options, name).value = value
     world.options.progressive_stats.value = capability.get("stats_mode", 0)
     if capability:
         world.options.logic_difficulty.value = capability["logic_difficulty"]
@@ -3811,6 +4120,9 @@ def _restore(world, slot_data):
     if "letters_per_track" in settings:
         world.options.letters_per_track.value = settings["letters_per_track"]
     world.options.relic_perfect_checks.value = int(settings.get("relic_perfect", False))
+    # The recorded checks themselves retain legacy partial selections.
+    timed = {c["routes"][0]["award"] for c in plan["checks"] if c["kind"] == "relic"}
+    world.options.relic_time_checks.value = {tier: tier in timed for tier in content_item_pool.TIERS}
     relic_boxes.restore(world.options, plan.get("relic_boxes"))
     world.options.progressive_time_crates.value = plan.get("progressive_time_crates", {}).get("levels", 0)
     # Cups (#133 PR 5): the sweep checks and the shortened legs follow the plan.
@@ -3827,7 +4139,16 @@ def _restore(world, slot_data):
     world.options.progressive_starting_wumpa.value = packs.get("progressive_starting_wumpa", 0)
     world.options.turbo_grant.value = int("turbo_grant" in packs)
     world.options.tizi_helper.value = int("tizi_helper" in packs)
-    world.options.spoiler_items.value = int("warp_pad_preview" in packs)
+    # The reveal settings: a room's own record, else the two older options.
+    own = plan.get(spoiler_items.KEY)
+    world.options.spoiler_items.value = int(not own and "warp_pad_preview" in packs)
+    for option, name in ((world.options.reveal_pad_rewards, "pads"), (world.options.reveal_box_colors, "boxes")):
+        option.value = spoiler_items.VALUES.index(own[name]) if own else 0
+    world.options.reveal_pickups.value = spoiler_items.VALUES.index(plan.get(spoiler_items.PICKUPS_KEY, spoiler_items.NEVER))
+    world.options.color_boxes_by_item.value = 1
+    world.options.hidden_mode.value = int(hidden_mode.KEY in plan)
+    world.options.allow_chaos.value = int("allow_chaos" in plan)
+    world.options.skin_unlocks.value = copy.deepcopy(plan.get(skins.KEY, []))
     world.options.warp_pad_item_display.value = co.get("warp_pad_item_display", 0)
     world.options.ap_item_type_colors.value = int(co.get("ap_item_type_colors", True))
     world.options.pad_approach_hints.value = int(co.get("pad_approach_hints", False))
@@ -3851,6 +4172,7 @@ def _restore(world, slot_data):
         world.options.shortcut_knowledge.value = item_boxes["shortcut_knowledge"]
         world.options.color_boxes_by_item.value = int(co["color_boxes_by_item"])
     world.options.itemsanity.value = int(bool(global_checks.get("itemsanity")))
+    world.options.itemsanity_roll_behavior.value = co.get("itemsanity_roll_behavior", 0)
     world.options.hit_character.value = int(bool(global_checks.get("hit_character")))
     world.ctr_hit_character_encounters, world.ctr_hit_character_fallback = None, {}
     if global_checks.get("hit_character"):

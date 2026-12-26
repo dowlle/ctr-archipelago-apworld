@@ -81,7 +81,7 @@ import pkgutil
 
 from Options import OptionError
 
-from . import cup_checks, named_tracks, track_credits
+from . import boost_tree, cup_checks, named_tracks, track_credits
 from .content_capability import check_boost, finish_boost
 from .Locations import CTR_LOCATION_IDS
 
@@ -447,7 +447,7 @@ def checks(cup_entry, pad_id, tracks, capability=None, packages=None, sweep=Fals
 
     def package(track):
         return packages.get(track.get("package_id"))
-    boost = bool(capability and capability.get("boost_mode"))
+    boost = boost_tree.ranked(capability)
     win = dict(location=win_location, owner=owned_by, kind=KIND, display_name=win_name,
                routes=[_route(cup_entry, pad_id, AWARD)])
     if boost:
@@ -502,7 +502,7 @@ def leg_victories(tracks, entries, pads, titles):
 def route_boost(cup_entry, leg_id, tracks, capability, packages=None):
     """The rank a Cup Leg Victory route needs: the finish of every earlier leg
     and the Trophy Race rank of its own leg (ordered prefix)."""
-    if not capability or not capability.get("boost_mode"):
+    if not boost_tree.ranked(capability):
         return 0
     packages = packages or {}
     need = 0
@@ -518,7 +518,7 @@ def route_boost(cup_entry, leg_id, tracks, capability, packages=None):
 def prefix_boost(cup_entry, leg_id, tracks, capability, packages=None):
     """The rank reaching a leg needs (#133 PR 5b, a Hit route): the finish of
     every earlier leg, without the leg's own win."""
-    if not capability or not capability.get("boost_mode"):
+    if not boost_tree.ranked(capability):
         return 0
     packages = packages or {}
     need = 0

@@ -56,7 +56,7 @@ from random import Random
 
 from Options import OptionError
 
-from . import logic_terms, wumpa_shop
+from . import boost_tree, logic_terms, wumpa_shop
 
 SHOP_FEATURE = "wumpa_shop_v1"
 LOGIC_FEATURE = "wumpa_shop_key_tiers_v1"
@@ -70,6 +70,9 @@ PRICES_MIN, PRICES_MAX = 25, 400
 #: Key floor of each hub's shop (the hub's own Key gate).
 KEY_FLOORS = {"N. Sanity Beach": 0, "Gem Stone Valley": 1, "Lost Ruins": 1,
               "Glacier Park": 2, "Citadel City": 3}
+#: The requirement record of each hub's shop on a plan with drawn hub gates.
+GATED = {"Gem Stone Valley": "hub:valley", "Lost Ruins": "hub:valley", "Glacier Park": "hub:glacier",
+         "Citadel City": "hub:citadel"}
 KEY_ITEM = 35010014
 #: Retail race tracks (engine ids 0..15) bank fruit in logic, as do custom
 #: tracks with measured Wumpa capability (`income_track`).
@@ -114,9 +117,11 @@ def check_count(record):
     return len(wumpa_shop.SHOP_HUBS) * record["slots"] if record else 0
 
 
-def key_floor(record, hub, check):
-    """Shared shop rule for opening placement and the installed AP rules."""
-    floor = KEY_FLOORS[hub]
+def key_floor(record, hub, check, gated=False):
+    """Shared shop rule for opening placement and the installed AP rules. With drawn
+    hub gates (`gated`) the way in is the gate's own record (`GATED`), and the prices
+    keep their Key floor."""
+    floor = 0 if gated else KEY_FLOORS[hub]
     if "logic_scale" in record:
         floor = max(floor, wumpa_shop.logic_key_floor(check["price"], check["unlock_banked"], record["logic_scale"]))
     return floor
@@ -294,7 +299,7 @@ def cup_income_need(plan, entry_id, leg_id):
     from .content_capability import finish_boost
     from .content_cups import prefix_boost
     capability = plan.get("capability", {})
-    if not capability.get("boost_mode"):
+    if not boost_tree.ranked(capability):
         return 0
     tracks = {t["id"]: t for t in plan["tracks"]}
     packages = {p["id"]: p for p in plan["packages"]}
@@ -380,8 +385,8 @@ def install(world, plan, menu, stage_gate, stage_term, mask_gates=None):
         route = dict(own_pad_id=pad_id, mode=mode)
         test = stage_gate(route)
         lock = pads[pad_id]["racer_lock"]
-        racer = characters.CHARACTER_ID_TO_NAME[lock] if lock is not None else None
-        need = finish_boost(track, capability, income_package(plan, track)) if capability.get("boost_mode") else 0
+        racer = characters.racer_name(plan, lock) if lock is not None else None
+        need = finish_boost(track, capability, income_package(plan, track)) if boost_tree.ranked(capability) else 0
         routes.append((entry_id, test, need, racer))
         terms = [logic_terms.ReachRegion(world, entry_id) if hints else
                  logic_terms.term_of(world.multiworld.get_region(entry_id, player).entrances[0])]
@@ -395,7 +400,7 @@ def install(world, plan, menu, stage_gate, stage_term, mask_gates=None):
     # the cup pad's gates and lock, and the finish of every leg up to its own.
     for entry_id, pad_id, leg_id, _track in cup_income_routes(plan):
         lock = pads[pad_id]["racer_lock"]
-        racer = characters.CHARACTER_ID_TO_NAME[lock] if lock is not None else None
+        racer = characters.racer_name(plan, lock) if lock is not None else None
         need = cup_income_need(plan, entry_id, leg_id)
         mask = None
         if mask_gates is not None:
@@ -432,15 +437,23 @@ def install(world, plan, menu, stage_gate, stage_term, mask_gates=None):
     from .content_plan import ITEM_BY_CODE
     key = ITEM_BY_CODE[KEY_ITEM]
     checks = {c["location"]: c for c in plan["checks"] if c["kind"] == KIND}
+    from .content_plan import predicate_term
+    from . import hub_gates
+    gated = hub_gates.KEY in plan
+    req = {row["id"]: row["predicate"] for row in plan["requirements"]}
     for hub, _n, code, name in slots(record):
         location = Location(player, LOCATION_BY_CODE[code], code, menu)
         location.type = KIND
-        floor = key_floor(record, hub, checks[code])
+        floor = key_floor(record, hub, checks[code], gated)
         location.access_rule = (lambda state, floor=floor: state.has(INCOME, player)
                                 and (not floor or state.has(key, player, floor)))
         term = logic_terms.EventTerm(INCOME, player, lambda: income_term(world))
         if floor:
             term = logic_terms.And(term, logic_terms.Has(key, floor, player))
+        if gated and hub in GATED:
+            gate = predicate_term(world, req[GATED[hub]])
+            term = logic_terms.And(term, gate)
+            location.access_rule = lambda state, own=location.access_rule, gate=gate.compile(): own(state) and gate(state)
         logic_terms.set_term(location, logic_terms.SerializedRule(location.access_rule, term))
         if excluded:
             location.item_rule = lambda item: not item.advancement

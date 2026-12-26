@@ -1,6 +1,5 @@
 """One generator row 2: plan content behind content_pool. The original Gem Cups,
-`cups.tracks`, the five surface items, Platinum 0 and relic checks that follow
-the item counts (ruled 2026-10-30)."""
+`cups.tracks`, the five surface items and independent Relic time checks."""
 import copy
 import json
 import unittest
@@ -9,7 +8,7 @@ from types import SimpleNamespace
 from Options import OptionError
 
 from .. import content_bosses, content_cups, content_item_pool, content_plan, cup_checks
-from ..Options import CupCount, CupCustomLegs, CupTracks, CupTrackVariety
+from ..Options import CupCount, CupCustomLegs, CupTracks, CupTrackVariety, RelicTimeChecks
 from .test_content_plan import make_world, profile_options
 from .test_track_modes import mode_pool
 
@@ -271,7 +270,9 @@ class TestSurfaceItems(unittest.TestCase):
     def test_the_goal_check_counts_once(self):
         from .test_content_bosses import boss_options
         options = boss_options()
-        options["item_pool"]["extra"] = dict(trophies=18)  # one filler slot, for the goal check
+        # Leave exactly one filler slot after the optional surface items drop.
+        filler = make_world(options).ctr_content_plan["items"]["filler_count"]
+        options["item_pool"]["extra"] = dict(trophies=filler + len(content_item_pool.SURFACE_NAMES) - 1)
         name = content_plan.LOCATION_BY_CODE[content_bosses.OXIDE_FIRST]
         options["exclude_locations"] = [name]
         self.assertEqual(make_world(options).ctr_content_plan["items"]["filler_count"], 1)
@@ -306,24 +307,64 @@ class TestRelicChecks(unittest.TestCase):
         options = relic_options(dict(sapphire=18, gold=18))
         plan = make_world(options).ctr_content_plan
         self.assertFalse(relic_checks(plan, "platinum"))
+        self.assertIn(content_plan.RELIC_FEATURE, plan["required_features"])
+        self.assertNotIn(content_plan.RELIC_TIME_FEATURE, plan["required_features"])
+        self.assertNotIn("relic_time_checks", plan.get("track_checks", {}))
         row = next(r for r in plan["items"]["rows"] if r["item"] == content_item_pool.ITEMS["Platinum Relic"])
         self.assertEqual(row["base"], 0)
 
-    def test_a_tier_exists_on_as_many_races_as_it_has_items(self):
-        for seed in range(8):
-            plan = make_world(relic_options(dict(sapphire=6, gold=4, platinum=0)), seed=seed).ctr_content_plan
-            self.assertEqual((len(relic_checks(plan, "sapphire")), len(relic_checks(plan, "gold"))), (6, 4))
-            self.assertIn(content_plan.RELIC_FEATURE, plan["required_features"])
+    def test_fewer_items_still_offer_default_checks_on_every_race(self):
+        for seed in range(3):
+            plan = make_world(relic_options(dict(sapphire=6, gold=0, platinum=2)), seed=seed).ctr_content_plan
+            self.assertEqual([len(relic_checks(plan, t)) for t in content_item_pool.TIERS], [18, 18, 0])
+            self.assertIn(content_plan.RELIC_TIME_FEATURE, plan["required_features"])
 
-    def test_the_draw_varies_by_seed(self):
-        drawn = {tuple(sorted(c["owner"] for c in relic_checks(
-            make_world(relic_options(dict(sapphire=6, gold=4, platinum=0)), seed=seed).ctr_content_plan, "gold")))
-            for seed in range(6)}
-        self.assertGreater(len(drawn), 1)
+    def test_partial_overrides_and_exact_booleans(self):
+        self.assertEqual(RelicTimeChecks.from_any({"platinum": True}).value, dict.fromkeys(content_item_pool.TIERS, True))
+        for raw in ([], 0, None, {"silver": False}, {"gold": 1}, {"gold": "false"}):
+            with self.subTest(raw=raw), self.assertRaisesRegex(OptionError, "relic_time_checks"):
+                RelicTimeChecks.from_any(raw)
 
-    def test_extras_count_as_items_of_the_tier(self):
-        plan = make_world(relic_options(dict(sapphire=2, gold=0, platinum=0), dict(sapphire=3))).ctr_content_plan
-        self.assertEqual(len(relic_checks(plan, "sapphire")), 5)
+    def test_items_without_times_and_times_without_items(self):
+        options = relic_options(dict(sapphire=2, gold=0, platinum=0), dict(sapphire=3))
+        options["relic_time_checks"] = dict(sapphire=False, gold=False, platinum=True)
+        options["relic_perfect_checks"] = True
+        world = make_world(options)
+        plan = world.ctr_content_plan
+        self.assertEqual([len(relic_checks(plan, t)) for t in content_item_pool.TIERS], [0, 0, 18])
+        self.assertEqual(sum(c["kind"] == "perfect" for c in plan["checks"]), 18)
+        # A local opener can already be placed by pre_fill.
+        self.assertEqual(sum(i.name == "Sapphire Relic" for i in world.multiworld.get_items()), 5)
+        self.assertEqual(tracker(world).options.relic_time_checks.value, options["relic_time_checks"])
+
+    def test_new_platinum_checks_keep_the_bonus_exclusion(self):
+        options = relic_options(dict(sapphire=0, gold=0, platinum=0))
+        options.update(logic_difficulty="easy", relic_time_checks={"platinum": True},
+                       exclude_locations=["Crash Cove: Trophy Race"])
+        world = make_world(options)
+        platinum = {content_plan.LOCATION_BY_CODE[check["location"]]
+                    for check in relic_checks(world.ctr_content_plan, "platinum")}
+        self.assertEqual(len(platinum), 18)
+        self.assertEqual(world.ctr_bonus_relics, platinum)
+        self.assertEqual(world.options.exclude_locations.value, platinum | {"Crash Cove: Trophy Race"})
+
+    def test_too_few_remaining_checks_refuses_without_trimming_items(self):
+        options = relic_options(dict(sapphire=18, gold=18, platinum=18))
+        options["relic_time_checks"] = dict.fromkeys(content_item_pool.TIERS, False)
+        with self.assertRaisesRegex(OptionError, "Short by .* checks"):
+            make_world(options)
+
+    def test_goal_uses_base_items_even_when_timed_checks_are_off(self):
+        from .test_content_bosses import boss_options
+        options = boss_options(relic_time_checks=dict.fromkeys(content_item_pool.TIERS, False),
+                               oxide_final_challenge_unlock="gold_relics", oxide_final_challenge_relic_count=5)
+        plan = make_world(options).ctr_content_plan
+        self.assertFalse(any(c["kind"] == "relic" for c in plan["checks"]))
+        self.assertEqual(plan["bosses"]["oxide_final_count"], 4)
+        options["item_pool"]["base"]["relics"]["gold"] = 0
+        options["relic_time_checks"]["gold"] = True
+        with self.assertRaisesRegex(OptionError, "no base relic"):
+            make_world(options)
 
     def test_capped_by_the_relic_races_and_items_land_elsewhere(self):
         options = relic_options(dict(sapphire=8, gold=0, platinum=0), retail=list(range(6)))
@@ -352,14 +393,18 @@ class TestRelicChecks(unittest.TestCase):
         options["content_pool"]["required_entries"] = []
         options["content_pool"]["tracks"]["custom"] = []
         options["item_pool"]["base"]["relics"] = dict.fromkeys(("sapphire", "gold", "platinum"), 6)
+        options["relic_time_checks"] = {"platinum": True}
         options["item_pool"]["base"]["tokens"] = dict.fromkeys(content_item_pool.COLOURS, 0)
         plan = make_world(options).ctr_content_plan
         self.assertNotIn(content_plan.RELIC_FEATURE, plan["required_features"])
+        self.assertNotIn(content_plan.RELIC_TIME_FEATURE, plan["required_features"])
+        self.assertNotIn("relic_time_checks", plan.get("track_checks", {}))
 
     def test_a_relic_race_without_checks_is_never_first(self):
         for order in ("per_seed", "per_pad"):
             for seed in range(6):
                 options = relic_options(dict(sapphire=2, gold=1, platinum=0))
+                options["relic_time_checks"] = dict.fromkeys(content_item_pool.TIERS, False)
                 options["pad_layout"]["mode_order"] = order
                 plan = make_world(options, seed=seed).ctr_content_plan
                 with_checks = {c["owner"] for c in plan["checks"] if c["kind"] == "relic"}
@@ -367,7 +412,15 @@ class TestRelicChecks(unittest.TestCase):
                     if entry["kind"] == "track" and len(entry["modes"]) > 1 and entry["track_id"] not in with_checks:
                         self.assertNotEqual(entry["modes"][0], "relic")
 
-    def test_validator_refuses_a_count_that_does_not_follow(self):
+    def test_validator_refuses_a_forged_switch(self):
+        original = make_world(relic_options(dict(sapphire=6, gold=4, platinum=0))).ctr_content_plan
+        for changes in ({"gold": False}, {"gold": 1}, {"other": True}):
+            plan = copy.deepcopy(original)
+            plan["track_checks"]["relic_time_checks"].update(changes)
+            with self.subTest(changes=changes), self.assertRaises(OptionError):
+                content_plan.validate(plan)
+
+    def test_validator_refuses_a_missing_time(self):
         plan = copy.deepcopy(make_world(relic_options(dict(sapphire=6, gold=4, platinum=0))).ctr_content_plan)
         check = relic_checks(plan, "gold")[0]
         plan["checks"].remove(check)

@@ -11,9 +11,10 @@ from typing import Dict
 from . import character_looks, wumpa_family
 
 
-#: The global slot_data schema this apworld emits. Schema 18 is the only one
-#: (one generator plan, section 4, decided 2026-10-30).
-SLOT_DATA_SCHEMA = 18
+#: The global slot_data schema this apworld emits. Schema 20 is the only one
+#: on the 0.4.0 line (fresh 0.4.0 rooms only).
+#: Track fill is the `track_fill_v1` required feature, not a schema step.
+SLOT_DATA_SCHEMA = 20
 
 
 def win_logic_block(world) -> Dict[str, object]:
@@ -42,7 +43,9 @@ def fill_slot_data(world) -> Dict[str, object]:
     from . import content_plan
     wire = content_plan.wire(world)
     wire["ctr_options"]["reserve_top_up"] = wumpa_family.reserve_top_up_enabled(world)
-    wire["ctr_options"]["spoiler_items"] = bool(world.options.spoiler_items.value)
+    # True exactly when a reveal item is in the pool.
+    wire["ctr_options"]["spoiler_items"] = bool({"warp_pad_preview", "ap_box_colours"}
+                                                & set(world.ctr_content_plan.get("item_packs", ())))
     # Character looks (JL2): present only when the YAML allows a look.
     wire["ctr_options"].update(character_looks.envelope(world))
     wire.update(win_logic_block(world))

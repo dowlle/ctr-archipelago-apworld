@@ -9,12 +9,16 @@ the plan owns its own refusals (content_plan.generate). What stays:
   (ruling 2026-09-30).
 - `raise_if_starting_as_removed_oxide`: Remove Playable Oxide with Starting
   Character Nitros Oxide (#426).
+- `raise_if_combined_items_impossible`: Progressive Characters without the two
+  settings it combines.
+- `raise_if_slides_without_boost`: Progressive Powerslide `with_boost` without
+  Progressive Boost.
 - `warn_racer_locked_pads_boolean_normalized`: the Alpha 6 `true` spelling of
   Racer-Locked Warp Pads (ruling 2026-08-29).
 """
 from Options import OptionError
 
-from . import characters
+from . import boost_tree, characters
 
 
 def _who(world):
@@ -64,6 +68,25 @@ def raise_if_starting_as_removed_oxide(world):
         f"the playable racers and also be the racer you start as. Turn "
         f"remove_playable_oxide off, or pick another starting_character "
         f"(random_starter and random_any never pick Oxide with it on).")
+
+
+def raise_if_combined_items_impossible(world):
+    """A combined item is a racer's unlock item and Progressive Boost items in
+    one, so both have to exist."""
+    o = world.options
+    if o.progressive_characters.value and not (characters.unlocks_enabled(world) and o.progressive_boost.value == 2):
+        raise OptionError(
+            f"CTR: 'progressive_characters' is on for {_who(world)}. It needs 'character_unlocks' on and "
+            f"'progressive_boost' set to per_character. Set both, or turn progressive_characters off.")
+
+
+def raise_if_slides_without_boost(world):
+    """Slide boosts in the Boost line need that line."""
+    o = world.options
+    if o.progressive_powerslide.value == boost_tree.WITH_BOOST and not o.progressive_boost.value:
+        raise OptionError(
+            f"CTR: 'progressive_powerslide' is with_boost for {_who(world)}, but 'progressive_boost' is off. Set "
+            f"progressive_boost to shared_global or per_character, or choose another progressive_powerslide.")
 
 
 def warn_racer_locked_pads_boolean_normalized(world):

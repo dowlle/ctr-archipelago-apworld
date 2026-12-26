@@ -1,5 +1,5 @@
-# Quick: a shorter seed with few locks. Beat Oxide; pads open on plain
-# requirements without second-stage locks.
+# Explore all 18 tracks with simple gates. Win the race to earn the Trophy.
+# Collect C, T and R on a winning run to earn the token too.
 name: Player
 game: Crash Team Racing
 Crash Team Racing:
@@ -10,5 +10,8 @@ Crash Team Racing:
   warppad_unlock_requirements: vanilla
   two_stage_density: "off"
   racer_locked_pads: 0
-  trap_fill_percentage: 5
+  adventure_structure: trophy_ctr_combined
+  accessibility: full
+  trap_fill_percentage: 0
+  pad_approach_hints: true
   death_link: "off"

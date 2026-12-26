@@ -34,31 +34,41 @@ from .location_class import LocationClass
 CORTEX_VORTEX = destinations.CORTEX_VORTEX
 CORTEX_TRACK_KEY = "cortex-vortex"
 #: The bundled Cortex Vortex is a merged mode build (CV1, 2026-11-24), like a
-#: package with `relic_files`: Saphi 1.1.5 is the main pair (crates, CTR
-#: letters, Arcade grid) and Saphi 1.1.6 the relic pair (the 100 time crates),
+#: package with `relic_files`. Both pairs are Saphi 1.2.0: the main pair
+#: (crates, CTR letters, Arcade grid) and the relic pair (the 100 time crates),
 #: served by native only in a Relic Race. Native pins the same four digests
 #: (include/platform/native_cortex_asset_pins.h).
-CORTEX_LEV_SHA256 = "cabeba054ad1416a67ab2af2dcaad46e8ded71213319035750377b244fd9aa1a"
+CORTEX_LEV_SHA256 = "d187e661fe4c125a7f1409e6dd63b07b9d56ab4c91282e497a6ea0d415c03f15"
 CORTEX_VRM_SHA256 = "a81cb4aa483d884b4d6b616bb12e0e8778439c1f4075d79b3807682a19dbe914"
-CORTEX_RELIC_LEV_SHA256 = "08afeda329194b737014f29324d0930bafbd0b940d02e72b29b37b0e9cded911"
+CORTEX_RELIC_LEV_SHA256 = "d528d4137d26a60e9c74d3ae1e5fe53fe8302fffb888e444f5fbecf761273786"
 CORTEX_RELIC_VRM_SHA256 = "9e15a816e547b8a3b3d913a1767d58b1866e9b9d643f11cd3411381da6255500"
+#: The pairs bundled before 1.2.0, Saphi 1.1.5 (main) and 1.1.6 (relic), with
+#: the same VRMs. 1.2.0 changed no object, road or checkpoint in the main LEV,
+#: so the crate rulings carry unchanged and older rooms keep restoring.
+CORTEX_PREVIOUS_LEV_SHA256 = "cabeba054ad1416a67ab2af2dcaad46e8ded71213319035750377b244fd9aa1a"
+CORTEX_PREVIOUS_RELIC_LEV_SHA256 = "08afeda329194b737014f29324d0930bafbd0b940d02e72b29b37b0e9cded911"
 #: The all-in-one build bundled before CV1 (the A6-15b crate rulings were
-#: made on it). Its weapon and Wumpa crates are 1.1.5's, at the same places in
+#: made on it). Its weapon and Wumpa crates are the main pair's, at the same places in
 #: the same instance order, so the rulings carry by position unchanged. Rooms
 #: whose sanity rows name it keep restoring and admitting.
 CORTEX_LEGACY_LEV_SHA256 = "4e3a2daf56c67be3ac645d3bb5375e516c828a0bca24c35ac69b3366c466fe13"
-CORTEX_SANITY_PINS = (CORTEX_LEV_SHA256, CORTEX_LEGACY_LEV_SHA256)
+CORTEX_SANITY_PINS = (CORTEX_LEV_SHA256, CORTEX_PREVIOUS_LEV_SHA256, CORTEX_LEGACY_LEV_SHA256)
+#: Bundled main LEV to its relic LEV, current and previous.
+CORTEX_PAIRS = {CORTEX_LEV_SHA256: CORTEX_RELIC_LEV_SHA256,
+                CORTEX_PREVIOUS_LEV_SHA256: CORTEX_PREVIOUS_RELIC_LEV_SHA256}
 
 
 def bundled_copy(package):
-    """True for a registered Cortex Vortex key with the exact bundled main pair
-    and, when it carries `relic_files`, the exact bundled relic pair. A copy
-    with another relic pair keeps its own Relic Race files and targets."""
+    """True for a registered Cortex Vortex key with an exact bundled main pair
+    and, when it carries `relic_files`, the relic pair bundled with it. The pairs
+    bundled before 1.2.0 count too: a YAML that lists them gets the bundled
+    track. A copy with another relic pair keeps its own Relic Race files and
+    targets."""
     relic = package.get("relic_files")
     return (destinations.canonical_track_key(package["content_id"]) == CORTEX_TRACK_KEY
-            and package["files"][0]["sha256"] == CORTEX_LEV_SHA256
+            and package["files"][0]["sha256"] in CORTEX_PAIRS
             and package["files"][1]["sha256"] == CORTEX_VRM_SHA256
-            and (not relic or (relic[0]["sha256"] == CORTEX_RELIC_LEV_SHA256
+            and (not relic or (relic[0]["sha256"] == CORTEX_PAIRS[package["files"][0]["sha256"]]
                                and relic[1]["sha256"] == CORTEX_RELIC_VRM_SHA256)))
 
 

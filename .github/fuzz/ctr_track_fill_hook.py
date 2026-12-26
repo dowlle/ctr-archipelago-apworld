@@ -7,7 +7,7 @@ import zlib
 from fuzz import GenOutcome
 from hooks.determinism import Hook as DeterminismHook
 from Utils import restricted_loads
-from worlds.ctr import content_item_boxes, track_fill
+from worlds.ctr import content_item_boxes, content_plan, track_fill
 
 
 def day_seat_error(plan, day):
@@ -52,10 +52,10 @@ class Hook(DeterminismHook):
                 room = restricted_loads(zlib.decompress(archive.read(name)[1:]))
             slot, = room["slot_data"].values()
             plan = slot["content_plan"]
-            if (slot["schema_version"] != track_fill.SCHEMA
-                    or slot["ctr_options"]["schema_version"] != track_fill.SCHEMA
+            if (slot["schema_version"] != content_plan.SCHEMA
+                    or slot["ctr_options"]["schema_version"] != content_plan.SCHEMA
                     or track_fill.FEATURE not in plan["required_features"]):
-                raise ValueError("The generated Acid Lake room must require schema 19 and track_fill_v1.")
+                raise ValueError(f"The generated Acid Lake room must require schema {content_plan.SCHEMA} and track_fill_v1.")
             package, = (p for p in plan["packages"] if p["content_id"] == "acid-lake")
             frozen = package["fill"]
             bundled = track_fill.bundled("acid-lake", package["files"][0]["sha256"], package["laps"])

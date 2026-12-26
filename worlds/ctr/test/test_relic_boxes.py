@@ -86,7 +86,7 @@ def test_static_preset_and_partial_overrides(name):
 def test_custom_fill_feature_stacks_and_tracker_uses_frozen_custom_weights():
     world = make_world(dict(fill_options(), relic_box_preset="custom", relic_box_weights={-10: 100000}))
     wire = world.fill_slot_data()
-    assert wire["schema_version"] == 19
+    assert wire["schema_version"] == 20
     assert wire["content_plan"]["required_features"][-2:] == ["track_fill_v1", "relic_boxes_v1"]
     assert wire["content_plan"]["relic_boxes"]["weights"] == [100000] + [0] * 20
     assert make_world({}, seed=99, passthrough=wire).fill_slot_data() == wire

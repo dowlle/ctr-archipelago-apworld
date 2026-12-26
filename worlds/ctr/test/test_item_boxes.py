@@ -50,26 +50,20 @@ class TestSeatingTables(unittest.TestCase):
         self.assertEqual(sorted(TRACK_LEVEL_IDS.values()), list(range(18)))
 
     def test_rule_census(self):
-        """Spec 2 census plus the three ruled Hot Air Skyway defaults and the
-        live-session Tiny Arena 1 fix: 40 gated slots, 8 explicit no-gate, 193
-        plain free-reach. Past the built-ins only Papu's Pyramid box 50 (A7-1,
-        BX5 candidate C, built-in spot 10's rule) and the 24 usf boxes of HB1
-        (apworld #302: Hot Air Skyway 36 to 50, N. Gin Labs 40 to 48) carry a rule."""
-        hb1 = {(track, n) for track, numbers in (("Hot Air Skyway", range(36, 51)), ("N. Gin Labs", range(40, 49)))
+        """Check the remaining gates after the starting-grid review."""
+        hb1 = {(track, n) for track, numbers in (("Hot Air Skyway", range(36, 51)), ("N. Gin Labs", range(43, 49)))
                for n in numbers}
         self.assertEqual(set(BOX_RULES) - set(BUILTIN_RULES), {PAPU_50} | hb1)
         self.assertTrue(all(BOX_RULES[k] == (2, False) for k in hb1))
         self.assertEqual(BOX_RULES[PAPU_50], BOX_RULES[("Papu's Pyramid", 10)])
         rules = BUILTIN_RULES
-        self.assertEqual(len(rules), 40)
+        self.assertEqual(len(rules), 29)
         boost1 = [k for k, (b, s) in rules.items() if b == 1 and not s]
         boost2 = [k for k, (b, s) in rules.items() if b == 2 and not s]
         stats = [k for k, (b, s) in rules.items() if s]
         sk_only = [k for k, (b, s) in rules.items() if b == 0 and not s]
-        # 6 pure + 4 with a medium SK term + Tiny Arena 1 (ruled 2026-08-12).
-        self.assertEqual(len(boost1), 11)
-        self.assertIn(("Tiny Arena", 1), boost1)
-        self.assertEqual(len(boost2), 21)   # 18 captured + 3 ruled HAS defaults
+        self.assertEqual(len(boost1), 10)
+        self.assertEqual(len(boost2), 11)
         self.assertEqual(len(stats), 5)     # the 5 hard-tier slots
         # Dragon Mines 2 / Coco Park 7 (respawn) + the Tiger Temple door.
         self.assertEqual(sorted(sk_only),
@@ -140,15 +134,13 @@ class TestBoxAccessRules(BuiltinOnly):
         return mw, loc.access_rule
 
     def test_boost_terms_vacuous_when_pack_off(self):
-        for track, slot in (("Crash Cove", 4), ("N. Gin Labs", 4)):
+        for track, slot in (("Crash Cove", 4), ("N. Gin Labs", 9)):
             with self.subTest(track=track, slot=slot):
                 mw, rule = self._rule(track, slot)
                 self.assertTrue(rule(CollectionState(mw)))
 
     def test_boost_terms_bind_when_randomized(self):
-        # Tiny Arena 1 is the slot found unbreakable-but-in-logic on
-        # 2026-08-12; it takes one boost copy, not USF.
-        for track, slot in (("Crash Cove", 4), ("Tiny Arena", 1)):
+        for track, slot in (("Crash Cove", 4), ("Polar Pass", 14)):
             with self.subTest(track=track, slot=slot):
                 mw, rule = self._rule(track, slot,
                                       progressive_boost="shared_global")
@@ -158,7 +150,7 @@ class TestBoxAccessRules(BuiltinOnly):
                 self.assertTrue(rule(state))
 
     def test_usf_slots_need_two_copies(self):
-        mw, rule = self._rule("N. Gin Labs", 4,
+        mw, rule = self._rule("N. Gin Labs", 9,
                               progressive_boost="shared_global")
         state = CollectionState(mw)
         _grant(state, self.PLAYER, "Progressive Boost")
@@ -246,7 +238,7 @@ class TestBoxSeedClassification(unittest.TestCase):
         self.assertTrue(items)
         self.assertTrue(all(item.advancement for item in items))
 
-    def test_stats_progression_from_hard_boxes_or_ranked_relics(self):
+    def test_stats_progression_from_hard_boxes_or_perfect_only(self):
         no_relics = {"default": ["trophy", "ctr"]}
         for chain in STAT_CHAINS:
             with self.subTest(chain=chain):
@@ -263,7 +255,11 @@ class TestBoxSeedClassification(unittest.TestCase):
                 ranked = self._pool(chain, box_locations=True, shortcut_knowledge="medium",
                                     progressive_stats="shared_global")
                 self.assertTrue(ranked)
-                self.assertTrue(all(item.advancement for item in ranked))
+                self.assertFalse(any(item.advancement for item in ranked))
+                perfect = self._pool(chain, box_locations=True, shortcut_knowledge="medium",
+                                     progressive_stats="shared_global", relic_perfect_checks=True)
+                self.assertTrue(perfect)
+                self.assertTrue(all(item.advancement for item in perfect))
 
 
 class TestWireBlock(CTRTestBase):

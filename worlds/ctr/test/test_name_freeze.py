@@ -92,6 +92,8 @@ EXPECTED_CLASSES = [
     ("wumpa_shop", 125, (35028600,)),
     # Named blocks 89 through 91 add 128 pickup names each.
     ("sanity", 11558 + 3 * 128, (35026000, 35029000) + tuple(range(37200000, 37212000, 1000))),
+    # Hit checks of one indexed custom racer and 64 general places.
+    ("custom_racer_hit", 65, (35150000, 35190000, 35191000)),
 ]
 
 #: (label, first item code, last item code, count) for each appended item block,
@@ -163,7 +165,13 @@ class TestNameFreezeCensus(unittest.TestCase):
         # + two origin letter families for all 89 named blocks.
         # + the first character look, Joe Mama (JL2, 2026-11-24).
         # + Progressive Time Crates (35010216).
-        self.assertEqual(len(world_type.item_name_to_id), 599 + 5 + 246 + 12 + 7 + 3 + 6 + 89 * 2 + 1 + 1)
+        # + custom racers: one indexed racer and 64 general places, nine names each.
+        # + the combined items of the 16 originals (35010217 to 35010232).
+        # + slide boost and Blue Fire items: one shared and one per original each (35010233 to 35010266).
+        # + AP Pickup Colours (35010267).
+        # + 64 skin places (35195000 to 35195063).
+        # + the three Expanded traps (35010268 to 35010270).
+        self.assertEqual(len(world_type.item_name_to_id), 599 + 5 + 246 + 12 + 7 + 3 + 6 + 89 * 2 + 1 + 1 + 65 * 9 + 16 + 34 + 1 + 64 + 3)
         self.assertEqual(world_type.item_name_to_id["Progressive Time Crates"], 35010216)
         # 574 through the trap rework, plus the 19 names the approved
         # 2026-08-29 Wumpa unfreeze appended, plus 32 frozen generic custom
@@ -181,8 +189,9 @@ class TestNameFreezeCensus(unittest.TestCase):
         # + three track author cup names (A4-71, 2026-11-12): Win and Win All Legs each.
         # + two HS3 blocks with 67 block names and 128 pickup names each.
         # + two origin letter families for all 89 named blocks.
+        # + one Hit check for each registered custom racer name.
         self.assertEqual(len(world_type.location_name_to_id), 1361 + 3682 + 86 * 32 + 63 + 125 + 18 * 35 + 86 * 35
-                         + 9 * 2 + 2 + 4 * 2 + 11558 + 3 * (67 + 128) + 3 * 2 + 89 * 2)
+                         + 9 * 2 + 2 + 4 * 2 + 11558 + 3 * (67 + 128) + 3 * 2 + 89 * 2 + 65)
 
     def test_each_class_codes_sit_inside_its_declared_blocks(self) -> None:
         for location_class in CTR_LOCATION_CLASSES:
@@ -280,7 +289,7 @@ class TestNameFreezeInertness(unittest.TestCase):
     def test_every_frozen_trap_is_now_in_the_buildable_draw_list(self) -> None:
         """The completed native roster activates every reserved identity."""
         # #455 and #248 activate the minted traps; the alpha3 data package adds seven.
-        self.assertEqual(len(TRAP_ITEM_NAMES), 29)
+        self.assertEqual(len(TRAP_ITEM_NAMES), 32)
         self.assertEqual(len(FROZEN_TRAP_ITEM_NAMES), 11)
         self.assertEqual(len(REWORK_TRAP_ITEM_NAMES), 4)
         newly_buildable = (set(FROZEN_TRAP_ITEM_NAMES)
@@ -299,7 +308,7 @@ class TestNameFreezeInertness(unittest.TestCase):
             | set(REWORK_TRAP_ITEM_NAMES) | {"Clocked Out", "Reverse Camera"}
             | {"Always Jumping", "No Drifting", "Rival Surge", "Mud Season",
                "Limp Mode", "Stuck Steering", "Wumpa Leak"})
-        self.assertEqual(len(trap_group), 29)
+        self.assertEqual(len(trap_group), 32)
 
 
 class TestNameFreezeCrossSideConsistency(unittest.TestCase):

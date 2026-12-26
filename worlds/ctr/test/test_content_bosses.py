@@ -220,12 +220,16 @@ class TestBossEncounters(unittest.TestCase):
         none["item_pool"]["base"]["relics"] = dict(sapphire=6, gold=4, platinum=0)
         cases.append((none, "no base relic"))
         # Review finding 1: a ledger with no filler cannot hold the excluded
-        # Oxide goal check; refused before fill (56 checks, 19 extra Trophies).
+        # Oxide goal check. Exhaust the fallback pool too (five optional
+        # surface items drop first). One fewer Trophy leaves the goal room.
         tight = boss_options()
-        tight["item_pool"]["extra"] = dict(trophies=19)
+        tight["item_pool"]["extra"] = dict(trophies=43)
         cases.append((tight, "holds only filler"))
+        room = boss_options()
+        room["item_pool"]["extra"] = dict(trophies=42)
+        cases.append((room, None))
         loose = boss_options(oxide_goal="none", bosses_required_goal=1)
-        loose["item_pool"]["extra"] = dict(trophies=19)
+        loose["item_pool"]["extra"] = dict(trophies=43)
         cases.append((loose, None))
         for options, message in cases:
             with self.subTest(message=message):

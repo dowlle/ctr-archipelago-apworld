@@ -12,16 +12,16 @@ from typing import Mapping
 from Options import OptionError
 
 from .Items import SURFACE_ITEM_NAMES, load_item_table
+from .progressive_capability import COMBINED_CODES, TREE_CODES
 
 COLOURS = ("red", "green", "blue", "yellow", "purple")
 TIERS = ("sapphire", "gold", "platinum")
 FAMILIES = ("trophies", "relics", "tokens", "gems", "keys")
-ITEMS = {item["name"]: item["code"] for item in load_item_table()}
+ITEMS = {**{item["name"]: item["code"] for item in load_item_table()}, **COMBINED_CODES, **TREE_CODES}
 COUNTED_NAMES = ("Trophy", *(f"{x.title()} Relic" for x in TIERS),
                  *(f"{x.title()} CTR Token" for x in COLOURS),
                  *(f"{x.title()} Gem" for x in COLOURS), "Key")
-#: The base counts of the three relic tiers. Platinum is 0 so that no needed
-#: item sits behind the hardest times (ruled 2026-10-29, one generator).
+#: Base Relic item counts. Timed checks are selected by relic_time_checks.
 RELIC_DEFAULTS = {"sapphire": 18, "gold": 18, "platinum": 0}
 #: The five surface items, in code order. A plan creates them together and
 #: drops them together (`resolve`).
@@ -85,8 +85,7 @@ def normalize(raw):
 
 
 def relic_totals(raw):
-    """{tier: base + extra copies} of `item_pool`, the counts a plan's Time
-    Trial checks follow."""
+    """{tier: base + extra copies} for recognizing the original room format."""
     base, extra = normalize(raw)
     return {tier: base[f"{tier.title()} Relic"] + extra[f"{tier.title()} Relic"] for tier in TIERS}
 
@@ -127,8 +126,8 @@ class ItemPlan:
 
 def resolve(raw, coded_checks, *, starts=None, additional=None, locked=None,
             locked_checks=0, trap_percentage=0, selected_packs=None, pack_codes=None,
-            surface=(), filler_reserve=0, plain_reserve=0, registered=None,
-            automatic_start=None):
+            surface=(), filler_reserve=0, plain_reserve=0, registered=None, preview=None, reserved_checks=0,
+            automatic_start=()):
     """Resolve B+E-S-Q and capacity, without changing caller options or RNG.
 
     `locked` describes selected copies already placed by their owner, and
@@ -204,16 +203,22 @@ def resolve(raw, coded_checks, *, starts=None, additional=None, locked=None,
         rows.append(ItemRow(name, codes[name], b, e, s, a, q, remaining, b + e + a, b))
     demand = sum(row.remaining for row in rows)
     free = coded_checks - locked_checks
+    if preview is not None:
+        # Report the actual ledger after starts and optional surface drops,
+        # even when the requested items exceed the available checks.
+        preview.update(items=demand + locked_checks, locations=coded_checks)
     if demand > free:
-        fail(f"{demand} selected copies for {free} free checks. "
+        usable = free - reserved_checks
+        held = f" - fixed filler reserve {reserved_checks}" if reserved_checks else ""
+        fail(f"{demand} selected copies for {usable} free checks. "
              f"Base {sum(r.base for r in rows)} + extras {sum(r.extra for r in rows)} "
              f"- from-pool starts {sum(r.start_from_pool for r in rows)} "
              f"- locked selected copies {sum(r.locked_selected for r in rows)} = {demand}. "
-             f"Coded checks {coded_checks} - locked placements {locked_checks} = {free}. "
-             f"Short by {demand - free} checks. Reduce selected counts/extras, choose explicit "
+             f"Coded checks {coded_checks} - locked placements {locked_checks}{held} = {usable}. "
+             f"Short by {demand - usable} checks. Reduce selected counts/extras, choose explicit "
              "starts, or add content/checks. Your settings were not changed.")
     filler = free - demand
-    replaced = sum(row.start_from_pool - int(row.name == automatic_start) for row in rows)
+    replaced = sum(row.start_from_pool - automatic_start.count(row.name) for row in rows)
     return ItemPlan(tuple(rows), coded_checks, locked_checks, filler,
                     (max(0, filler - plain_reserve - replaced) * trap_percentage) // 100)
 

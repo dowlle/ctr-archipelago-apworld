@@ -49,6 +49,14 @@ the start, with no Key term. Before PR 5b a guest was routed
 from retail races only and a custom-served race kept the stock field of the
 player's arcade pack.
 
+CUSTOM RACERS. Each custom racer of the seed has a Hit check too, after the
+sixteen, on the same routes. He joins with his `Rival: <name>` item or, when
+playable, with his unlock item. He takes the seat of the racer he is based on, so
+the player must drive a racer with another base. Drawn as a boss he also has his
+boss race routes, which need neither his item nor another base, and he joins the
+other races only once one of his garage's checks is won or collected as well. The
+encounter block names him in `bosses` only.
+
 The room carries the normal `hit_character_encounters` block (schema 3) when
 Hit Character is on, with the fallback derived from the plan's checks, and,
 when the plan has cups, `content_cups`: one order per cup name index.
@@ -60,7 +68,7 @@ count keeps the earlier routes (every real package measured has crates).
 """
 from Options import OptionError
 
-from . import characters, content_bosses, content_cups, hit_character, itemsanity, logic_terms, progressive_capability
+from . import boost_tree, characters, content_bosses, content_cups, custom_racers, hit_character, itemsanity, logic_terms, progressive_capability
 
 FEATURE = "global_checks_v1"
 KEYS = ("itemsanity", "hit_character")
@@ -177,13 +185,16 @@ def hit_routes(routes, legs):
     return sorted(out, key=lambda r: (r[0], MODE_ORDER.index(r[3])))
 
 
-def checks(record, tracks, entries, pads, packages=None, boss_hits=None, item_boxes=None):
+def checks(record, tracks, entries, pads, packages=None, boss_hits=None, item_boxes=None, customs=(),
+           hidden=()):
     """Every global check of the record, Itemsanity first (frozen class order),
-    then Hit Character (engine id order). Refuses a plan in which a check has no
-    route. `tracks` holds every plan track, cup-only leg tracks included.
-    `boss_hits` maps an opponent engine id to its boss race routes (#133 PR 6,
+    then Hit Character (engine id order, then the custom racers).
+    Refuses a plan in which a check has no route. `tracks` holds every plan track, cup-only leg tracks included.
+    `boss_hits` maps an opponent's racer number to its boss race routes (#133 PR 6,
     content_bosses.hit_routes): a boss can be hit in its own boss race, so
-    its Hit check takes those routes after the others."""
+    its Hit check takes those routes after the others. A surprise of the Final
+    Challenge and a teammate have no Hit check: `hidden` holds their numbers
+    (racer_team.spared)."""
     if not record:
         return []
     routes = race_routes(tracks, entries, pads, packages, item_boxes)
@@ -204,16 +215,21 @@ def checks(record, tracks, entries, pads, packages=None, boss_hits=None, item_bo
         if not own:
             error("hit_character needs at least one Trophy Race, CTR Challenge or cup in the plan; select the "
                   "trophy or ctr mode or a cup, or turn hit_character off. No content was changed.")
-        for cid in sorted(characters.CHARACTER_ID_TO_NAME):
+        for cid in sorted(set(characters.CHARACTER_ID_TO_NAME) - set(hidden)):
             name = hit_character.HIT_CHARACTER_CLASS.location_name(cid)
             out.append(dict(location=hit_character.HIT_CHARACTER_CODE_BASE + cid, owner=OWNER, kind="hit",
                             display_name=name,
                             routes=[_route(e, m, p, "hit", leg) for _phys, e, p, m, leg in own]
                             + list((boss_hits or {}).get(cid, ()))))
+        out.extend(dict(location=custom_racers.hit_code(row), owner=OWNER, kind="hit",
+                        display_name=custom_racers.HIT_CLASS.location_name(row["name"]),
+                        routes=[_route(e, m, p, "hit", leg) for _phys, e, p, m, leg in own]
+                        + list((boss_hits or {}).get(row["index"], ())))
+                   for row in custom_racers.visible(customs) if row["index"] not in hidden)
     return out
 
 
-def check_count(record, tracks, packages=None, cup_legs=(), item_boxes=None):
+def check_count(record, tracks, packages=None, cup_legs=(), item_boxes=None, customs=(), hidden=()):
     """How many global checks a plan with these tracks holds (before the pads
     are assigned), refusing a family with no route as `checks` does.
     `cup_legs` is the track record of every leg of the plan's cups."""
@@ -232,7 +248,8 @@ def check_count(record, tracks, packages=None, cup_legs=(), item_boxes=None):
         if not racing and all(no_crates(t, packages, item_boxes, t["id"] in standalone) for t in cup_legs):
             error("hit_character needs at least one Trophy Race, CTR Challenge or cup in the plan; select the "
                   "trophy or ctr mode or a cup, or turn hit_character off. No content was changed.")
-        count += len(characters.CHARACTER_ID_TO_NAME)
+        count += len(set(characters.CHARACTER_ID_TO_NAME) - set(hidden))
+        count += sum(row["index"] not in hidden for row in custom_racers.visible(customs))
     return count
 
 
@@ -297,12 +314,16 @@ def check_encounter_block(plan, slot_data):
 # Logic
 # ---------------------------------------------------------------------------
 
-def _appearance(target, lock):
+def _appearance(target, lock, world=None):
     """Player racers the draw can seat `target` against on one route: any racer
     but the target, on every race (#133 PR 5b). A racer-locked pad narrows that
-    to its lock, and a pad locked to the target proves nothing."""
-    target_name = characters.CHARACTER_ID_TO_NAME[target]
-    players = [n for n in progressive_capability.ROSTER if n != target_name]
+    to its lock, and a pad locked to the target proves nothing. The game never
+    seats two racers with the same base, so a custom racer, as player or as
+    target, counts as the racer he is based on."""
+    own = {characters.CHARACTER_ID_TO_NAME[target]}
+    own.update(custom_racers.registered_name(row) for row in getattr(world, "ctr_custom_racers", ())
+               if row["base"] == target)
+    players = [n for n in characters.racers(world) if n not in own]
     if lock is not None:
         return (lock,) if lock in players else ()
     return tuple(players)
@@ -312,7 +333,7 @@ def route_crate_ranks(plan, routes):
     """One rank per route: the boost rank a weapon crate on the route's track needs (crate_rank),
     0 with the boost chain off. Every route here has a crate: a track with
     none has no route (WF1b)."""
-    if not plan.get("capability", {}).get("boost_mode"):
+    if not boost_tree.ranked(plan.get("capability")):
         return [0] * len(routes)
     entries = {entry["id"]: entry for entry in plan["entries"]}
     tracks = {track["id"]: track for track in plan["tracks"]}
@@ -394,7 +415,7 @@ def install(world, check, location, route_tests):
                 prefix = (content_cups.prefix_boost(entry_by_id[route["entry_id"]], route["leg_id"], tracks, capability,
                                                     packages) if route["mode"] == content_cups.MODE else 0)
                 return (max(prefix, crate_need),
-                        characters.CHARACTER_ID_TO_NAME[lock] if lock is not None else None)
+                        characters.racer_name(plan, lock) if lock is not None else None)
             needs = tuple(leg_need(route, need) for (_entry, _test, route), need in zip(route_tests, crate))
 
             def any_route(state):
@@ -418,8 +439,21 @@ def install(world, check, location, route_tests):
             terms.append(logic_terms.Cap(world, 1, None))
         logic_terms.set_term(location, logic_terms.SerializedRule(rule, logic_terms.all_of(*terms)))
         return
-    target = check["location"] - hit_character.HIT_CHARACTER_CODE_BASE
     plan = world.ctr_content_plan
+    unlocks = characters.unlocks_enabled(world)
+    combined = progressive_capability.combined(world)
+    custom = next((row for row in plan.get("custom_racers", ()) if custom_racers.hit_code(row) == check["location"]),
+                  None)
+    target = custom["base"] if custom else check["location"] - hit_character.HIT_CHARACTER_CODE_BASE
+    # The item a custom racer joins with: his Rival item, or his unlock item.
+    # None when he is there from the start.
+    joins = None
+    if custom:
+        name = custom_racers.registered_name(custom)
+        if custom["rival_only"]:
+            joins = custom_racers.RIVAL_NAME.format(name)
+        elif unlocks and name != world.ctr_starting_character:
+            joins = characters.unlock_item_name(name, combined)
     pads = {pad["id"]: pad for pad in plan["pads"]}
     entries = {entry["id"]: entry for entry in plan["entries"]}
     tracks = {track["id"]: track for track in plan["tracks"]}
@@ -443,8 +477,8 @@ def install(world, check, location, route_tests):
         if route["mode"] in content_bosses.MODES:
             continue
         lock = pads[route["own_pad_id"]]["racer_lock"]
-        lock = characters.CHARACTER_ID_TO_NAME[lock] if lock is not None else None
-        players = _appearance(target, lock)
+        lock = characters.racer_name(plan, lock) if lock is not None else None
+        players = _appearance(target, lock, world)
         # A cup leg (#133 PR 5b) needs the finish of every earlier leg, and
         # the racer that finishes them is the one the field is drawn against,
         # so the boost term binds to the same appearance racer.
@@ -456,27 +490,31 @@ def install(world, check, location, route_tests):
             legs.append((entry, test, players, need))
             racers = []
             for name in players:
-                selected = (logic_terms.TRUE if not characters.unlocks_enabled(world)
+                selected = (logic_terms.TRUE if not unlocks
                             or name == world.ctr_starting_character else
-                            logic_terms.Has(characters.unlock_item_name(name), 1, player))
+                            logic_terms.Has(characters.unlock_item_name(name, combined), 1, player))
                 racers.append(selected if not need else logic_terms.And(selected, logic_terms.Cap(world, need, name)))
             leg_terms.append(logic_terms.And(route_term(entry, stage), alternatives(racers)))
     legs = tuple(legs)
-    fallback_keys = world.ctr_hit_character_fallback.get(target)
+    # An opener races from the start, unless they hold a garage (racer_team.py).
+    from . import racer_team
+    opener = not custom and target in racer_team.openers(plan)
+    fallback_keys = None if custom or opener else world.ctr_hit_character_fallback.get(target)
     triggers = ()
     if fallback_keys is None:
         table = world.ctr_hit_character_encounters["bosses"]
         # The roster swap: a default racer drawn as a boss waits for that boss
-        # race like a guest does. An original boss raced nowhere has no term,
+        # race like a guest does, a custom racer too, on top of his item. An original boss raced nowhere has no term,
         # N. Oxide with his races disabled too: his codes are not in the plan.
-        wins = (hit_character.boss_codes(table, target) if target in hit_character.DEFAULT_RACER_IDS
+        wins = (hit_character.boss_codes(table, custom["index"]) if custom
+                else hit_character.boss_codes(table, target) if opener or target in hit_character.DEFAULT_RACER_IDS
                 else hit_character.unlock_triggers_for(table)[target][0])
         if wins:
             names = hit_character._location_name_by_code(world)
             present = {c["location"] for c in plan["checks"]}
             triggers = tuple(world.multiworld.get_location(names[code], player) for code in wins if code in present)
     weapons = bool(plan.get("global_checks", {}).get("itemsanity"))
-    unlocks = characters.unlocks_enabled(world)
+    methods = hit_character.hit_methods_for(world, check["location"]) if weapons else ()
     # A4-96: a boss race on Tizi Madness, or a boss cup that starts on it,
     # needs the Mask before its boss can be hit (tizi_madness.MaskGates).
     from . import tizi_madness
@@ -485,10 +523,10 @@ def install(world, check, location, route_tests):
 
     def selectable(state, name):
         return (not unlocks or name == world.ctr_starting_character
-                or state.has(characters.unlock_item_name(name), player))
+                or state.has(characters.unlock_item_name(name, combined), player))
 
     def rule(state):
-        if weapons and not state.has_any(hit_character.HIT_METHOD_ITEMS, player):
+        if weapons and not state.has_any(methods, player):
             return False
         if boss and any(state.can_reach(region, "Region", player)
                         and (region not in masked or state.has(tizi_madness.MASK_ITEM, player))
@@ -497,6 +535,8 @@ def install(world, check, location, route_tests):
                                                                       boost_min=boss_need[region]))
                         for region in boss):
             return True
+        if joins is not None and not state.has(joins, player):
+            return False
         if fallback_keys is not None:
             if not state.has(hit_character.KEY_ITEM, player, fallback_keys):
                 return False
@@ -509,9 +549,11 @@ def install(world, check, location, route_tests):
                            for name in players)
                    for entry, test, players, need in legs)
     location.access_rule = rule
+    joined = logic_terms.TRUE if joins is None else logic_terms.Has(joins, 1, player)
     guest = (logic_terms.Has(hit_character.KEY_ITEM, fallback_keys, player) if fallback_keys is not None
-             else alternatives(logic_terms.Ref(trigger, player) for trigger in triggers) if triggers
-             else logic_terms.TRUE)
+             else alternatives(logic_terms.Ref(trigger, player) for trigger in triggers) if triggers else joined)
+    if triggers and joins is not None:
+        guest = logic_terms.And(joined, guest)
     ordinary = logic_terms.And(guest, alternatives(leg_terms))
     def boss_path(region):
         term = (logic_terms.ReachRegion(world, region) if region not in masked
@@ -520,7 +562,7 @@ def install(world, check, location, route_tests):
     paths = [ordinary] + [boss_path(region) for region in boss]
     term = alternatives(paths)
     if weapons:
-        term = logic_terms.And(logic_terms.HasAny(hit_character.HIT_METHOD_ITEMS, player), term)
+        term = logic_terms.And(logic_terms.HasAny(methods, player), term)
     logic_terms.set_term(location, logic_terms.SerializedRule(rule, term))
 
 

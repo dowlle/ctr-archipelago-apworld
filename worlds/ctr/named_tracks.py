@@ -181,6 +181,8 @@ RESERVED_ID_RANGES: Tuple[Tuple[int, int, str], ...] = (
     (35026300, 35026587, "retail loose Wumpa Fruit"),
     (35029000, 35029887, "retail weapon and Wumpa crates"),
     (37200000, 38479999, "named-track sanity, 128 codes per block"),
+    (35150000, 35191023, "custom racer items and Hit checks, 16 codes per racer"),
+    (35195000, 35195063, "custom skin items"),
 )
 for _first, _last, _label in RESERVED_ID_RANGES:
     for _lo, _hi in (NAMED_LOCATION_RANGE, NAMED_ITEM_RANGE, ORIGIN_ITEM_RANGE):

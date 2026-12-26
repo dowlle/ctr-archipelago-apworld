@@ -1,0 +1,18 @@
+# A championship on every pad. Individual legs use short races.
+name: Player
+game: Crash Team Racing
+Crash Team Racing:
+  accessibility: full
+  death_link: "off"
+  oxide_goal: any_percent
+  cup_count: 27
+  crystal_challenge_count: 0
+  cup_tracks: random_no_repeats
+  cup_track_variety: prefer_unique
+  one_lap_cups: true
+  cup_sweep_checks: true
+  item_box_count: 0
+  itemboxsanity: 0
+  wumpasanity: "off"
+  boss_opponent_shuffle: true
+  boss_track_shuffle: true

@@ -187,7 +187,7 @@ def test_legacy_off_uses_automatic_day_content():
     automatic = make_world(day_options(), seed=6).fill_slot_data()
     explicit_off = make_world(day_options(track_fill=False), seed=6).fill_slot_data()
     assert automatic == explicit_off
-    assert automatic["schema_version"] == 19
+    assert automatic["schema_version"] == 20
     package, = automatic["content_plan"]["packages"]
     assert len(track_fill.package_weapons(package)) == 27
 
@@ -220,7 +220,7 @@ def _seats_at_most_15(count):
     world, plan = plan_of(day_options(track_fill=True, item_box_count=count, itemboxsanity=50,
                                       accessibility="full"))
     wire = world.fill_slot_data()
-    assert wire["schema_version"] == wire["ctr_options"]["schema_version"] == track_fill.SCHEMA
+    assert wire["schema_version"] == wire["ctr_options"]["schema_version"] == 20
     package, = plan["packages"]
     assert track_fill.FEATURE in plan["required_features"]
     assert package["capabilities"]["weapon_crates"] == 0, "the measured LEV count is unchanged"

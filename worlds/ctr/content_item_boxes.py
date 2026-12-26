@@ -62,7 +62,7 @@ import json
 
 from Options import OptionError
 
-from . import box_spots, named_tracks, crate_exclusions, country_speedway, destinations, green_hill_raceway, royal_raceway, toasty_terrace, track_fill, track_rulings
+from . import boost_tree, box_spots, named_tracks, crate_exclusions, country_speedway, destinations, green_hill_raceway, royal_raceway, toasty_terrace, track_fill, track_rulings
 from .custom_fallback_families import CUSTOM_ITEM_BOX_CLASS
 from .item_boxes import BOX_RULES, ITEM_BOX_CLASS, PLACED_COUNTS, SK_REQUIRED_TIER, SLOTS_PER_TRACK
 
@@ -235,16 +235,17 @@ def add_spot_sets(record, tracks, package_by_id, seed, player, blue_fire=False, 
                   boost_on=False):
     """Put `spot_sets` into a record from settings(): the pick of every track
     in `tracks` that has a spot file. Draws nothing from the world's random
-    stream (box_spots.pick). `blue_fire` is the capability record's
-    boost_blue_fire: only then do blue_fire spots join a pool. `logic_difficulty`
+    stream (box_spots.pick). `blue_fire` is the seed's Blue
+    Fire setting: blue_fire spots join a pool where its track can have Blue Fire. `logic_difficulty`
     is the capability record's: a `rule_of` spot reads its crate ruling with it."""
     if not record:
         return record
     sets = []
     for track in tracks:
         package = package_by_id.get(track.get("package_id"))
+        fire = boost_tree.fire_rank(blue_fire, boost_tree.super_pads(track, package))
         found = box_spots.spot_set(track, package, record["shortcut_knowledge"], seed, player,
-                                   spot_cap(track, package, record), blue_fire, logic_difficulty,
+                                   spot_cap(track, package, record), fire, logic_difficulty,
                                    boost_on=boost_on, shared_relic="relic" in track.get("modes", ()))
         if found is not None:
             sets.append(dict(track_id=track["id"], **found))
@@ -460,7 +461,8 @@ def check_spot_sets(record, tracks, packages, *, restoring=False, carried=False,
                 entry = box_spots.check_spot_set(track, package, record["shortcut_knowledge"],
                                                 {k: v for k, v in sets[track_id].items() if k != "track_id"},
                                                 spot_cap(track, package, record), compare_digest=not restoring,
-                                                blue_fire=blue_fire, logic_difficulty=logic_difficulty, boost_on=boost_on,
+                                                blue_fire=boost_tree.fire_rank(blue_fire, boost_tree.super_pads(track, package)),
+                                                logic_difficulty=logic_difficulty, boost_on=boost_on,
                                                 shared_relic=use_shared_pool and "relic" in track.get("modes", ()))
             except box_spots.SpotFileError as exc:
                 error(str(exc))
@@ -596,18 +598,17 @@ def box_terms(track, slot, capability, package=None, record=None):
     on. A spot box takes its spot's fields."""
     from .content_capability import finish_boost
     capability = capability or {}
-    boost_on = bool(capability.get("boost_mode"))
+    boost_on = boost_tree.ranked(capability)
+    fire = boost_tree.track_fire(capability, track, package)
     stats_on = bool(capability.get("stats_mode"))
     found = spot_entry(track, record, package)
     if found is not None:
         spot = box_spots.spots_by_number(found[1])[slot]
-        rank = (box_spots.spot_rank(spot, package, bool(capability.get("boost_blue_fire")),
-                                    capability.get("logic_difficulty", 2)) if boost_on else 0)
+        rank = (box_spots.spot_rank(spot, package, fire, capability.get("logic_difficulty", 2)) if boost_on else 0)
         relic = box_spots.relic_package(package) if "relic" in track.get("modes", ()) else None
         if boost_on and relic is not None:
-            rank = max(rank, box_spots.spot_rank(spot, relic, bool(capability.get("boost_blue_fire")),
-                                                 capability.get("logic_difficulty", 2)))
-        if spot.get(box_spots.MASK_BOOST_KEY) and not capability.get("boost_blue_fire"):
+            rank = max(rank, box_spots.spot_rank(spot, relic, fire, capability.get("logic_difficulty", 2)))
+        if spot.get(box_spots.MASK_BOOST_KEY) and not fire:
             rank = 0
         if (rank and track_rulings.scoped_version() >= track_rulings.ARABIAN_BOOST_VERSION
                 and found[1]["doc"]["track"].get("track_key") == ARABIAN_DAY

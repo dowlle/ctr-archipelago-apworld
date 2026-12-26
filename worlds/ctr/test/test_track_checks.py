@@ -52,7 +52,8 @@ def refused(plan):
 
 class TestOffKeepsTheWire(unittest.TestCase):
     def test_no_family_means_no_record_and_no_feature(self):
-        world = make_world(check_options(rungs=False), seed=3)
+        # Keep equal supplies and race counts to exercise the old wire shape.
+        world = make_world(check_options(rungs=False, custom=[]), seed=3)
         plan = world.ctr_content_plan
         self.assertNotIn("track_checks", plan)
         self.assertFalse({content_plan.PODIUM_FEATURE, content_plan.WUMPA_FEATURE,
@@ -60,7 +61,7 @@ class TestOffKeepsTheWire(unittest.TestCase):
         self.assertEqual({c["kind"] for c in plan["checks"]}, {"trophy", "ctr", "relic"})
 
     def test_podium_toggle_on_with_no_sub_rung_is_off(self):
-        options = check_options()
+        options = check_options(custom=[])
         options.update(podium_finish_rungs=False, podium_held_rungs=False)
         self.assertNotIn("track_checks", make_world(options, seed=3).ctr_content_plan)
 
