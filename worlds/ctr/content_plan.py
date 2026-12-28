@@ -1490,6 +1490,13 @@ def _draw_fitting(world):
             except OptionError:
                 continue
             found, need = content_opening.fit(world, plan)
+            # A different layout can score well after a single item but
+            # fail the starting minimum before AP gets to place it.
+            if ((found > room or found >= need) and not plan.get("fixed_items", {}).get("keys")
+                    and content_opening.has_starting_opener(world)):
+                reach = content_opening.plan_reach(world, plan)
+                if reach.starting_breadth() < sphere0_guard.MIN_STARTING_CHECKS or not reach.room(()):
+                    continue
             if found > room:
                 room, best_state, best_estimate, best_gates = found, state, False, gates
             if found >= need:

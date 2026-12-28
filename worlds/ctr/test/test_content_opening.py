@@ -590,7 +590,29 @@ class TestRedraw(unittest.TestCase):
         self.assertFalse(reach.tight_first_win({"Key": 4}, 5))  # win already reachable
         opened[()] = {1, 2}
         reach.plan["global_checks"] = {}
-        self.assertFalse(reach.tight_first_win({"Key": 4}, 5))
+        opened[("Key", "Key")] = opened[("Key",)]
+        self.assertTrue(reach.tight_first_win({"Key": 4}, 5))
+        # Without the weapon, a single Key leaves two spots free.
+        self.assertFalse(reach.tight_first_win({"Key": 4}, 2))
+
+    def test_two_early_tokens_can_spend_both_starting_spots(self):
+        # content-plan-132, seed 326. The early pass opens a Crystal
+        # Challenge with two tokens. Its second new check is auxiliary.
+        reach = object.__new__(content_opening.PlanReach)
+        reach.plan = {"checks": [{"location": 3, "kind": "crystal"}]}
+        reach.checks = [(code, True, None, ()) for code in range(1, 8)]
+        reach._held = lambda held: held
+        token = "Green CTR Token"
+        opened = {(): {1, 2}, (token,): {1, 2}, (token, token): {1, 2, 3, 4}}
+        reach._sweep = opened.__getitem__
+        self.assertTrue(reach.tight_first_win({token: 2}, 5))
+        opened[("Key",)] = {1, 2}
+        opened[(token, token, "Key")] = set(range(1, 9))
+        reach.checks.append((8, True, None, ()))
+        self.assertFalse(reach.tight_first_win({token: 2, "Key": 1}, 5))
+        self.assertFalse(reach.tight_first_win({token: 1}, 5))
+        opened[(token, token)].update({5, 6, 7})
+        self.assertFalse(reach.tight_first_win({token: 2}, 5))
 
     def test_a_plan_that_fits_takes_no_further_draw(self):
         calls = []
@@ -609,6 +631,47 @@ class TestRedraw(unittest.TestCase):
         with mock.patch.object(content_opening, "fit", lambda _world, _plan: next(answers)):
             make_world({}, seed=1, stop_before="pre_fill")
         self.assertIsNone(next(answers, None))
+
+    def test_redraw_does_not_replace_a_tight_start_with_a_single_check(self):
+        # content-plan-132, seed 511. The next layout can reach the target
+        # after a Key, but has only one starting check before AP's fill.
+        # The first draw determines the starting assistance. Check the
+        # alternative layouts only once that assistance has been assigned.
+        answers = iter([(5, 5), (3, 5), (5, 5), (2, 2), (5, 5)])
+        with mock.patch.object(sphere0_guard, "start_opener", return_value=(("Progressive Boost",), 2)), \
+                mock.patch.object(content_opening, "fit", lambda _world, _plan: next(answers)), \
+                mock.patch.object(content_opening.PlanReach, "starting_breadth", side_effect=[1, 1, 2]):
+            make_world(dict(progressive_boost="shared_global"), seed=1, stop_before="pre_fill")
+        self.assertIsNone(next(answers, None))
+
+    def test_redraw_breadth_excludes_shop_and_pinned_checks(self):
+        world = make_world(dict(shuffle_keys=False, wumpa_shop_slots=2), seed=1, stop_before="pre_fill")
+        plan = world.ctr_content_plan
+        reach = content_opening.plan_reach(world, plan)
+        shop = reach.shop_checks[0][0]
+        pin = next(iter(reach.pins))
+        empty = [code for code, spot, floor, _ in reach.checks if spot and floor is None]
+        with mock.patch.object(reach, "_sweep", return_value={shop, pin, empty[0]}):
+            self.assertEqual(reach.starting_breadth(), 1)
+
+    def test_redraw_needs_a_progression_spot_even_when_broad_enough(self):
+        first, excluded, valid = ({"fixed_items": {}} for _ in range(3))
+        with mock.patch.object(content_plan, "draw_plan", side_effect=[first, excluded, valid]), \
+                mock.patch.object(content_opening, "fit", side_effect=[(1, 5), (5, 5), (5, 5)]), \
+                mock.patch.object(content_opening, "has_starting_opener", return_value=True), \
+                mock.patch.object(content_opening, "plan_reach") as reach:
+            reach.return_value.starting_breadth.return_value = 2
+            reach.return_value.room.side_effect = [0, 1]
+            self.assertIs(content_plan._draw_fitting(mock.Mock()), valid)
+
+    def test_fixed_key_draw_does_not_use_crystal_redraw_guard(self):
+        first, best = ({"fixed_items": {"keys": True}} for _ in range(2))
+        with mock.patch.object(content_plan, "draw_plan", side_effect=[first, best]), \
+                mock.patch.object(content_opening, "fit", side_effect=[(1, 5), (5, 5)]), \
+                mock.patch.object(content_opening, "has_starting_opener", return_value=True), \
+                mock.patch.object(content_opening, "plan_reach") as reach:
+            self.assertIs(content_plan._draw_fitting(mock.Mock()), best)
+            reach.assert_not_called()
 
     def test_the_best_draw_stands(self):
         draws = []
