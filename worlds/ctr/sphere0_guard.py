@@ -588,8 +588,18 @@ def _lock(world, chosen):
 
 
 def _first_key_tight(world, state, items):
-    """Do the checks in front of a fixed first Key leave too few to spare, with
-    `items` seated? Everything else held, the Key's own opening excluded."""
+    """Does the path use the last check at a gate or leave too few before the first Key?"""
+    # A path can use the last reachable check before an intermediate gate
+    # opens. Giving the probe every upgrade hides that bottleneck. Check the
+    # actual path immediately before it could run out of places. Reachability
+    # only grows, so we can skip ahead to the next possible exhaustion point.
+    capacity = len(_room(world, state))
+    while 0 < capacity <= len(items):
+        before = _collect(world, state, items[:capacity - 1])
+        available = len(_room(world, before))
+        if available <= capacity:
+            return True
+        capacity = available
     mw = world.multiworld
     probe = state.copy()
     for item in mw.itempool:
@@ -969,6 +979,13 @@ def bootstrap_start(world) -> None:
     if len(_open_empty(world, state)) >= target:
         if world.ctr_content_plan.get("fixed_items", {}).get("keys"):
             _seat_first_win(world, state)
+            # AP's early pass cannot see checks opened by locked items.
+            # In solo, if the reservation used every starting check, let
+            # Itemsanity's weapon go through the ordinary fill instead.
+            if mw.players == 1 and mw.early_items.get(player) and not _room(world, base):
+                from .itemsanity import WEAPONS
+                for weapon in WEAPONS:
+                    mw.early_items[player].pop(weapon, None)
         return
     # A player's non_local_items stay out of their own start.
     non_local = set(world.options.non_local_items.value)

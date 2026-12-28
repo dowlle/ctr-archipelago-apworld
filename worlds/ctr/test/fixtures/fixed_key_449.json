@@ -1,0 +1,174 @@
+{
+  "allow_chaos": 1,
+  "boss_attack_assignment": 1,
+  "boss_attack_intensity": 2,
+  "boss_cups": 2,
+  "boss_loss_easing": 0,
+  "boss_track_shuffle": 1,
+  "character_unlocks": 0,
+  "cortex_vortex_track": 1,
+  "crystal_arenas": [
+    "Nitro Court",
+    "Rampage Ruins",
+    "Rocky Road",
+    "Skull Rock"
+  ],
+  "cup_only_podium_rungs": 1,
+  "cup_sweep_checks": 1,
+  "cup_tracks": 0,
+  "custom_tracks": [
+    {
+      "author": "Lockheart",
+      "capabilities": {
+        "ai_nav": true,
+        "arcade": true,
+        "checkpoints": 35,
+        "ctr_tokens": true,
+        "relic": false,
+        "super_turbo_pads": true,
+        "time_trial": true,
+        "weapon_crates": 8,
+        "wumpa": true
+      },
+      "content_id": "baby-t-park",
+      "display_name": "Baby T Park",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 2558168,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "be161e0b11aa03505c501b7db012d830405e69e171f84633c2e24ffe9cc3cbf8"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "1a0ff56b51562292ecc30c14e7a2e6d315f641feaa00990d4242abe46434f692"
+        }
+      ],
+      "id": "package/baby-t-park/1.0.2",
+      "laps": 7,
+      "revision": "1.0.2",
+      "uuid": "2c7c7846-2ead-5b8f-a218-beca5792106e"
+    },
+    {
+      "author": "Fixture Author",
+      "capabilities": {
+        "arcade": true,
+        "ctr_tokens": false,
+        "relic": true,
+        "super_turbo_pads": true,
+        "time_trial": true,
+        "weapon_crates": 12,
+        "wumpa": false
+      },
+      "content_id": "fuzz-fixture-loop",
+      "display_name": "Fuzz Fixture Loop",
+      "evidence": [],
+      "files": [
+        {
+          "bytes": 1234567,
+          "format": "ctr-lev",
+          "format_version": 1,
+          "role": "lev",
+          "sha256": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+        },
+        {
+          "bytes": 458808,
+          "format": "ctr-vrm",
+          "format_version": 1,
+          "role": "vrm",
+          "sha256": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+        }
+      ],
+      "id": "package/fuzz-fixture-loop/1.0",
+      "laps": 3,
+      "relic_targets": {
+        "gold": 86400,
+        "platinum": 76800,
+        "sapphire": 96000
+      },
+      "revision": "1.0",
+      "uuid": "0f0e0d0c-0b0a-4908-8706-0504030201ff"
+    }
+  ],
+  "death_link": 3,
+  "death_link_send": [
+    "race_loss"
+  ],
+  "deathlink_amnesty": 12,
+  "editable_stats": 2,
+  "garage_requirements": 2,
+  "gems_required_goal": 5,
+  "goal_wumpa": 3395,
+  "hidden_mode": 1,
+  "hub_gate_requirement_level": 1,
+  "item_box_count": 5,
+  "itemboxsanity": 22,
+  "itemsanity": 1,
+  "lap_completion_checks": 1,
+  "letters_per_track": 2,
+  "lettersanity": 2,
+  "logic_difficulty": 2,
+  "max_powerslide_boosts": 2,
+  "max_race_karts": 13,
+  "one_lap_cups": 0,
+  "oxide_1_optional": 2,
+  "oxide_final_challenge_relic_count": 1,
+  "oxide_final_challenge_unlock": 4,
+  "oxide_final_format": 1,
+  "oxide_final_rivals": 1,
+  "oxide_goal": 2,
+  "pad_approach_hints": 1,
+  "pad_hints_wait_for_spoiler": 0,
+  "plando_items": [],
+  "podium_rungs": [
+    "finish_any",
+    "finish_on_podium",
+    "held_1st",
+    "held_3rd",
+    "held_5th"
+  ],
+  "progression_balancing": 20,
+  "progressive_boost": 1,
+  "progressive_powerslide": 2,
+  "progressive_starting_wumpa": 5,
+  "progressive_time_crates": 1,
+  "race_mode_order": 2,
+  "race_type_selector": 0,
+  "racer_locked_pads": 22,
+  "relic_box_cycle_behavior": 2,
+  "relic_box_cycle_interval": "10",
+  "relic_box_cycle_max_interval": "2",
+  "relic_box_cycle_min_interval": "0.5",
+  "relic_box_preset": 1,
+  "relic_perfect_checks": 1,
+  "remove_playable_oxide": 1,
+  "required_entries": [
+    "baby-t-park",
+    "fuzz-fixture-loop"
+  ],
+  "reserve_top_up": 0,
+  "reveal_pickups": 0,
+  "shop_trap_items": 3,
+  "shortcut_knowledge": 1,
+  "shuffle_gems": 0,
+  "shuffle_keys": 0,
+  "starting_character": 12,
+  "starting_stat_class": 2,
+  "team_size": 24,
+  "team_starting_stats": 1,
+  "tizi_helper": 1,
+  "track_origin_letters": 0,
+  "tracker_pad_launch": 0,
+  "trap_fill_percentage": 75,
+  "warppad_unlock_requirements": 0,
+  "wumpa_bundles": 0,
+  "wumpa_check": 2,
+  "wumpa_shop_logic_scale": 202,
+  "wumpa_shop_prices": 288,
+  "wumpa_shop_slots": 0
+}
