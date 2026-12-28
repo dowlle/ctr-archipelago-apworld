@@ -658,6 +658,22 @@ class TestExhaustedRedraws(unittest.TestCase):
 
 
 class TestSeating(unittest.TestCase):
+    def test_fixed_key_route_uses_last_check_before_relic_gate(self):
+        # pads-fixed-ut-vanilla case 449. A Trophy opens Dragon Mines.
+        # The thirteenth Sapphire Relic must fit in the last open check.
+        fixture = Path(__file__).parent / "fixtures" / "fixed_key_449.json"
+        world = make_world(json.loads(fixture.read_text()), seed=702724170, stop_before="fill")
+        mw = world.multiworld
+        self.assertTrue(sphere0_guard._base_state(world).has("Key", world.player))
+        self.assertNotIn("N. Tropy Clock", mw.early_items[world.player])
+        distribute_items_restrictive(mw)
+        self.assertTrue(any(loc.item.name == "N. Tropy Clock" for loc in mw.get_locations(world.player)))
+        state = CollectionState(mw)
+        state.sweep_for_advancements(locations=mw.get_locations(world.player))
+        self.assertTrue(mw.can_beat_game())
+        self.assertTrue(all(loc.can_reach(state) for loc in mw.get_locations(world.player)
+                            if loc.address is not None))
+
     def test_a_reservation_locks_nothing(self):
         world = make_world(dict(TIGHT), seed=2, stop_before="pre_fill")
         mw = world.multiworld
