@@ -325,6 +325,7 @@ class PlanReach:
         goal = content_bosses.goal_location(plan["bosses"]) if plan.get("bosses") else None
         shop = plan.get("wumpa_shop")
         shop_checks = {c["location"]: c for c in plan["checks"] if c["kind"] == content_wumpa.KIND}
+        self.occupied_or_shop = set(pins) | set(shop_checks) | {goal}
         gated = hub_gates.KEY in plan
         floors = {code: (content_wumpa.key_floor(shop, hub, shop_checks[code], gated),
                          content_wumpa.GATED.get(hub, "free") if gated else "free")
@@ -537,34 +538,61 @@ class PlanReach:
         """Spots open with the sorted tuple of names `held`."""
         return self._spots(self._sweep(self._held(held)))
 
-    def tight_first_win(self, pool, need):
-        """AP may spend two starting checks on a win opener and the
-        Itemsanity weapon. A lone Crystal Challenge may leave too few
-        checks for backwards fill. Search alone can miss this because it
-        budgets all starting checks for gates. As elsewhere in PlanReach,
-        don't assume a weapon use or hit is already available.
+    def starting_breadth(self):
+        """Like sphere0_breadth, count empty non-shop checks, including excluded ones."""
+        return len(self._sweep(self._held(())) - self.occupied_or_shop)
+
+    def tight_first_win(self, pool, need, *, after_opener=True):
+        """Does AP's cheapest first win leave only a narrow Crystal opening?
+
+        The ordinary search can spend starting checks on a Key even when
+        AP's early pass will use them to open a Crystal Challenge instead.
         """
         from .content_plan import win_kinds
-        if not self.plan.get("global_checks", {}).get("itemsanity"):
-            return False
+        from .sphere0_guard import FIRST_WIN_MAX_COPIES
         start = self._sweep(self._held(()))
-        reserved = 2  # one opener and one early weapon
-        if not reserved <= self._spots(start) < need + reserved:
+        spots = self._spots(start)
+        weapon = bool(self.plan.get("global_checks", {}).get("itemsanity"))
+        # Keep the first draw's original Itemsanity test. It determines
+        # which starting assistance the player receives.
+        if not after_opener and (not weapon or not 2 <= spots < need + 2):
+            return False
+        if spots >= need + FIRST_WIN_MAX_COPIES + weapon:
             return False
         wins = win_kinds(self.plan)
         if wins.keys() & start:
             return False
-        found = False
-        for name in pool:
-            opened = self._sweep(self._held((name,)))
-            reached = wins.keys() & opened
-            if reached:
+        limit = FIRST_WIN_MAX_COPIES if after_opener else 1
+        for copies in range(1, min(spots, limit) + 1):
+            options = []
+            reserved = copies + int(weapon and copies < spots)
+            for name, count in sorted(pool.items()):
+                if count < copies:
+                    continue
+                opened = self._sweep(self._held((name,) * copies))
+                reached = wins.keys() & opened
+                if not reached:
+                    continue
                 # A race can unlock the very weapon uses and hits that
                 # PlanReach omits. A Crystal Challenge cannot.
                 if any(wins[code] != "crystal" for code in reached) or self._spots(opened) - reserved >= need:
                     return False
-                found = True
-        return found
+                options.append((self._spots(opened), name))
+            if options:
+                # AP breaks equal-cost ties by most room, then alphabetically.
+                # Preserve the old one-copy Itemsanity guard. For newly
+                # covered starts, avoid a redraw if one affordable item can
+                # already restore the target after paying for the first win.
+                room, chosen = max(options, key=lambda pair: pair[0])
+                if room > reserved and not (weapon and copies == 1):
+                    for extra, count in pool.items():
+                        if count <= (copies if extra == chosen else 0):
+                            continue
+                        held = tuple(sorted((chosen,) * copies + (extra,)))
+                        if self.room(held) - reserved - 1 >= need:
+                            return False
+                return True
+        return False
 
     def encounter_reached(self, encounter, held):
         """The garage can actually be won, including its check capability."""
@@ -696,6 +724,13 @@ def plan_reach(world, plan):
     return reach
 
 
+def has_starting_opener(world):
+    """The same pool start counts whether chosen by YAML or by start_opener."""
+    from .sphere0_guard import starting_lines
+    starts = world.options.start_inventory_from_pool.value
+    return bool(starts) and any(starts.get(name, 0) for name in starting_lines(world)[:2] if name)
+
+
 def fit(world, plan):
     """(how the plan's best opening does, what fits), comparing spare spots
     first, then first-win capacity or fixed Key slack, then the slack of drawn hub
@@ -722,7 +757,7 @@ def fit(world, plan):
     if first_key is None:
         # Prefer another layout only among otherwise fitting draws. Keep
         # the original as fallback and let AP place the early items.
-        tight = room >= need and reach.tight_first_win(pool, need)
+        tight = room >= need and reach.tight_first_win(pool, need, after_opener=has_starting_opener(world))
         return with_gates((min(room, need), not tight), (need, True))
     room = room if first_key(tuple(sorted(names))) else 0
     # Vanilla garages ask a fixed table: a redraw could not change what they ask.
