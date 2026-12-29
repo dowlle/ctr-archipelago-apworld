@@ -196,26 +196,11 @@ class TestLegacyWire(unittest.TestCase):
 
 
 
-    def test_manual_rules_fill_check_reports_rules_and_cause_without_granting(self):
-        mw = build({"Roo's Tubes": rule("Trophy", 3), "Red Cup": rule("AnyGem", 2)},
-                   seed=1, steps=THROUGH_RULES + ("generate_basic",))
-        world = mw.worlds[1]
-        before = list(mw.precollected_items[1])
-
-        def dead_end(panic):
-            world._ctr_fill_failure = "Not enough locations for progression items."
-            return False
-
-        world._rollback_simulate_fill = dead_end
-        with self.assertRaises(OptionError) as ctx:
-            world._manual_rules_fill_check()
-        text = str(ctx.exception)
-        self.assertIn("Red Cup: AnyGem x 2", text)
-        self.assertIn("Roo's Tubes: Trophy x 3", text)
-        self.assertIn("Not enough locations for progression items.", text)
-        self.assertEqual(mw.precollected_items[1], before)
-        world._rollback_simulate_fill = lambda panic: True
-        world._manual_rules_fill_check()  # a green replay changes nothing
+    def test_manual_rules_do_not_run_item_placement(self):
+        from unittest import mock
+        with mock.patch("Fill.distribute_items_restrictive", side_effect=AssertionError):
+            mw = build({"Roo's Tubes": rule("Trophy", 3), "Red Cup": rule("AnyGem", 2)}, seed=1)
+        self.assertFalse(any(i.name in ("Trophy", "Key") for i in mw.precollected_items[1]))
 
     def test_too_few_starting_checks_names_the_rules(self):
         rules = {n: rule("Trophy", 5) for n in
@@ -277,54 +262,40 @@ class TestContentPlan(unittest.TestCase):
                 distribute_items_restrictive(world.multiworld)
                 self.assertTrue(world.multiworld.can_beat_game(CollectionState(world.multiworld)))
 
-    def test_content_plan_fill_dead_end_names_the_rules(self):
+    def test_unreachable_goal_names_manual_rules(self):
         world = self.world(seed=3)
+        mw = world.multiworld
+        before = list(mw.precollected_items[1])
+        mw.completion_condition[1] = lambda state: False
+        with self.assertRaisesRegex(OptionError, r"goal is unreachable.*Crash Cove: Trophy x 3"):
+            world._check_manual_reachability()
+        self.assertEqual(mw.precollected_items[1], before)
 
-        def dead_end(panic):
-            world._ctr_fill_failure = "Unplaced items: Trophy"
-            return False
+    def test_manual_accessibility_respects_minimal(self):
+        world = self.world(seed=3)
+        mw = world.multiworld
+        mw.completion_condition[1] = lambda state: True
+        loc = next(loc for loc in mw.get_locations(1) if loc.address is not None and loc.item is None)
+        loc.access_rule = lambda state: False
+        world.options.accessibility = type(world.options.accessibility).from_any("full")
+        with self.assertRaisesRegex(OptionError, "is unreachable"):
+            world._check_manual_reachability()
+        world.options.accessibility = type(world.options.accessibility).from_any("minimal")
+        world._check_manual_reachability()
 
-        world._rollback_simulate_fill = dead_end
-        with self.assertRaisesRegex(OptionError, r"Crash Cove: Trophy x 3.*Unplaced items: Trophy"):
-            world.pre_fill()
-        world._rollback_simulate_fill = lambda panic: True
-        world.pre_fill()
-        plain = make_world(profile_options(), seed=3)
-        plain._rollback_simulate_fill = dead_end
-        plain.pre_fill()  # no manual rules: the content-plan path never replays the fill
-
-    def test_fill_check_runs_in_race_mode(self):
-        # A4-8 M01: race mode swaps multiworld.random for a SystemRandom, which
-        # has no state. The fill check used to crash on getstate() with every
-        # manual rule, the documented example included.
+    def test_manual_rules_in_race_mode_use_only_one_fill(self):
+        from unittest import mock
         for seed in (3, 7):
             with self.subTest(seed=seed):
                 world = self.world(seed=seed)
-                world.multiworld.secure()
-                rules = {loc: loc.item_rule for loc in world.multiworld.get_locations()}
-                world._rollback_simulate_fill("swap")
+                mw = world.multiworld
+                mw.secure()
+                rules = {loc: loc.item_rule for loc in mw.get_locations()}
+                with mock.patch("Fill.distribute_items_restrictive", side_effect=AssertionError):
+                    world.pre_fill()
                 self.assertTrue(all(loc.item_rule is rule for loc, rule in rules.items()))
-                self.assertTrue(all(loc.item is None or loc.locked for loc in world.multiworld.get_locations()))
-                world.pre_fill()
-                distribute_items_restrictive(world.multiworld)
-                self.assertTrue(world.multiworld.can_beat_game(CollectionState(world.multiworld)))
-
-    def test_trial_fill_rollback_restores_item_rules(self):
-        # A4-8 review: Fill's accessibility step wraps item_rule on unreachable
-        # locations; the trial fill must leave every rule as it found it.
-        from unittest import mock
-        from worlds.generic.Rules import add_item_rule
-        world = self.world(seed=3)
-        world.multiworld.secure()
-        before = {loc: loc.item_rule for loc in world.multiworld.get_locations()}
-
-        def wrapping_fill(multiworld, panic):
-            for loc in multiworld.get_locations():
-                add_item_rule(loc, lambda item: False)
-
-        with mock.patch("Fill.distribute_items_restrictive", wrapping_fill):
-            world._rollback_simulate_fill("swap")
-        self.assertTrue(all(loc.item_rule is rule for loc, rule in before.items()))
+                distribute_items_restrictive(mw)
+                self.assertTrue(mw.can_beat_game(CollectionState(mw)))
 
     def test_hub_key_floor_stays_in_entrance_req(self):
         plan = self.world().ctr_content_plan
