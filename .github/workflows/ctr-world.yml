@@ -402,6 +402,11 @@ jobs:
           if [[ "$CHECK_META" != track-fill ]]; then
             python3 ../world-src/.github/fuzz/apply-overlay.py ci_meta.yaml ../world-src/.github/fuzz/overlays/relic-boxes.yaml
           fi
+          # The tracker hook already records this before generation.
+          if [ "$CHECK_HOOK" != "hooks.ctr_ut_hook:Hook" ]; then
+            cp ../world-src/.github/fuzz/ctr_seed_hook.py hooks/ctr_seed_hook.py
+            extra_args+=(--hook hooks.ctr_seed_hook:Hook)
+          fi
           uv run python fuzz.py -j 2 -g ctr -r "$CHECK_RUNS" -n 1 -t 120 "${extra_args[@]}" | tee fuzz.log
           if [ "$CHECK_META" = "content-plan" ] || [ "$CHECK_META" = "content-plan-cups" ] || [ "$CHECK_META" = "content-plan-bosses" ] || [ "$CHECK_META" = "content-plan-full" ] || [ "$CHECK_META" = "content-plan-vanilla" ] || [ "$CHECK_META" = "content-plan-132" ] || [ "$CHECK_META" = "track-fill" ] || [[ "$CHECK_META" == gem-cups-* ]] || [[ "$CHECK_META" == pads-* ]]; then
             # A refused option set is "ignored", not a failure. If the meta file
@@ -428,17 +433,17 @@ jobs:
             echo "::error title=CTR fuzz failure::arm=${CHECK_NAME} canonical generation, seed 0"
             exit 0
           fi
-          # The pinned fuzzer draws a random Archipelago seed and does not log
-          # it, so a failure is named by its run number, its YAML in the
-          # fuzz-failure artifact and its last error line.
+          # A worker may stop before the seed hook runs. Keep the case number
+          # and YAML names even when the generator seed is unavailable.
           n=0
           for log in fuzz_output/error/*/*/*.log fuzz_output/timeout/*/*/*.log; do
             kind="$(basename "$(dirname "$(dirname "$(dirname "$log")")")")"
             run="$(basename "$log" .log)"
+            seed="$(sed -nE 's/^CTR reproduction seed: ([0-9]+)$/\1/p' "$log" | head -1)"
             yamls="$(cd "$(dirname "$log")" && ls -- *.yaml 2>/dev/null | tr '\n' ' ')"
             err="$(grep -E '^[A-Za-z_][A-Za-z0-9_.]*(Error|Exception)(:|$)' "$log" | tail -1 | cut -c1-200 || true)"
             if [ "$kind" = timeout ]; then err="timed out"; fi
-            echo "::error title=CTR fuzz failure::arm=${CHECK_NAME} ${kind} run=${run} yaml=${yamls% } ${err:-no error line}"
+            echo "::error title=CTR fuzz failure::arm=${CHECK_NAME} ${kind} run=${run} seed=${seed:-unknown} yaml=${yamls% } ${err:-no error line}"
             n=$((n + 1))
             # GitHub keeps 10 error annotations per step.
             if [ "$n" -ge 9 ]; then break; fi

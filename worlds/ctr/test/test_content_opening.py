@@ -789,6 +789,49 @@ class TestSeating(unittest.TestCase):
 
 
 class TestFillRegression(unittest.TestCase):
+    def crystal_start(self):
+        # Local seed 1252 using case 461's rolled options and the shared catalogue.
+        fixtures = Path(__file__).parent / "fixtures"
+        options = json.loads((fixtures / "crystal_opening_461.json").read_text())
+        catalogue = json.loads((fixtures / "row13_auxiliary_start_132.json").read_text())
+        options["custom_tracks"] = catalogue["options"]["custom_tracks"]
+        world = make_world(options, seed=1252, stop_before="pre_fill")
+        with mock.patch.object(sphere0_guard, "rescue_crystal_opening"):
+            call_all(world.multiworld, "pre_fill")
+        self.assertEqual(world._ctr_first_win_early, ("Blue CTR Token", 2))
+        return world
+
+    def test_crystal_start_leaves_a_route_past_skull_rock(self):
+        world = self.crystal_start()
+        mw = world.multiworld
+        initial = mw.random.getstate()
+        self.assertEqual(mw.local_early_items[1], {
+            "Progressive Boost": 1, "Progressive Powerslide (Polar)": 1, "Blue CTR Token": 2})
+        with mock.patch("Fill.distribute_items_restrictive", side_effect=AssertionError):
+            sphere0_guard.rescue_crystal_opening(world)
+        self.assertEqual(mw.random.getstate(), initial)
+        self.assertFalse(mw.precollected_items[1])
+        self.assertEqual(mw.local_early_items[1], {"Progressive Boost": 1, "Blue CTR Token": 2, "Key": 1})
+        early = sphere0_guard._early_spots(world)
+        self.assertEqual(len(early), 4)
+        distribute_items_restrictive(mw)
+        self.assertCountEqual([loc.item.name for loc in early],
+                              ["Blue CTR Token", "Blue CTR Token", "Progressive Boost", "Key"])
+        self.assertTrue(mw.can_beat_game())
+        self.assertTrue(mw.fulfills_accessibility())
+
+    def test_crystal_start_preserves_marks_without_a_route(self):
+        world = self.crystal_start()
+        mw = world.multiworld
+        marks = dict(mw.local_early_items[1])
+        with mock.patch.object(sphere0_guard, "plan_opening", return_value=([], 1)):
+            sphere0_guard.rescue_crystal_opening(world)
+        self.assertEqual(mw.local_early_items[1], marks)
+        with mock.patch.object(sphere0_guard, "plan_opening", side_effect=AssertionError):
+            mw.early_items[1] = {"Key": 1}
+            sphere0_guard.rescue_crystal_opening(world)
+        self.assertEqual(mw.local_early_items[1], marks)
+
     def test_seed_445_narrow_start_keeps_key_and_seats_boost_past_target(self):
         world = self.fixture_world("row13_pooled_key_regression_445.yaml", 445, "pre_fill", legacy_opening)
         state = sphere0_guard._base_state(world)

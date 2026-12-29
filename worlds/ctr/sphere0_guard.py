@@ -908,7 +908,7 @@ def _unlock(world, placed):
         item.location = None
 
 
-def plan_opening(world, state, target, non_local, reach=None, condition=None):
+def plan_opening(world, state, target, non_local, reach=None, condition=None, reserved=()):
     """(items to seat, spots they leave) of the best opening on the real rules. With
     `reach`, an item name, the opening has to hold it, on a fixed check or in `held`.
     `condition`, when supplied, must hold on the same resulting real-rule state."""
@@ -917,7 +917,10 @@ def plan_opening(world, state, target, non_local, reach=None, condition=None):
     plan = world.ctr_content_plan
     gates = content_opening.gate_names(plan, ITEM_BY_CODE, starting_lines(world)[:2])
     pool, spare = {}, {}
+    taken = {id(item) for item in reserved}
     for item in mw.itempool:
+        if id(item) in taken:
+            continue
         if _own_item(world, item) and item.advancement and item.location is None and item.name not in non_local:
             (pool if item.name in gates else spare).setdefault(item.name, []).append(item)
     bundles = content_opening.letter_bundles(plan, {name: len(copies) for name, copies in spare.items()})
@@ -945,12 +948,79 @@ def plan_opening(world, state, target, non_local, reach=None, condition=None):
             return (not reach or probe.has(reach, player)) and (condition is None or condition(probe))
 
     names, room = content_opening.search({name: len(copies) for name, copies in pool.items()},
-                                         lambda held: len(_room(world, after(held))), target,
+                                         lambda held: len(_room(world, after(held))) - len(reserved), target,
                                          reached,
                                          bundles=bundles,
                                          goals=(("Key",),) if reach == "Key" and pool.get("Key") else (),
                                          groups_with_singles=condition is not None)
     return held_items(names), room
+
+
+def rescue_crystal_opening(world):
+    """Reserve room to progress beyond a narrow Crystal Challenge opening."""
+    from collections import Counter
+    from .content_plan import win_kinds
+    mw, player = world.multiworld, world.player
+    win = getattr(world, "_ctr_first_win_early", None)
+    if (not win or mw.groups or mw.algorithm != "balanced"
+            or mw.early_items.get(player) or world.options.non_local_items.value):
+        return
+    spots = _early_spots(world)
+    if len(spots) >= bootstrap_target(world):
+        return
+    start = _base_state(world)
+    marks = mw.local_early_items[player].copy()
+    pool = [item for item in mw.itempool if item.player == player and item.advancement and item.location is None]
+
+    def held(request):
+        left = Counter(request)
+        items = []
+        for item in pool:
+            if left[item.name]:
+                items.append(item)
+                left[item.name] -= 1
+        return items
+
+    reserved = held(marks)
+    if len(reserved) != sum(marks.values()):
+        return
+    state = _collect(world, start, reserved)
+    if len(_room(world, state)) - len(reserved) >= content_opening.FIT_ROOM + FIRST_WIN_MAX_COPIES:
+        return
+    kinds = win_kinds(world.ctr_content_plan)
+    if {kinds[loc.address] for loc in mw.get_locations(player)
+            if loc.address in kinds and loc.can_reach(state)} != {"crystal"}:
+        return
+    # Keep both driving marks if possible. The first boost and first win
+    # always stay. Nothing is granted to the player or locked on a check.
+    slide = starting_lines(world)[1]
+    alternatives = [marks]
+    if slide in marks and slide not in (win[0], starting_boost_item(world)):
+        alternatives.append({k: v for k, v in marks.items() if k != slide})
+    for keep in alternatives:
+        reserved = held(keep)
+        free = len(spots) - len(reserved)
+        if free <= 0:
+            continue
+        state = _collect(world, start, reserved)
+        path, room = plan_opening(world, state, bootstrap_target(world), set(), reserved=reserved)
+        if not path or room < content_opening.FIT_ROOM:
+            continue
+        candidate = Counter(keep)
+        for item in path[:free]:
+            if candidate[item.name] >= FIRST_WIN_MAX_COPIES:
+                break
+            candidate[item.name] += 1
+        if candidate == keep:
+            continue
+        if keep == marks and len(alternatives) == 2:
+            # Do not spend the last empty spot on half of a multi-item gate
+            # when both pieces could fit by deferring the slide mark.
+            gained = len(_room(world, _collect(world, start, held(candidate)))) - len(_room(world, state))
+            if gained <= 0 and len(path) > free:
+                continue
+        mw.local_early_items[player] = dict(candidate)
+        return
 
 
 def bootstrap_start(world) -> None:

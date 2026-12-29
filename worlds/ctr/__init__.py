@@ -1,5 +1,3 @@
-import logging
-import time
 from typing import ClassVar, Dict, List
 
 from BaseClasses import MultiWorld, Item, Tutorial, ItemClassification
@@ -280,7 +278,7 @@ class ctrAPWorld(World):
         """Item links and plando have run (#133 PR 4f): audit the created copies
         and pay for explicit plando items with this world's filler, then open a
         narrow start (sphere0_guard.bootstrap_start, pad_relief.relieve). Solo
-        seeds with manual warp pad rules get a fill check, so a dead end names the rules."""
+        seeds with manual warp pad rules also check reachability with the full pool."""
         # Universal Tracker (issue #29): under a fake generation there is no real
         # fill to protect. Reachability is fixed by the rules reconstructed from
         # slot_data, and the server supplies the real item placements.
@@ -298,117 +296,29 @@ class ctrAPWorld(World):
         # (ruling 2026-12-26).
         from . import pad_relief
         pad_relief.relieve(self)
-        # Independent supply never uses automatic progression starts. Manual
-        # pad rules still get the solo fill check, so a dead end names them.
-        if warp_pad_rules.fixed(self) and len(self.multiworld.worlds) == 1:
-            started = time.perf_counter()
-            try:
-                self._manual_rules_fill_check()
-            finally:
-                logging.getLogger(__name__).debug("CTR manual pad fill check took %.1f ms",
-                                                  (time.perf_counter() - started) * 1000)
+        if not warp_pad_rules.fixed(self):
+            sphere0_guard.rescue_crystal_opening(self)
+        elif len(self.multiworld.worlds) == 1:
+            self._check_manual_reachability()
 
-    def _manual_rules_fill_check(self) -> None:
-        """Solo seeds with manual warp pad rules: replay the upcoming fill and,
-        if it dead-ends, refuse with the fixed rules and the fill's own cause.
-        Grants no item, relaxes no rule. A green replay changes nothing."""
-        try:
-            from settings import get_settings
-            panic = get_settings().generator.panic_method
-        except Exception:
-            panic = "swap"
-        self._ctr_fill_failure = ""
-        if self._rollback_simulate_fill(panic) is True:
+    def _check_manual_reachability(self) -> None:
+        """Reject impossible manual gates without performing item placement."""
+        mw = self.multiworld
+        state = mw.get_all_state()
+        problem = None
+        if not mw.has_beaten_game(state, self.player):
+            problem = "the goal"
+        elif self.options.accessibility == "full":
+            problem = next((loc.name for loc in mw.get_locations(self.player)
+                            if loc.address is not None and not loc.can_reach(state)), None)
+        if problem is None:
             return
         rules = ", ".join(
             f"{pad}: {warp_pad_rules.describe(rule)}"
             for pad, rule in sorted(warp_pad_rules.fixed(self).items()))
         raise OptionError(
-            f"CTR warp_pad_rules: the item fill cannot place everything with "
-            f"your manual rules ({rules}). Cause: "
-            f"{self._ctr_fill_failure or 'not every location can be reached'} "
-            f"Loosen a rule, change its count, or move it to a pad that opens "
-            f"later.")
-
-    # -- fill simulation machinery (manual warp pad rules fill check) --
-    #
-    # distribute_items_restrictive mutates exactly: location placements
-    # (location.item / item.location / location.locked, incl. lock_later),
-    # multiworld.random (shuffles), and -- only under panic_method=
-    # 'start_inventory' -- precollected_items + state (push_precollected).
-    # It never reassigns multiworld.itempool or early_items (it works on
-    # sorted local copies), but both are snapshotted anyway as cheap insurance.
-    # Its accessibility step also wraps location.item_rule on unreachable
-    # locations (inaccessible_location_rules), so item rules are restored too.
-
-    def _fill_snapshot(self) -> dict:
-        mw = self.multiworld
-        # Race mode (`--race`, host.yaml `race: 1`) makes multiworld.random a
-        # SystemRandom, which has no state to save (A4-8 M01). Its draws are not
-        # reproducible anyway, so there is nothing to restore: the check still
-        # runs, but a green replay no longer promises the same real fill.
-        try:
-            rng = mw.random.getstate()
-        except NotImplementedError:
-            rng = None
-        return {
-            "rng": rng,
-            "state": mw.state.copy(),
-            "early": {p: dict(d) for p, d in mw.early_items.items()},
-            "local_early": {p: dict(d) for p, d in mw.local_early_items.items()},
-            "precollected_len": {p: len(v) for p, v in mw.precollected_items.items()},
-            "placements": [(loc, loc.item, loc.locked) for loc in mw.get_locations()],
-            # inaccessible_location_rules (Fill.py) wraps item_rule on
-            # locations the trial finds unreachable (A4-8 review).
-            "item_rules": [(loc, loc.item_rule) for loc in mw.get_locations()],
-            "itempool": list(mw.itempool),
-        }
-
-    def _fill_rollback(self, snap: dict) -> None:
-        mw = self.multiworld
-        for loc, item, locked in snap["placements"]:
-            if loc.item is not None and loc.item is not item:
-                loc.item.location = None
-            loc.item = item
-            loc.locked = locked
-            if item is not None:
-                item.location = loc
-        for loc, rule in snap["item_rules"]:
-            loc.item_rule = rule
-        mw.itempool[:] = snap["itempool"]
-        for p, ln in snap["precollected_len"].items():
-            del mw.precollected_items[p][ln:]
-        mw.early_items.clear()
-        for p, d in snap["early"].items():
-            mw.early_items[p] = dict(d)
-        mw.local_early_items.clear()
-        for p, d in snap["local_early"].items():
-            mw.local_early_items[p] = dict(d)
-        mw.state = snap["state"]
-        if snap["rng"] is not None:
-            mw.random.setstate(snap["rng"])
-
-    def _rollback_simulate_fill(self, panic: str) -> bool:
-        """Run the REAL upcoming fill on the REAL multiworld, then roll every
-        mutation back. True = the fill goes green (and, since the RNG state is
-        restored, the real fill will replay it identically; in race mode the
-        RNG has no state, so the real fill draws again)."""
-        from Fill import distribute_items_restrictive as _dist, FillError as _FE
-        snap = self._fill_snapshot()
-        prev_disable = logging.root.manager.disable
-        logging.disable(logging.ERROR)  # sim log noise would read as real-fill output
-        try:
-            try:
-                _dist(self.multiworld, panic)
-                # Main.py's output step also runs the accessibility check;
-                # green means both pass (fuzz 32541 filled but failed it).
-                return bool(self.multiworld.fulfills_accessibility())
-            except _FE as exc:
-                self._ctr_fill_failure = " ".join(str(exc).split())[:600]
-                return False
-        finally:
-            self._fill_rollback(snap)
-            logging.disable(prev_disable)
+            f"CTR warp_pad_rules: {problem} is unreachable even with the whole item pool. "
+            f"Manual rules ({rules}). Loosen a rule, change its count, or move it to a later pad.")
 
     # --- Item creation ---
 
