@@ -301,6 +301,23 @@ class ctrAPWorld(World):
         elif len(self.multiworld.worlds) == 1:
             self._check_manual_reachability()
 
+    def fill_hook(self, progitempool, usefulitempool, filleritempool, fill_locations) -> None:
+        """Have AP's fill place this slot's Relics before its other
+        progression. The fill takes items from the end of progitempool and
+        counts every item still waiting as held, so what is left for last has
+        to fit on the checks open near the start. Gates ask for Relics by the
+        dozen and one Relic opens nothing; left among the last items they fill
+        those checks, and the items that widen the start (Boost, Powerslide, a
+        weapon, a Key) have no check left. Trophies and CTR Tokens keep their
+        places: one of them can be what opens the start. Only the order within
+        this slot's own places changes: no item, rule or placement is fixed
+        here, and other slots keep their places."""
+        places = [i for i, item in enumerate(progitempool) if item.player == self.player]
+        # Stable, and True sorts last: the end of the pool is placed first.
+        ordered = sorted((progitempool[i] for i in places), key=lambda item: item.name in warp_pad_rules.RELICS)
+        for i, item in zip(places, ordered):
+            progitempool[i] = item
+
     def _check_manual_reachability(self) -> None:
         """Reject impossible manual gates without performing item placement."""
         mw = self.multiworld

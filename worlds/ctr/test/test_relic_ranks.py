@@ -58,6 +58,26 @@ class RelicTrial(unittest.TestCase):
         self.assertFalse(relic_ranks.adverse([-1] * 21))
         self.assertTrue(relic_ranks.adverse([1] + [0] * 20))
 
+    def test_inherited_penalties(self):
+        # All crates could be 3s, but never more than 100% of the layout.
+        for last in (1, 2, 3):
+            for delta in (-1, 0, 1):
+                weights = [-1] * 21
+                weights[11 + last:14] = [0] * (3 - last)
+                weights[0] = 10 * last + delta
+                self.assertEqual(relic_ranks.adverse(weights), delta >= 0)
+                weights[20] = 2
+                self.assertFalse(relic_ranks.adverse(weights))
+
+    def test_inherited_penalties_in_plan(self):
+        for penalty in (0, 29, 30, 1000):
+            w = first_world(cap_options(loop_pads=False, difficulty="hard", relic_perfect_checks=True,
+                                        relic_box_preset="track_balanced", relic_box_weights={-10: penalty}))
+            for kind, award in (("relic", "sapphire"), ("relic", "gold"), ("perfect", "perfect")):
+                check = check_of(w.ctr_content_plan, LOOP, kind, award)
+                self.assertEqual(LOCATION_BY_CODE[check["location"]] in w.options.exclude_locations.value,
+                                 kind == "relic" and penalty >= 30, (award, penalty))
+
     def test_custom(self):
         w = first_world(cap_options(stats="shared_global", loop_pads=False, relic_perfect_checks=True))
         plan = w.ctr_content_plan

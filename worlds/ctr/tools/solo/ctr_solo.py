@@ -2606,6 +2606,39 @@ def room_file_path(room: str, meta: dict) -> str:
     return path
 
 
+async def _start_local_server(ports, start, *, windows):
+    """Keep the loopback socket bound from port selection through WebSocket startup."""
+    first, last = ports
+    fallback = windows and ports == (PORT_FIRST, PORT_LAST)
+    candidates = list(range(first, last + 1))
+    if fallback:
+        # Windows can refuse the entire preferred range without a visible listener.
+        candidates.append(0)
+    for candidate in candidates:
+        if candidate and port_answers(candidate):
+            continue
+        sock = _listen_socket(candidate)
+        if sock is None:
+            continue
+        try:
+            host, actual = sock.getsockname()
+            allowed = actual == candidate if candidate else 49152 <= actual <= 65535
+            if host != HOST or not allowed:
+                sock.close()
+                continue
+            server = await start(sock=sock)
+        except OSError:
+            sock.close()
+            continue
+        except BaseException:
+            sock.close()
+            raise
+        return server, actual, candidate == 0
+    if fallback:
+        raise SoloError("ports", "Play Solo could not open a local server, even on a Windows-assigned port.")
+    raise SoloError("ports", f"No free port between {first} and {last}.")
+
+
 def check_ports(ports: tuple[int, int], *, allow_test_ports: bool = False) -> tuple[int, int]:
     """Keep the production range fixed; tests inject an explicit Python argument."""
     first, last = ports
@@ -2725,30 +2758,16 @@ def _serve_locked(paths: Paths, room: str, room_id: str, meta: dict, game_pid: i
         raise SoloError("room", "The room file does not match room.json.")
 
     async def run() -> int:
-        server = None
-        port = None
-        for candidate in range(ports[0], ports[1] + 1):
-            if port_answers(candidate):
-                continue
-            sock = _listen_socket(candidate)
-            if sock is None:
-                continue
-            try:
-                server = await websockets.serve(functools.partial(MultiServer.server, ctx=ctx), sock=sock,
-                                                extensions=[MultiServer.server_per_message_deflate_factory])
-            except OSError:
-                sock.close()
-                continue
-            port = candidate
-            break
-        if server is None:
-            raise SoloError("ports", f"No free port between {ports[0]} and {ports[1]}.")
+        start = functools.partial(websockets.serve, functools.partial(MultiServer.server, ctx=ctx),
+                                  extensions=[MultiServer.server_per_message_deflate_factory])
+        server, port, dynamic = await _start_local_server(ports, start, windows=os.name == "nt")
         ctx.port = port
         ctx.server = server
         write_json_atomic(os.path.join(room, "session.lock"),
                           {"pid": os.getpid(), "port": port, "seed_name": ctx.seed_name,
                            "started": time.strftime("%Y-%m-%dT%H:%M:%S%z")})
-        emit("ready", port=port, password=password or "", seed_name=ctx.seed_name,
+        emit("ready", port=port, port_source="windows" if dynamic else "fixed",
+             password=password or "", seed_name=ctx.seed_name,
              slot=slot["name"], slot_id=slot["slot_id"], player_count=len(room_players(meta)),
              slots=room_players(meta), room_id=room_id)
         loop = asyncio.get_running_loop()

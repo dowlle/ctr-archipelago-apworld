@@ -1,0 +1,263 @@
+# PR-tier fuzz case 4376 of 2026-12-29, with the values its seed rolled for the weighted options.
+description: Crash Team Racing Template, generated with https://github.com/Eijebong/Archipelago-fuzzer/tree/0.2.1
+game: Crash Team Racing
+requires:
+  version: 0.6.7
+Crash Team Racing:
+  progression_balancing: 42
+  accessibility: full
+  retail_tracks:
+  - all
+  track_modes:
+    default:
+    - trophy
+    - ctr
+    - relic
+  custom_tracks: []
+  cortex_vortex_track: own_pad
+  required_entries: []
+  max_race_karts: 16
+  progressive_time_crates: 5
+  relic_box_preset: random
+  relic_box_cycling: 'false'
+  relic_box_cycle_behavior: staggered
+  relic_box_cycle_interval: '1.125'
+  relic_box_cycle_min_interval: '2'
+  relic_box_cycle_max_interval: '10'
+  relic_box_weights: {}
+  cup_count: 4
+  cup_tracks: 'off'
+  cup_track_variety: prefer_unique
+  cup_custom_legs: 0
+  one_lap_cups: 'false'
+  crystal_challenge_count: 6
+  crystal_arenas:
+  - Skull Rock
+  - Rampage Ruins
+  - Rocky Road
+  - Nitro Court
+  - Parking Lot
+  - The North Bowl
+  - Lab Basement
+  boss_garages: true
+  boss_cups: 1
+  garage_requirements: randomized
+  garage_requirement_level: high
+  boss_track_shuffle: 'false'
+  boss_track_pool: []
+  boss_opponent_shuffle: 'true'
+  boss_character_pool:
+  - Crash Bandicoot
+  - Coco Bandicoot
+  - Polar
+  - Pura
+  - Neo Cortex
+  - N. Tropy
+  - Ripper Roo
+  - Papu Papu
+  - Komodo Joe
+  - Pinstripe
+  - Dingodile
+  - Tiny Tiger
+  - N. Gin
+  - Fake Crash
+  - Penta Penguin
+  boss_track_assignment: independent_track
+  boss_kit_shuffle: 'false'
+  boss_attack_assignment: signature_profiles
+  boss_attack_intensity: mayhem
+  boss_loss_easing: 'false'
+  boss_weapon_pool:
+  - tnt
+  - potion
+  - bomb
+  - missile
+  - turbo
+  - shield
+  - mask
+  - clock
+  - warp_orb
+  - invisibility
+  oxide_attack_profile: all_compatible
+  oxide_weapon_pool:
+  - tnt
+  - potion
+  - bomb
+  - missile
+  - turbo
+  - shield
+  - mask
+  - clock
+  - warp_orb
+  - invisibility
+  - super_engine
+  purple_cup_boss_gauntlet: false
+  oxide_goal: disabled
+  oxide_1_optional: mandatory
+  bosses_required_goal: 0
+  gems_required_goal: 5
+  goal_wumpa: 1161
+  oxide_final_challenge_unlock: total_relics
+  oxide_final_challenge_relic_count: 48
+  oxide_challenge_track: random_track
+  oxide_final_track: oxide_station
+  oxide_final_rivals: chaos
+  oxide_final_format: two_races
+  oxide_final_cup_tracks: []
+  oxide_final_guests: []
+  oxide_final_kits:
+  - default
+  - ripper_roo
+  - pinstripe
+  - papu_papu
+  - mixed
+  pad_placement: vanilla
+  race_mode_order: per_pad
+  adventure_structure: classic
+  warppad_unlock_requirements: vanilla
+  requirement_weights:
+    Trophy: 90
+    Key: 20
+    Red CTR Token: 16
+    Green CTR Token: 16
+    Blue CTR Token: 16
+    Yellow CTR Token: 16
+    Purple CTR Token: 12
+    Sapphire Relic: 18
+    Gold Relic: 18
+    Platinum Relic: 18
+    Red Gem: 4
+    Green Gem: 4
+    Blue Gem: 4
+    Yellow Gem: 4
+    Purple Gem: 4
+  two_stage_density: deep
+  warp_pad_rules: {}
+  warp_pad_tracks: {}
+  hub_gate_requirements: randomized
+  hub_gate_requirement_level: very_high
+  racer_locked_pads: 16
+  shuffle_keys: 'false'
+  shuffle_gems: 'false'
+  podium_rungs:
+  - finish_any
+  - finish_on_podium
+  cup_only_podium_rungs: 'true'
+  relic_time_checks:
+    sapphire: true
+    gold: true
+    platinum: false
+  relic_perfect_checks: 'false'
+  lettersanity: 'false'
+  track_origin_letters: 'false'
+  letters_per_track: 1
+  cup_sweep_checks: 'false'
+  lap_completion_checks: 'false'
+  item_box_count: '15'
+  itemboxsanity: '32'
+  wumpasanity: 'off'
+  itemsanity: 'false'
+  itemsanity_roll_behavior: weighted
+  crystalsanity: 'false'
+  wumpa_check: 'off'
+  hit_character: 'true'
+  wumpa_shop_slots: 6
+  wumpa_shop_prices: 228
+  wumpa_shop_logic_scale: 141
+  wumpa_shop_progression: excluded
+  wumpa_shop_hints: 'true'
+  shop_hints_progression_only: 'true'
+  shop_trap_items: 'false'
+  item_pool: {}
+  trap_fill_percentage: 33
+  trap_weights:
+    icy_road: 4
+    low_gravity: 5
+    forced_usf: 2
+    forced_boost: 4
+    first_person: 3
+    wumpa_wipeout: 4
+    flatten: 4
+    item_reroll: 5
+    forced_use: 4
+    empty_crates: 3
+    weakened_kart: 3
+    boost_blocker: 3
+    wireframe: 2
+    nitro: 4
+    reverse_steering: 3
+    red_potion: 3
+    upside_down: 0
+    mirror_mode: 3
+    warpball_ambush: 3
+    demo_camera: 3
+    clocked_out: 3
+    reverse_camera: 2
+    always_jumping: 2
+    no_drifting: 3
+    rival_surge: 3
+    mud_season: 2
+    limp_mode: 3
+    stuck_steering: 1
+    wumpa_leak: 4
+    classic_gta: 0
+    wrong_kart_game: 0
+    tilt_panic: 0
+  wumpa_bundles: 'true'
+  reserve_top_up: 'false'
+  progressive_starting_wumpa: 3
+  turbo_grant: 'false'
+  tizi_helper: 'true'
+  trap_display: shown
+  allow_chaos: 'true'
+  starting_character: ripper_roo
+  team_mode: bosses
+  team_size: '32'
+  team_racers: []
+  team_classes: {}
+  team_starting_stats: one_below_class
+  custom_racers: []
+  rival_only_racers: []
+  custom_racer_overrides: {}
+  skin_unlocks: []
+  character_unlocks: 'true'
+  progressive_characters: 'false'
+  remove_playable_oxide: 'true'
+  starting_stat_class: balanced
+  penta_stats: ntsc
+  editable_stats: 'off'
+  progressive_stats: 'off'
+  progressive_boost: per_character
+  max_powerslide_boosts: 2
+  progressive_powerslide: per_character
+  progressive_boost_blue_fire: 'off'
+  blue_fire_tree: with_boost
+  logic_difficulty: easy
+  shortcut_knowledge: hard
+  death_link: 'false'
+  death_link_send:
+  - weapon_hit
+  deathlink_amnesty: 29
+  warp_pad_item_display: by_reward_type
+  ap_item_type_colors: 'true'
+  color_boxes_by_item: 'false'
+  spoiler_items: 'true'
+  reveal_pad_rewards: always
+  reveal_box_colors: always
+  reveal_pickups: after_unlock
+  hidden_mode: 'false'
+  pad_approach_hints: 'false'
+  pad_hints_wait_for_spoiler: 'false'
+  pad_hints_progression_only: 'false'
+  race_type_selector: always
+  tracker_pad_launch: 'false'
+  local_items: []
+  non_local_items: []
+  start_hints: []
+  start_location_hints: []
+  exclude_locations: []
+  priority_locations: []
+  item_links: []
+  plando_items: []
+  start_inventory: {}
+  start_inventory_from_pool: {}

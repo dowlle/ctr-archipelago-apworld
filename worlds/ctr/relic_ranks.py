@@ -33,9 +33,12 @@ def boost(custom, award, difficulty):
 
 
 def adverse(weights):
-    if relic_boxes.INHERIT in weights[11:14]:
-        return False
-    return sum(v * max(0, w) for v, w in zip(relic_boxes.VALUES, weights)) <= 0
+    fixed = sum(v * w for v, w in zip(relic_boxes.VALUES, weights) if w > 0)
+    # The client adds at most 100 weight points from the track's 1s–3s
+    # crates. Exclude timed progression only if even the best layout
+    # (all crates at the longest inherited freeze) cannot average a gain.
+    best = max((v for v in (1, 2, 3) if weights[10 + v] == relic_boxes.INHERIT), default=0)
+    return fixed + 100 * best <= 0
 
 
 def bonus(custom, award, difficulty, extreme):
