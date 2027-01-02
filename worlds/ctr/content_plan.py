@@ -2527,17 +2527,26 @@ def draw_plan(world, key_estimate=True, drawn_gates=True):
     # Archipelago fills an excluded check from filler alone. The names that are
     # checks of this seed count; the ledger's reserve above is an upper bound.
     goal_check = content_bosses.goal_location(boss_record) if oxide_filler else None
-    excluded = len(set(o.exclude_locations.value) & {LOCATION_BY_CODE[c["location"]] for c in checks
-                                                     if c["location"] != goal_check and c["location"] not in held})
+    paid_exclusions = excluded_names & {LOCATION_BY_CODE[c["location"]] for c in checks
+                                        if c["location"] != goal_check and c["location"] not in held}
+    excluded = len(paid_exclusions)
     if preview is not None:
         preview["reserved"] += excluded
         preview["pending_exclusions"] = False
     if excluded + oxide_filler + len(filler_pins) > world.ctr_content_items.filler_count:
-        error(f"exclude_locations names {excluded} checks of this seed and the item pool leaves "
+        automatic = len(paid_exclusions - world.ctr_requested_exclusions)
+        reason = "exclude_locations names"
+        advice = "Lower an item_pool count or exclude fewer checks."
+        if automatic:
+            reason = "Relic rules and exclude_locations exclude" if automatic < excluded else "Relic rules exclude"
+            advice = f"Automatic timed Relic exclusions total {automatic}. Lower an item_pool count."
+            if extreme:
+                advice += " The time crate penalties rule out timed progression. Reduce penalties in relic_box_weights."
+        error(f"{reason} {excluded} checks of this seed and the item pool leaves "
               f"{world.ctr_content_items.filler_count} filler slots"
               + (", one of them for the Oxide goal check" if oxide_filler else "")
               + (f" and {len(filler_pins)} for checks only N. Oxide's Challenge can pay" if filler_pins else "")
-              + ". An excluded check holds only filler. Lower an item_pool count or exclude fewer checks.")
+              + ". An excluded check holds only filler. " + advice)
     # The Wumpa Shop's `excluded` needs a non-progression copy per slot, beside the
     # filler the other excluded checks hold.
     content_wumpa.check_supply(shop, world.ctr_content_items.wire(), oxide_filler + len(filler_pins) + len(

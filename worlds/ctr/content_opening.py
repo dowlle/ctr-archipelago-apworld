@@ -292,6 +292,9 @@ class PlanReach:
     Itemsanity and Hit checks, whose rules ask for a weapon or a kart, and the
     sanity pickups behind Tiger Temple's weapon-opened door."""
 
+    #: Codes `_spots` counts, or None to count `checks` one by one.
+    spot_codes = None
+
     def __init__(self, plan, rows, excluded, *lines):
         """`lines` are the starting racer's Boost, slide and Blue Fire items, None
         where there are none (progressive_capability.line_items)."""
@@ -417,21 +420,45 @@ class PlanReach:
                 self.checks.append((code, spot, None, [(region(route), later(route), route, copies_of(route, need))
                                                        for raw in content_pickups.logic_routes(check, repeatable)
                                                        for route, need in boost_arms(check, raw)]))
+        # A search sweeps the same plan thousands of times. What a sweep reads
+        # from the plan alone is worked out here once.
+        spots = [code for code, spot, _floor, _routes in self.checks if spot]
+        if len(set(spots)) == len(spots):
+            self.spot_codes = frozenset(spots)
+        # A door is (requirements, ((item, copies), ...)): what a pad or a
+        # garage encounter asks before anything in it opens.
+        doors = {pad_id: self._door(pad) for pad_id, pad in self.pads.items() if pad["entry_id"] is not None}
+        for encounter in self.encounters.values():
+            doors[encounter["id"]] = (tuple(dict.fromkeys((self.pads[encounter["pad_id"]]["entrance_req"],
+                                                           encounter["requirement_id"]))),
+                                      self._mask_need(self.mask_gates.region(encounter["entry_id"])))
+
+        def stage_of(pad_id, mode):
+            """(stage 2 requirements, checks of which one win opens it)."""
+            return (tuple(dict.fromkeys(gate["requirement_id"] for gate in self.pads[pad_id]["mode_gates"]
+                                        if gate["mode"] == mode and gate["stage"] == 2)),
+                    frozenset(self.first.get(pad_id, ())))
+
         # Routes are alternatives. Group the codes each route opens under
         # the same conditions, so a shut region costs no per-pickup work.
         # Later races still use only wins in the first pass.
-        self.routes_by_region = {}
+        self.routes_by_door = {}
         self.shop_checks = []
         for code, _spot, floor, routes in self.checks:
             if routes is None:
                 self.shop_checks.append((code, floor))
                 continue
-            letters = tuple(self.code.get(name) for name in self.letters.get(code, ()))
+            letters = tuple((self.code.get(name), 1) for name in self.letters.get(code, ()))
             for own, late, route, spend in routes:
+                if own in self.pads and own not in doors:
+                    continue  # An empty pad never opens.
                 mask = bool(route.get(box_spots.MASK_BOOST_KEY) or self.mask_gates.route(route))
-                stage = (route["own_pad_id"], route["mode"]) if late else None
-                groups = self.routes_by_region.setdefault(own, {})
-                groups.setdefault((letters, spend, mask, stage), []).append(code)
+                stage = stage_of(route["own_pad_id"], route["mode"]) if late else None
+                groups = self.routes_by_door.setdefault(doors[own], {})
+                groups.setdefault((letters + spend + self._mask_need(mask), stage), []).append(code)
+        self.shop_groups = {}
+        for code, need in self.shop_checks:
+            self.shop_groups.setdefault(need, []).append(code)
 
         def spend(pad_id, need):
             return dict(spend=copies_of(dict(own_pad_id=pad_id), need))
@@ -446,24 +473,33 @@ class PlanReach:
                              **spend(pad_id, content_wumpa.cup_income_need(plan, entry_id, leg_id)),
                              mask=self.mask_gates.route(dict(entry_id=entry_id, leg_id=leg_id)))
                         for entry_id, pad_id, leg_id, _track in content_wumpa.cup_income_routes(plan)]
+        # The same routes as (door, item needs, stage), each distinct one once.
+        self.income_ways = tuple(dict.fromkeys(
+            (doors[route["own_pad_id"]], route["spend"] + self._mask_need(route.get("mask")),
+             stage_of(route["own_pad_id"], route["mode"]) if route["later"] else None)
+            for route in self.income if route["own_pad_id"] in doors))
 
     def _met(self, requirement, held):
         return term_met(self.req[requirement], held)
 
-    def _mask_held(self, entry_id, held):
-        return not self.mask_gates.region(entry_id) or (self.mask is not None and held.get(self.mask, 0) > 0)
+    def _mask_need(self, needed):
+        """The Mask as an item need. No seed holds item None, so one without it stays shut."""
+        return ((self.mask, 1),) if needed else ()
+
+    def _door(self, pad):
+        from .characters import lock_item_name
+        needs = self._mask_need(self.mask_gates.region(pad["entry_id"]))
+        if pad["racer_lock"] is not None:
+            lock = self.code.get(lock_item_name(self.plan, pad["racer_lock"]))
+            if lock is not None:
+                needs += ((lock, 1),)
+        first = (gate["requirement_id"] for gate in pad["mode_gates"][:1])
+        return tuple(dict.fromkeys((pad["entrance_req"], *first))), needs
 
     def _pad_open(self, pad, held):
-        if not self._met(pad["entrance_req"], held):
-            return False
-        if not self._mask_held(pad["entry_id"], held):
-            return False
-        if pad["racer_lock"] is not None:
-            from .characters import lock_item_name
-            code = self.code.get(lock_item_name(self.plan, pad["racer_lock"]))
-            if code is not None and not held.get(code, 0):
-                return False
-        return all(self._met(gate["requirement_id"], held) for gate in pad["mode_gates"][:1])
+        requirements, needs = self._door(pad)
+        return (all(self._met(requirement, held) for requirement in requirements)
+                and all(held.get(item, 0) >= copies for item, copies in needs))
 
     def _sweep(self, held, fixed=None):
         """The open check codes, with the fixed items on them collected."""
@@ -478,34 +514,35 @@ class PlanReach:
                 held[item] = held.get(item, 0) + 1
 
     def _open(self, held):
-        region_open = {pad_id: pad["entry_id"] is not None and self._pad_open(pad, held)
-                       for pad_id, pad in self.pads.items()}
-        for encounter in self.encounters.values():
-            region_open[encounter["id"]] = (self._met(self.pads[encounter["pad_id"]]["entrance_req"], held)
-                                            and self._met(encounter["requirement_id"], held)
-                                            and self._mask_held(encounter["entry_id"], held))
+        # Many doors and stages share a requirement, so read each one once.
+        answers = {}
 
-        def paid(spend):
-            return all(held.get(item, 0) >= copies for item, copies in spend)
+        def met(requirements):
+            for requirement in requirements:
+                answer = answers.get(requirement)
+                if answer is None:
+                    answer = answers[requirement] = self._met(requirement, held)
+                if not answer:
+                    return False
+            return True
 
-        def stage_met(pad_id, mode):
-            pad = self.pads[pad_id]
-            if any(g["mode"] == mode and g["stage"] == 2 and not self._met(g["requirement_id"], held)
-                   for g in pad["mode_gates"]):
-                return False
-            won = self.first.get(pad["id"], ())
-            return not won or any(code in first for code in won)
+        def paid(needs):
+            for item, copies in needs:
+                if held.get(item, 0) < copies:
+                    return False
+            return True
+
+        def stage_met(stage):
+            requirements, won = stage
+            return met(requirements) and (not won or not won.isdisjoint(first))
 
         opened = set()
         waiting = []
-        has_mask = self.mask is not None and held.get(self.mask, 0) > 0
-        for own, groups in self.routes_by_region.items():
-            if not region_open[own]:
+        for (requirements, needs), groups in self.routes_by_door.items():
+            if not (met(requirements) and paid(needs)):
                 continue
-            for (letters, spend, mask, stage), codes in groups.items():
-                if (mask and not has_mask) or (spend and not paid(spend)):
-                    continue
-                if letters and not all(held.get(item, 0) for item in letters):
+            for (needs, stage), codes in groups.items():
+                if not paid(needs):
                     continue
                 if stage is None:
                     opened.update(codes)
@@ -513,16 +550,16 @@ class PlanReach:
                     waiting.append((codes, stage))
         first = set(opened)
         for codes, stage in waiting:
-            if stage_met(*stage):
+            if stage_met(stage):
                 opened.update(codes)
         opened -= {code for code, trophy in self.merged.items() if trophy not in opened}
-        income = any(paid(route["spend"]) and region_open[route["own_pad_id"]]
-                     and (not route["later"] or stage_met(route["own_pad_id"], route["mode"]))
-                     and (not route.get("mask") or has_mask)
-                     for route in self.income)
+        income = any(met(door[0]) and paid(door[1]) and paid(needs) and (stage is None or stage_met(stage))
+                     for door, needs, stage in self.income_ways)
         key = self.code.get("Key")
-        opened.update(code for code, (floor, way) in self.shop_checks
-                      if income and held.get(key, 0) >= floor and self._met(way, held))
+        if income:
+            for (floor, way), codes in self.shop_groups.items():
+                if held.get(key, 0) >= floor and met((way,)):
+                    opened.update(codes)
         return opened
 
     def _held(self, held):
@@ -532,6 +569,8 @@ class PlanReach:
         return counts
 
     def _spots(self, opened):
+        if self.spot_codes is not None:
+            return len(self.spot_codes & opened)
         return sum(spot and code in opened for code, spot, _floor, _routes in self.checks)
 
     def room(self, held):

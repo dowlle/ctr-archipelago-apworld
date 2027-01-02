@@ -2404,6 +2404,54 @@ class TestIsolation(SoloTestCase):
         self.assertEqual(self.snapshot(self.home), before_home)
 
 
+class TestServerPort(unittest.IsolatedAsyncioTestCase):
+    ports = (38301, 38320)
+
+    def setUp(self):
+        from unittest.mock import AsyncMock, Mock, patch
+        self.start = AsyncMock()
+        self.sock = Mock()
+        self.sock.getsockname.return_value = ("127.0.0.1", 55001)
+        self.probe = self.enterContext(patch.object(ctr_solo, "port_answers", return_value=False))
+        self.listen = self.enterContext(patch.object(ctr_solo, "_listen_socket"))
+        self.listen.side_effect = lambda port: self.sock if port == 0 else None
+
+    async def test_windows_uses_same_socket_after_full_range(self):
+        server, port, dynamic = await ctr_solo._start_local_server(self.ports, self.start, windows=True)
+        self.assertEqual((server, port, dynamic), (self.start.return_value, 55001, True))
+        self.assertEqual([c.args[0] for c in self.listen.call_args_list], [*range(38301, 38321), 0])
+        self.assertEqual(self.probe.call_count, 20)
+        self.start.assert_awaited_once_with(sock=self.sock)
+        self.sock.close.assert_not_called()
+
+    async def test_first_free_fixed_port_wins(self):
+        self.probe.side_effect = [True, False]
+        self.listen.side_effect = None
+        self.listen.return_value = self.sock
+        self.sock.getsockname.return_value = ("127.0.0.1", 38302)
+        _, port, dynamic = await ctr_solo._start_local_server(self.ports, self.start, windows=True)
+        self.assertEqual((port, dynamic), (38302, False))
+        self.listen.assert_called_once_with(38302)
+
+    async def test_linux_and_explicit_test_ranges_stay_fixed(self):
+        for ports, windows in [(self.ports, False), ((42001, 42002), True)]:
+            with self.assertRaises(ctr_solo.SoloError):
+                await ctr_solo._start_local_server(ports, self.start, windows=windows)
+        self.start.assert_not_awaited()
+
+    async def test_bad_socket_or_failed_server_releases_port(self):
+        for address in [("0.0.0.0", 55001), ("127.0.0.1", 49151), ("127.0.0.1", 65536)]:
+            self.sock.getsockname.return_value = address
+            with self.assertRaises(ctr_solo.SoloError):
+                await ctr_solo._start_local_server(self.ports, self.start, windows=True)
+        self.start.assert_not_awaited()
+        self.sock.getsockname.return_value = ("127.0.0.1", 49152)
+        self.start.side_effect = OSError("listener closed")
+        with self.assertRaises(ctr_solo.SoloError):
+            await ctr_solo._start_local_server(self.ports, self.start, windows=True)
+        self.assertEqual(self.sock.close.call_count, 4)
+
+
 class TestServe(SoloTestCase):
     def test_goal_releases_to_unloaded_player_after_restart(self):
         import asyncio

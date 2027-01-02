@@ -1,0 +1,147 @@
+# Nightly fuzz case 64 (apworld #229), with the values seed 772755034 rolled for the weighted options.
+description: CTR fill order regression 64
+game: Crash Team Racing
+Crash Team Racing:
+  progression_balancing: 59
+  custom_tracks:
+  - id: package/baby-t-park/1.0.2
+    content_id: baby-t-park
+    uuid: 2c7c7846-2ead-5b8f-a218-beca5792106e
+    revision: 1.0.2
+    display_name: Baby T Park
+    author: Lockheart
+    laps: 7
+    capabilities:
+      time_trial: true
+      arcade: true
+      relic: false
+      ctr_tokens: true
+      wumpa: true
+      super_turbo_pads: true
+      weapon_crates: 8
+      checkpoints: 35
+      ai_nav: true
+    files:
+    - role: lev
+      sha256: be161e0b11aa03505c501b7db012d830405e69e171f84633c2e24ffe9cc3cbf8
+      bytes: 2558168
+      format: ctr-lev
+      format_version: 1
+    - role: vrm
+      sha256: 1a0ff56b51562292ecc30c14e7a2e6d315f641feaa00990d4242abe46434f692
+      bytes: 458808
+      format: ctr-vrm
+      format_version: 1
+    evidence: []
+  - id: package/fuzz-fixture-loop/1.0
+    content_id: fuzz-fixture-loop
+    uuid: 0f0e0d0c-0b0a-4908-8706-0504030201ff
+    revision: '1.0'
+    display_name: Fuzz Fixture Loop
+    author: Fixture Author
+    laps: 3
+    capabilities:
+      time_trial: true
+      arcade: true
+      relic: true
+      ctr_tokens: false
+      wumpa: false
+      super_turbo_pads: true
+      weapon_crates: 12
+    relic_targets:
+      sapphire: 96000
+      gold: 86400
+      platinum: 76800
+    files:
+    - role: lev
+      sha256: a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
+      bytes: 1234567
+      format: ctr-lev
+      format_version: 1
+    - role: vrm
+      sha256: b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2
+      bytes: 458808
+      format: ctr-vrm
+      format_version: 1
+    evidence: []
+  cortex_vortex_track: in_pool
+  required_entries:
+  - baby-t-park
+  - fuzz-fixture-loop
+  max_race_karts: 14
+  progressive_time_crates: 3
+  relic_box_preset: track_balanced
+  relic_box_cycling: true
+  relic_box_cycle_behavior: random_intervals
+  relic_box_cycle_interval: '10'
+  relic_box_cycle_min_interval: '2'
+  relic_box_cycle_max_interval: '10'
+  cup_tracks: 'off'
+  cup_custom_legs: 2
+  one_lap_cups: false
+  crystal_arenas:
+  - Nitro Court
+  - Rampage Ruins
+  - Rocky Road
+  - Skull Rock
+  boss_cups: 2
+  garage_requirements: randomized
+  garage_requirement_level: very_high
+  boss_kit_shuffle: true
+  boss_attack_assignment: signature_profiles
+  boss_loss_easing: false
+  oxide_attack_profile: all_compatible
+  oxide_1_optional: optional
+  gems_required_goal: 3
+  goal_wumpa: 1000
+  oxide_final_format: two_races
+  race_mode_order: per_pad
+  warppad_unlock_requirements: vanilla
+  hub_gate_requirement_level: very_high
+  racer_locked_pads: 10
+  shuffle_keys: false
+  shuffle_gems: false
+  podium_rungs:
+  - finish_any
+  - finish_on_podium
+  - held_1st
+  - held_3rd
+  - held_5th
+  cup_only_podium_rungs: true
+  relic_perfect_checks: true
+  lettersanity: locations_only
+  track_origin_letters: false
+  letters_per_track: 1
+  cup_sweep_checks: true
+  item_box_count: 36
+  itemboxsanity: 49
+  itemsanity_roll_behavior: weighted
+  wumpa_check: per_track
+  wumpa_shop_prices: 253
+  wumpa_shop_logic_scale: 382
+  wumpa_shop_progression: excluded
+  wumpa_shop_hints: false
+  shop_hints_progression_only: true
+  shop_trap_items: generic
+  trap_fill_percentage: 47
+  progressive_starting_wumpa: 2
+  turbo_grant: true
+  tizi_helper: true
+  allow_chaos: true
+  starting_character: tiny_tiger
+  team_size: '32'
+  team_starting_stats: very_low
+  starting_stat_class: turning
+  editable_stats: per_character
+  progressive_boost: shared_global
+  max_powerslide_boosts: 1
+  progressive_powerslide: shared_global
+  blue_fire_tree: shared_global
+  logic_difficulty: hard
+  shortcut_knowledge: medium
+  deathlink_amnesty: 2
+  warp_pad_item_display: by_reward_type
+  ap_item_type_colors: false
+  reveal_pickups: after_unlock
+  hidden_mode: true
+  tracker_pad_launch: false
